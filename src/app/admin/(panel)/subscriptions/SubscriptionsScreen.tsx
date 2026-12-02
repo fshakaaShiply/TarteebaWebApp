@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo } from "react";
-import { ButtonLink, Card, Checkbox, DataTable, EmptyState, FilterBar, Notice, PageHeader, SearchField, Select, TextField, type Column } from "@/components/admin";
+import { ButtonLink, Card, Checkbox, CustomerLink, DataTable, EmptyState, FilterBar, Notice, PageHeader, SearchField, Select, TextField, type Column } from "@/components/admin";
 import { fetchAllWorkers } from "@/lib/admin/endpoints";
 import { isolate } from "@/lib/admin/format";
 import { useDebouncedValue } from "@/lib/admin/hooks";
@@ -122,7 +122,9 @@ function SubscriptionsTable() {
       header: t("columns.customer"),
       cell: (s) => (
         <span className="flex flex-col">
-          <span className="text-ink-900">{s.customer.name || t("noName")}</span>
+          <CustomerLink customer={{ id: s.customer.ulid, name: s.customer.name }} className="text-ink-900">
+            {s.customer.name || t("noName")}
+          </CustomerLink>
           {s.customer.phone_masked && (
             <span className="text-xs text-ink-600">
               <Ltr>{s.customer.phone_masked}</Ltr>

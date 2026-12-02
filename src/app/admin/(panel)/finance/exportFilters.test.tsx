@@ -231,25 +231,20 @@ describe("A09 exports hold the page's rows", () => {
     expect((await exportExcel()).filters).toEqual({ run_id: 41, view: "all" });
   });
 
-  it("a run's items: status and line type as lists, and says that the search is not part of the file", async () => {
+  it("a run's items: status and line type as lists, and the reference search the page shows (P5-F164)", async () => {
     await render(<ReconciliationRunScreen id="41" />, "view=matched&status=amount_mismatch&line_type=refund&q=fpay");
     await waitFor(() =>
       expect(api.fetchReconciliationItems).toHaveBeenLastCalledWith(41, expect.objectContaining({ view: "matched", status: "amount_mismatch", lineType: "refund", q: "fpay" })),
     );
-    expect(screen.getByText("The export holds every item of this tab with its filters: it doesn't apply the search.")).toBeInTheDocument();
-    // The report has no search filter (A1b §3.2): the file holds the tab's rows with these filters.
-    expect((await exportExcel()).filters).toEqual({ run_id: 41, view: "matched", status: ["amount_mismatch"], line_type: ["refund"] });
+    // The report takes the page's `q` since A7b: the file holds exactly the rows the page shows for that search.
+    expect((await exportExcel()).filters).toEqual({ run_id: 41, view: "matched", status: ["amount_mismatch"], line_type: ["refund"], q: "fpay" });
+    expect(screen.queryByText(/doesn't apply the search/)).not.toBeInTheDocument();
   });
 
-  it("a run's items: no note about the search without one, or without reports.export", async () => {
-    const { unmount } = await render(<ReconciliationRunScreen id="41" />, "");
-    await screen.findByRole("heading", { name: "Items" });
-    expect(screen.queryByText(/doesn't apply the search/)).not.toBeInTheDocument();
-    unmount();
+  it("a run's items: no export button without reports.export, however the list is searched", async () => {
     await render(<ReconciliationRunScreen id="41" />, "q=fpay", ["reconciliation.run", "payments.view"]);
     await waitFor(() => expect(api.fetchReconciliationItems).toHaveBeenLastCalledWith(41, expect.objectContaining({ q: "fpay" })));
     expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
-    expect(screen.queryByText(/doesn't apply the search/)).not.toBeInTheDocument();
   });
 
   it("the VAT summary: the period the API counted and the zone on screen", async () => {

@@ -30,7 +30,7 @@ vi.mock("next/navigation", async () => {
   };
 });
 
-const api = vi.hoisted(() => ({ fetchRatings: vi.fn(), fetchRating: vi.fn(), setRatingExcluded: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchRatings: vi.fn(), fetchRating: vi.fn(), fetchQualityWorkers: vi.fn(), setRatingExcluded: vi.fn() }));
 vi.mock("@/lib/admin/quality/endpoints", () => api);
 
 const MANAGER = ["complaints.manage", "bookings.view", "customers.view"];
@@ -42,11 +42,21 @@ beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
   vi.spyOn(window.history, "replaceState").mockImplementation((_state, _unused, target) => url.set(String(target ?? "").split("?")[1] ?? ""));
   api.fetchRatings.mockResolvedValue(page());
+  api.fetchQualityWorkers.mockResolvedValue([{ id: 3, name: "Maria S.", employee_no: "W-003", employment_status: "active" }]);
   api.fetchRating.mockResolvedValue(ratingDetail());
 });
 afterEach(() => vi.restoreAllMocks());
 
 describe("the ratings list", () => {
+  it("filters by a cleaner picked by name from the pick-list (complaints.manage), and says it in the URL (P5-Q131)", async () => {
+    renderWithProviders(<RatingsScreen />, { permissions: MANAGER });
+    const select = await screen.findByRole("combobox", { name: "Cleaner" });
+    await waitFor(() => expect(within(select).getByRole("option", { name: "Maria S. (W-003)" })).toBeInTheDocument());
+    await userEvent.selectOptions(select, "3");
+    expect(url.get().get("worker_id")).toBe("3");
+    await waitFor(() => expect(api.fetchRatings).toHaveBeenLastCalledWith(expect.objectContaining({ workerId: 3 })));
+  });
+
   it("shows each rating with the cleaner it counts for, its flags, the comment and the case it opened", async () => {
     renderWithProviders(<RatingsScreen />, { permissions: MANAGER });
     const row = within((await screen.findByRole("link", { name: "TRB-R4RYSD" })).closest("tr")!);

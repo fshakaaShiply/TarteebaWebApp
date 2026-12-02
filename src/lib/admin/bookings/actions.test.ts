@@ -65,6 +65,13 @@ describe("A03 actions by status and permission", () => {
     expect(availableActions(started, can(coordinator)).has("reschedule")).toBe(false);
   });
 
+  it("does not reschedule a free make-up visit (kind recovery, P5-Q127): the API refuses it, so no button is offered", () => {
+    expect(availableActions(booking({ status: "confirmed", kind: "recovery" }), can(coordinator)).has("reschedule")).toBe(false);
+    // Cancelling it as a company decision stays possible.
+    expect(availableActions(booking({ status: "confirmed", kind: "recovery" }), can(coordinator)).has("cancel")).toBe(true);
+    expect(availableActions(booking({ status: "confirmed", kind: "single" }), can(coordinator)).has("reschedule")).toBe(true);
+  });
+
   it("hides what the role lacks (the accountant reads only)", () => {
     expect(sorted(availableActions(booking(), can(["bookings.view", "payments.view"])))).toEqual([]);
   });

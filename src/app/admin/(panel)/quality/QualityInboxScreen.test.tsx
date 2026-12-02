@@ -31,7 +31,7 @@ vi.mock("next/navigation", async () => {
   };
 });
 
-const api = vi.hoisted(() => ({ fetchCases: vi.fn(), fetchCase: vi.fn(), fetchAssignees: vi.fn(), updateCase: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchCases: vi.fn(), fetchCase: vi.fn(), fetchAssignees: vi.fn(), fetchQualityWorkers: vi.fn(), updateCase: vi.fn() }));
 vi.mock("@/lib/admin/quality/endpoints", () => api);
 vi.mock("@/lib/admin/endpoints", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/admin/endpoints")>()),
@@ -71,6 +71,7 @@ beforeEach(() => {
       { counts: { active: 14, unassigned: 3, breached: 2, awaiting_approval: 1 } },
     ),
   );
+  api.fetchQualityWorkers.mockResolvedValue([]);
   api.fetchAssignees.mockResolvedValue([
     { id: 1, name: "Test Admin", roles: ["booking_coordinator"] },
     { id: 4, name: "Omar", roles: ["operations_coordinator"] },
@@ -194,23 +195,70 @@ describe("the timed refresh", () => {
 });
 
 describe("taking a case", () => {
-  it("reads the case first and assigns it with the version it read as If-Match", async () => {
+  it("assigns it with the row's own version as If-Match, without reading the case first (P5-Q128)", async () => {
     renderWithProviders(<QualityInboxScreen />, { permissions: COORDINATOR });
-    api.fetchCase.mockResolvedValue(caseDetail({ version: 9 }));
-    api.updateCase.mockResolvedValue(caseDetail({ version: 10, assignee: { id: 1, name: "Test Admin" } }));
+    api.updateCase.mockResolvedValue(caseDetail({ version: 4, assignee: { id: 1, name: "Test Admin" } }));
     await userEvent.click(await screen.findByRole("button", { name: "Take case TC-4XQ8NM" }));
-    await waitFor(() => expect(api.updateCase).toHaveBeenCalledWith(7, { assignee_id: 1 }, 9));
+    // caseRow() is at version 3.
+    await waitFor(() => expect(api.updateCase).toHaveBeenCalledWith(7, { assignee_id: 1 }, 3));
+    expect(api.fetchCase).not.toHaveBeenCalled();
     expect(await screen.findByText("TC-4XQ8NM is yours")).toBeInTheDocument();
     // Only an unassigned case has the button.
     expect(screen.queryByRole("button", { name: "Take case TC-9ZZ1AB" })).toBeNull();
   });
 
-  it("does not take it from somebody who got there first, and says who", async () => {
+  it("when the case changed meanwhile (409 STALE_VERSION), does not take it from somebody who got there first, and says who", async () => {
     renderWithProviders(<QualityInboxScreen />, { permissions: COORDINATOR });
-    api.fetchCase.mockResolvedValue(caseDetail({ assignee: { id: 4, name: "Omar" } }));
+    api.updateCase.mockRejectedValue(new AdminApiError(409, { code: "STALE_VERSION", message: "", details: { current_version: 5 } }));
+    api.fetchCase.mockResolvedValue(caseDetail({ version: 5, assignee: { id: 4, name: "Omar" } }));
     await userEvent.click(await screen.findByRole("button", { name: "Take case TC-4XQ8NM" }));
     expect(await screen.findByText("TC-4XQ8NM was just taken by Omar")).toBeInTheDocument();
-    expect(api.updateCase).not.toHaveBeenCalled();
+    expect(api.updateCase).toHaveBeenCalledTimes(1);
+  });
+
+  it("when only something else changed (409 STALE_VERSION), takes the still unassigned case with its new version", async () => {
+    renderWithProviders(<QualityInboxScreen />, { permissions: COORDINATOR });
+    api.updateCase
+      .mockRejectedValueOnce(new AdminApiError(409, { code: "STALE_VERSION", message: "", details: { current_version: 5 } }))
+      .mockResolvedValueOnce(caseDetail({ version: 6, assignee: { id: 1, name: "Test Admin" } }));
+    api.fetchCase.mockResolvedValue(caseDetail({ version: 5 }));
+    await userEvent.click(await screen.findByRole("button", { name: "Take case TC-4XQ8NM" }));
+    await waitFor(() => expect(api.updateCase).toHaveBeenCalledTimes(2));
+    expect(api.updateCase.mock.calls[0]).toEqual([7, { assignee_id: 1 }, 3]);
+    expect(api.updateCase.mock.calls[1]).toEqual([7, { assignee_id: 1 }, 5]);
+    expect(await screen.findByText("TC-4XQ8NM is yours")).toBeInTheDocument();
+  });
+});
+
+describe("the cleaner filter (P5-Q131)", () => {
+  const workers = [
+    { id: 7, name: "Amal", employee_no: "W-007", employment_status: "active" as const },
+    { id: 9, name: "Rosa", employee_no: "W-009", employment_status: "terminated" as const },
+  ];
+
+  it("offers every cleaner by name to complaints.manage, including one who left, and filters the inbox by the pick", async () => {
+    api.fetchQualityWorkers.mockResolvedValue(workers);
+    renderWithProviders(<QualityInboxScreen />, { permissions: COORDINATOR });
+    const select = await screen.findByRole("combobox", { name: "Cleaner" });
+    await waitFor(() => expect(within(select).getByRole("option", { name: "Rosa (W-009) · left" })).toBeInTheDocument());
+    await userEvent.selectOptions(select, "7");
+    expect(url.get().get("worker_id")).toBe("7");
+    await waitFor(() => expect(api.fetchCases).toHaveBeenLastCalledWith(expect.objectContaining({ workerId: 7 })));
+  });
+
+  it("is not offered to the accountant, who would get 403 from the pick-list and never asks for it", async () => {
+    renderWithProviders(<QualityInboxScreen />, { permissions: ACCOUNTANT });
+    await screen.findByRole("link", { name: "Open case TC-4XQ8NM" });
+    expect(screen.queryByRole("combobox", { name: "Cleaner" })).toBeNull();
+    expect(api.fetchQualityWorkers).not.toHaveBeenCalled();
+  });
+
+  it("keeps the cleaner a link named and says in Arabic that the picker is the cleaners'", async () => {
+    url.set("worker_id=12");
+    api.fetchQualityWorkers.mockRejectedValue(AdminApiError.network());
+    renderWithProviders(<QualityInboxScreen />, { permissions: COORDINATOR, locale: "ar" });
+    const select = await screen.findByRole("combobox", { name: "العاملة" });
+    expect(within(select).getByRole("option", { name: "العاملة رقم 12" })).toBeInTheDocument();
   });
 });
 

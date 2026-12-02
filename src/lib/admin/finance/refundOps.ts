@@ -17,16 +17,16 @@ export const PROVIDER_REF_MAX = 120;
 export const FAILURE_CODE_MAX = 64;
 const FAILURE_CODE = /^[A-Za-z0-9_.:-]+$/;
 
-export function isWalletRefund(refund: Pick<AdminRefund, "gateway" | "destination">): boolean {
-  return refund.destination === "wallet" || refund.gateway === "wallet";
+export function isWalletRefund(refund: Pick<AdminRefund, "destination">): boolean {
+  return refund.destination === "wallet";
 }
 
-export function canRecordOutcome(refund: Pick<AdminRefund, "status" | "needs_review" | "gateway" | "destination">): boolean {
+export function canRecordOutcome(refund: Pick<AdminRefund, "status" | "needs_review" | "destination">): boolean {
   return refund.needs_review && (refund.status === "requested" || refund.status === "processing") && !isWalletRefund(refund);
 }
 
-export function canReinstate(refund: Pick<AdminRefund, "status" | "needs_review" | "gateway" | "destination" | "review">): boolean {
-  return refund.needs_review && refund.status === "failed" && refund.review?.reason === REINSTATE_FLAG && !isWalletRefund(refund);
+export function canReinstate(refund: Pick<AdminRefund, "status" | "needs_review" | "destination" | "review">): boolean {
+  return refund.needs_review && refund.status === "failed" && refund.review.reason === REINSTATE_FLAG && !isWalletRefund(refund);
 }
 
 export function canClearRefundFlag(refund: Pick<AdminRefund, "status" | "needs_review">): boolean {

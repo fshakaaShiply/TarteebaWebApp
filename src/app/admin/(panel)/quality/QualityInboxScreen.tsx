@@ -24,6 +24,7 @@ import {
 } from "@/components/admin";
 import { Ltr } from "../bookings/_components/BookingBits";
 import { useBackgroundRefresh } from "@/lib/admin/backgroundRefresh";
+import { AdminApiError } from "@/lib/admin/client";
 import { dateRangeValid, filterKey } from "@/lib/admin/finance/filters";
 import { useDebouncedValue } from "@/lib/admin/hooks";
 import { QUALITY_READ } from "@/lib/admin/nav";
@@ -39,6 +40,7 @@ import { useZoneChoices } from "../_ops/options";
 import { useUrlFilters } from "../finance/_components/useUrlFilters";
 import { CaseView } from "./ComplaintCaseScreen";
 import { useCaseRefresh } from "./_components/useCaseRefresh";
+import { WorkerFilter } from "./_components/WorkerFilter";
 
 const PER_PAGE = 25;
 /** The inbox is read again this often in the background (D-11), while the tab is visible. */
@@ -111,14 +113,20 @@ function Inbox() {
   const [paneDraft, setPaneDraft] = useState(false);
   const [askClose, setAskClose] = useState(false);
 
-  // "Take": read the case, and assign it only when nobody holds it (the row carries no version to send as If-Match).
+  // "Take": assign the unassigned case with the row's own `version` as If-Match (P5-Q128). Only when someone changed the case
+  // since the list was read (409 STALE_VERSION) is it read again, to say who holds it now or to take it with its new version.
   const [taking, setTaking] = useState<number | null>(null);
   const take = useMutation({
     mutationFn: async (row: AdminCaseRow) => {
-      const current = await fetchCase(row.id);
-      if (current.assignee && current.assignee.id !== me.id) return { taken: false as const, by: current.assignee.name };
-      if (current.assignee?.id === me.id) return { taken: true as const, case: current };
-      return { taken: true as const, case: await updateCase(row.id, { assignee_id: me.id }, current.version) };
+      try {
+        return { taken: true as const, case: await updateCase(row.id, { assignee_id: me.id }, row.version) };
+      } catch (e) {
+        if (!(e instanceof AdminApiError) || e.code !== "STALE_VERSION") throw e;
+        const current = await fetchCase(row.id);
+        if (current.assignee && current.assignee.id !== me.id) return { taken: false as const, by: current.assignee.name };
+        if (current.assignee?.id === me.id) return { taken: true as const, case: current };
+        return { taken: true as const, case: await updateCase(row.id, { assignee_id: me.id }, current.version) };
+      }
     },
     onMutate: (row) => setTaking(row.id),
     onSettled: () => setTaking(null),
@@ -306,6 +314,7 @@ function Inbox() {
             options={staffOptions}
             containerClassName="min-w-[160px]"
           />
+          <WorkerFilter value={filters.worker_id} onChange={(workerId) => set({ worker_id: workerId })} />
           <Select label={f("sla")} placeholder={f("anySla")} value={filters.sla} onChange={(e) => set({ sla: e.target.value })} options={CASE_SLA_FILTERS.map((v) => ({ value: v, label: f(`slaChoices.${v}`) }))} containerClassName="min-w-[150px]" />
           <Select
             label={f("zone")}

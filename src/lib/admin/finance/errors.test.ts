@@ -30,6 +30,8 @@ describe("the finance error codes in our words", () => {
   it("puts the figures the API names in", () => {
     expect(describeIn("en", error("REFUND_AMOUNT_INVALID", { refundable_fils: 6000 }, 422))).toBe("At most AED 60.00 can be refunded.");
     expect(describeIn("ar", error("REFUND_AMOUNT_INVALID", { refundable_fils: 6000 }, 422))).toContain("60.00");
+    // The limit the refund was held to (a chargeback counted, P5-F158) wins over the documented `refundable_fils` when the API names it.
+    expect(describeIn("en", error("REFUND_AMOUNT_INVALID", { refundable_fils: 6000, limit_fils: 4500 }, 422))).toBe("At most AED 45.00 can be refunded.");
     expect(describeIn("en", error("WALLET_BALANCE_INSUFFICIENT", { balance_fils: 1000, amount_fils: 24000 }, 422))).toBe("The balance is only AED 10.00. Enter an amount up to the balance.");
     expect(describeIn("en", error("TERMS_CHANGED", { amount_fils: 13000 }))).toMatch(/new amount/);
     expect(describeIn("en", error("OPEN_REFUND_EXISTS", { refund: { id: 1, ulid: "x", amount_fils: 6000, status: "processing" } }))).toBe(

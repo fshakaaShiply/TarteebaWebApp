@@ -6,6 +6,7 @@ export const qualityKeys = {
   caseList: (filters: Record<string, unknown>) => ["admin", "quality", "cases", "list", filters] as const,
   case: (id: number) => ["admin", "quality", "cases", "detail", id] as const,
   assignees: () => ["admin", "quality", "assignees"] as const,
+  workers: () => ["admin", "quality", "workers"] as const,
   freeVisit: (caseId: number, from: string, to: string) => ["admin", "quality", "free-visit", caseId, from, to] as const,
   compensations: () => ["admin", "quality", "compensations"] as const,
   compensationList: (filters: Record<string, unknown>) => ["admin", "quality", "compensations", "list", filters] as const,

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Button, Card, DataTable, EmptyState, ErrorState, LoadingBlock, useToast, type Column } from "@/components/admin";
+import { Button, Card, CustomerLink, DataTable, EmptyState, ErrorState, LoadingBlock, useToast, type Column } from "@/components/admin";
 import { fetchCreditNote, fetchCreditNotePdf } from "@/lib/admin/endpoints";
 import { AdminApiError } from "@/lib/admin/client";
 import { emailCreditNote } from "@/lib/admin/finance/endpoints";
@@ -147,7 +147,9 @@ function CreditNoteView({ note }: { note: AdminCreditNoteDetail }) {
               <Fact label={t("issueDate")}>{text.date(note.issue_date)}</Fact>
               <Fact label={t("issuedAt")}>{text.dateTime(note.issued_at)}</Fact>
               <Fact label={t("emailedAt")}>{note.emailed_at ? text.dateTime(note.emailed_at) : t("notEmailed")}</Fact>
-              <Fact label={t("customer")}>{note.customer.name || t("noName")}</Fact>
+              <Fact label={t("customer")}>
+                <CustomerLink customer={{ id: note.customer.ulid, name: note.customer.name }}>{note.customer.name || t("noName")}</CustomerLink>
+              </Fact>
               {note.subscription && !note.booking_reference ? (
                 <>
                   <Fact label={t("subscription")}>

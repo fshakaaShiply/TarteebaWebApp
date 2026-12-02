@@ -31,14 +31,15 @@ export function useFinanceText() {
   const t = useTranslations("admin.finance.enums");
   const locale = useLocale();
   return useMemo(() => {
-    const label = (group: string, value: string, apiLabel?: Translatable | string | null) => {
+    const label = (group: string, value: string, apiLabel?: Translatable | string | null, otherwise?: string) => {
       if (typeof apiLabel === "string" && apiLabel !== "") return apiLabel;
       if (apiLabel && typeof apiLabel === "object") {
         const text = pickText(apiLabel, locale);
         if (text) return text;
       }
       const key = `${group}.${value}`;
-      return t.has(key) ? t(key) : value;
+      if (t.has(key)) return t(key);
+      return otherwise && t.has(`${group}.${otherwise}`) ? t(`${group}.${otherwise}`) : value;
     };
     return {
       locale,
@@ -53,6 +54,15 @@ export function useFinanceText() {
        * reads an unknown or missing code as "Other"), never a code. "—" only if a label is missing.
        */
       reason: (apiLabel: Translatable | null | undefined) => (apiLabel ? pickText(apiLabel, locale) : "") || "—",
+      /**
+       * Why a payment was handed to a person (`review_reason`): the API's own label in both languages, else ours for the
+       * code, so a reason such as `refund_exceeds_capture` (R-47) is never shown as a raw code. A code that names a status
+       * (`success_reported_for_{status}_payment`) reads as the general sentence.
+       */
+      paymentReview: (code: string | null | undefined, apiLabel?: Translatable | null) =>
+        code ? label("paymentReview", /^success_reported_for_.+_payment$/.test(code) ? "success_reported" : code, apiLabel, "other") : "",
+      /** Why a refund was flagged (`review.reason`): the same rule, with the refund reasons' own sentences. */
+      refundReview: (code: string | null | undefined, apiLabel?: Translatable | null) => (code ? label("refundReview", code, apiLabel, "other") : ""),
       document: (value: string) => label("document", value),
       problem: (value: string) => label("problem", value),
       source: (value: string) => label("eventSource", value),

@@ -1,13 +1,11 @@
-import type { components } from "@/lib/api/schema";
-import type { Paginated, Translatable } from "../types";
+import type { operations } from "@/lib/api/schema";
+import type { Paginated } from "../types";
+import type { Ok, Schemas } from "../schemaTypes";
 
 /*
- * A07 customers and the privacy queue (slice W3): the shapes of contracts A4a §3 and A4b §3. The ones the generated schema
- * types exactly come from it; the privacy request and the staff deletion preview are written out here because the document
- * types `erasure_log`, `impact_snapshot` and `actions` loosely (they are the contracts' shapes).
+ * A07 customers and the privacy queue (slices W3 and W5a): every shape comes from the generated schema (A7b typed the privacy
+ * request, the staff deletion impact and the OTP answer); the lists name the closed sets of codes the screens label.
  */
-
-type Schemas = components["schemas"];
 
 export type CustomerListItem = Schemas["AdminCustomerListItemResource"];
 export type CustomerDetail = Schemas["AdminCustomerDetailResource"];
@@ -38,75 +36,25 @@ export const FAILURE_CODES = ["worker_lost", "blocked_hash_key_missing", "export
 /** Why a deletion cannot be filed or waits (`identity::privacy.blocking`, A4b §9). */
 export const BLOCKING_CODES = ["visit_in_progress", "payment_verifying", "review_required", "cancel_review_pending", "wallet_balance", "open_booking", "open_subscription"] as const;
 
-export type ImpactBooking = { ulid: string; reference: string; fee_fils: number; refund_fils: number; payment?: string };
-export type ImpactSubscription = { ulid: string; reference: string; fee_fils: number; clawback_fils: number; refund_fils: number };
+/** AdminPrivacyRequestResource (A4b §3; typed by A7b, P5-C155): the snapshot, the erasure log and the actions are typed. */
+export type PrivacyRequest = Schemas["AdminPrivacyRequestResource"];
+export type PrivacyPage = Ok<"admin.identity.privacy-requests.index">;
 
-/** AdminPrivacyRequestResource (A4b §3). */
-export type PrivacyRequest = {
-  id: number;
-  ulid: string;
-  type: PrivacyType;
-  type_label: { ar: string | null; en: string | null };
-  status: PrivacyStatus;
-  status_label: Translatable;
-  source: "app" | "staff";
-  verification: string;
-  verification_label: Translatable;
-  verification_note: string | null;
-  otp_verified_at: string | null;
-  customer: { id: string; name: string | null; phone: string | null; status: string; status_label: Translatable };
-  previous_customer_status: string | null;
-  impact_snapshot: {
-    bookings?: ImpactBooking[];
-    subscriptions?: ImpactSubscription[];
-    refunds_in_flight?: { ulid: string; amount_fils: number }[];
-    waitlist_closed?: number;
-  } | null;
-  scheduled_for: string | null;
-  waiting_on: { code: string; label: Translatable }[];
-  next_check_at: string | null;
-  processing_started_at: string | null;
-  completed_at: string | null;
-  cancelled_at: string | null;
-  cancel_reason: string | null;
-  handled_by: { id: number; name: string } | null;
-  handled_at: string | null;
-  export: { size_bytes: number | null; expires_at: string | null; download_count: number; last_downloaded_at: string | null } | null;
-  attempts: number;
-  failure_code: string | null;
-  failure_label: Translatable | null;
-  failure_detail: string | null;
-  erasure_log: Record<string, Record<string, number>> | null;
-  version: number;
-  created_at: string | null;
-  updated_at: string | null;
-  actions: { cancel: boolean; retry: boolean };
-};
+export type DeletionImpact = Ok<"admin.identity.customers.deletion-impact">["data"];
+/**
+ * GET /admin/customers/{ulid}/deletion-impact (staff print): what is open, so a deletion can be filed or must wait. Each
+ * booking and subscription carries `link.path`, the admin WEB path of its page (`/admin/bookings/{id}`, A7b §2.3).
+ */
+export type DeletionImpactBooking = DeletionImpact["bookings"][number];
+export type DeletionImpactSubscription = DeletionImpact["subscriptions"][number];
 
-export type PrivacyPage = Paginated<PrivacyRequest> & {
-  meta: { counts_by_status: Record<PrivacyStatus, number> };
-};
+type DeletionBlockedAnswer = Extract<
+  operations["admin.identity.customers.privacy-requests.store"]["responses"][409] extends { content: { "application/json": infer B } } ? B : never,
+  { error: { code: "DELETION_BLOCKED" } }
+>;
+/** What stops a deletion: the impact's `blocking` entries and the 409 DELETION_BLOCKED `items` (which add the item's own link). */
+export type DeletionBlocker = DeletionImpact["blocking"][number] & { link?: DeletionBlockedAnswer["error"]["details"]["items"][number]["link"] };
 
-/** GET /admin/customers/{ulid}/deletion-impact (staff print): what is open, so a deletion can be filed or must wait. */
-export type DeletionImpactItem = {
-  id: number | string;
-  ulid?: string;
-  reference: string;
-  status_label?: Translatable | string | null;
-  fee_fils?: number | null;
-  refund_fils?: number | null;
-};
-export type DeletionBlocker = { code: string; type: string; id: number | string | null; reference: string | null; message: Translatable | string | null };
-export type DeletionImpact = {
-  can_request: boolean;
-  grace_days: number;
-  executes_after: string | null;
-  bookings: DeletionImpactItem[];
-  subscriptions: DeletionImpactItem[];
-  blocking: DeletionBlocker[];
-  totals?: { fee_fils: number; refund_fils: number; currency: string } | null;
-};
-
-export type PrivacyOtp = { phone_masked: string; expires_in: number; resend_in: number };
+export type PrivacyOtp = Ok<"admin.identity.customers.privacy-requests.otp">["data"];
 
 export type NoteStaff = CustomerNote["author"];

@@ -69,7 +69,7 @@ function Facts({ k, amount }: { k: Compensation; amount?: number }) {
       {k.proposed_by && (
         <div className="flex justify-between gap-3">
           <dt>{t("proposer")}</dt>
-          <dd className="text-end">{t("proposedBy", { name: k.proposed_by.name, time: text.dateTime(k.proposed_at) })}</dd>
+          <dd className="text-end">{t("proposedBy", { name: k.proposed_by.name ?? "", time: text.dateTime(k.proposed_at) })}</dd>
         </div>
       )}
       {k.note && (

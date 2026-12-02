@@ -11,7 +11,7 @@ import { termsChangedAmount } from "@/lib/admin/finance/reconciliation";
 import { keepsIdempotencyKey, useIdempotencyKeys } from "@/lib/admin/idempotency";
 import { adminKeys } from "@/lib/admin/keys";
 import { subscriptionKeys } from "@/lib/admin/subscriptions/keys";
-import type { AdminRefund } from "@/lib/admin/types";
+import type { AdminRefundRow } from "@/lib/admin/types";
 import { Code, Money } from "../../_components/FinanceParts";
 import { useFinanceText } from "../../_components/financeText";
 import { RecordMovedNotice } from "../../_components/RecordMovedNotice";
@@ -33,7 +33,7 @@ import { recordMoved, useSeenRecord } from "../../_components/useSeenRecord";
 
 type Props = {
   /** The refund as the page holds it now (the list's row, read again after a 409). */
-  refund: AdminRefund;
+  refund: AdminRefundRow;
   /** The page can't show this refund any more (the list leaves it out now, or reading it again failed). */
   unavailable?: boolean;
   onClose: () => void;
@@ -49,7 +49,7 @@ function useRefresh() {
   };
 }
 
-function RefundFacts({ refund, amount }: { refund: AdminRefund; amount?: number }) {
+function RefundFacts({ refund, amount }: { refund: AdminRefundRow; amount?: number }) {
   const t = useTranslations("admin.finance.refundOps");
   const text = useFinanceText();
   return (
@@ -67,13 +67,13 @@ function RefundFacts({ refund, amount }: { refund: AdminRefund; amount?: number 
       {refund.customer && (
         <div className="flex justify-between gap-3">
           <dt>{t("customer")}</dt>
-          <dd className="text-end">{refund.customer.name || <Code>{refund.customer.phone}</Code>}</dd>
+          <dd className="text-end">{refund.customer.name || (refund.customer.phone ? <Code>{refund.customer.phone}</Code> : "—")}</dd>
         </div>
       )}
-      {refund.review?.reason_label && (
+      {refund.review.reason && (
         <div className="flex justify-between gap-3">
           <dt>{t("flag")}</dt>
-          <dd className="text-end">{text.name(refund.review.reason_label)}</dd>
+          <dd className="text-end">{text.refundReview(refund.review.reason, refund.review.reason_label)}</dd>
         </div>
       )}
       {refund.gateway_refund_ref && (
@@ -128,7 +128,7 @@ export function RecordRefundOutcomeDialog({ refund: live, unavailable, onClose }
   const summary = useConfirmFocus(confirming !== null);
 
   const send = useMutation({
-    mutationFn: (body: RefundOutcomeBody) => recordRefundOutcome(refund.id, body, refund.version ?? 0, keys.keyFor({ refund: refund.id, version: refund.version, ...body })),
+    mutationFn: (body: RefundOutcomeBody) => recordRefundOutcome(refund.id, body, refund.version, keys.keyFor({ refund: refund.id, version: refund.version, ...body })),
     onSuccess: (updated) => {
       keys.settle();
       refresh();
@@ -296,7 +296,7 @@ export function ReinstateRefundDialog({ refund: live, unavailable, onClose }: Pr
   const summary = useConfirmFocus(confirming !== null);
 
   const send = useMutation({
-    mutationFn: (body: ReinstateBody) => reinstateRefund(refund.id, body, refund.version ?? 0, keys.keyFor({ refund: refund.id, version: refund.version, ...body })),
+    mutationFn: (body: ReinstateBody) => reinstateRefund(refund.id, body, refund.version, keys.keyFor({ refund: refund.id, version: refund.version, ...body })),
     onSuccess: (updated) => {
       keys.settle();
       refresh();

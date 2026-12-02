@@ -68,6 +68,19 @@ export function SettingEditDialog({
   const describe = useAdminErrorMessage();
   const serverMessage = useServerFieldMessage();
   const errorsT = useTranslations("admin.errors");
+  // The API's own refusal of a value: its message names the range, and for the rating window the longest window and the compute day;
+  // in an Arabic screen the API's English sentence is replaced by ours, built from the same `details` {key, type, min, max}.
+  const refusedValue = (error: AdminApiError): string => {
+    const min = typeof error.details.min === "number" ? error.details.min : null;
+    const max = typeof error.details.max === "number" ? error.details.max : null;
+    if (min === null || max === null) return describe(error);
+    if (error.details.key === "rating.window_days") return t("errors.window_too_long", { min, max, day: max + 1 });
+    if (error.details.key === "incentives.compute_day_of_month") {
+      // min above max: no day is left, the window itself is too long (compute_day_no_day_left names a minimum of window + 1).
+      return min > max ? t("errors.no_day_left", { window: min - 1, longest: INT_RANGES["rating.window_days"][1] }) : t("errors.day_too_early", { min, max });
+    }
+    return t("errors.int_range_refused", { min, max });
+  };
   const toast = useToast();
   const queryClient = useQueryClient();
   const formId = useId();
@@ -96,7 +109,7 @@ export function SettingEditDialog({
     onError: (error) => {
       if (!(error instanceof AdminApiError)) return;
       if (error.code === "STALE_VERSION") onStale();
-      else if (error.code === "INVALID_SETTING_VALUE") setValueError(describe(error));
+      else if (error.code === "INVALID_SETTING_VALUE") setValueError(serverMessage(error.message === error.code ? null : error.message, refusedValue(error)));
       else if (error.code === "VALIDATION_FAILED") {
         const fields = error.fieldErrors;
         if (fields.value?.[0]) setValueError(serverMessage(fields.value[0], errorsT("fieldInvalid")));

@@ -45,7 +45,7 @@ function compact(query: Record<string, string | number | boolean | null | undefi
 // ---- documents (workers.documents) ---------------------------------------------------------------------------------
 
 export async function fetchWorkerDocuments(workerId: number, includeArchived: boolean): Promise<WorkerDocument[]> {
-  const body = await unwrap<DataEnvelope<WorkerDocument[]>>(
+  const body = await unwrap(
     adminApi.GET("/v1/admin/workers/{worker}/documents", {
       params: { path: { worker: workerId }, query: { include_archived: includeArchived ? 1 : 0 } as never },
     }),
@@ -77,7 +77,7 @@ export async function createWorkerDocument(workerId: number, fields: DocumentFie
 
 /** Fields of one document, the document's version as If-Match. `number: null` clears the number. */
 export async function updateWorkerDocument(id: number, patch: Partial<DocumentFields>, version: number): Promise<WorkerDocument> {
-  const body = await unwrap<DataEnvelope<WorkerDocument>>(
+  const body = await unwrap(
     adminApi.PATCH("/v1/admin/worker-documents/{document}", { params: { path: { document: id } }, body: patch as never, headers: ifMatch(version) }),
   );
   return body.data;
@@ -91,12 +91,12 @@ export async function replaceDocumentFile(id: number, file: File, version: numbe
 }
 
 export async function deleteWorkerDocument(id: number, version: number): Promise<void> {
-  await unwrap<void>(adminApi.DELETE("/v1/admin/worker-documents/{document}", { params: { path: { document: id } }, headers: ifMatch(version) }));
+  await unwrap(adminApi.DELETE("/v1/admin/worker-documents/{document}", { params: { path: { document: id } }, headers: ifMatch(version) }));
 }
 
 /** A fresh signed link (15 minutes) to the document's file; never kept. */
 export async function fetchDocumentFile(id: number): Promise<SignedUrl> {
-  const body = await unwrap<DataEnvelope<SignedUrl>>(adminApi.GET("/v1/admin/worker-documents/{document}/file", { params: { path: { document: id } } }));
+  const body = await unwrap(adminApi.GET("/v1/admin/worker-documents/{document}/file", { params: { path: { document: id } } }));
   return body.data;
 }
 
@@ -121,7 +121,7 @@ export async function deleteWorkerPhoto(workerId: number, version: number): Prom
 // ---- stats ---------------------------------------------------------------------------------------------------------
 
 export async function fetchWorkerStats(workerId: number, from: string, to: string): Promise<WorkerStats> {
-  const body = await unwrap<DataEnvelope<WorkerStats>>(
+  const body = await unwrap(
     adminApi.GET("/v1/admin/workers/{worker}/stats", { params: { path: { worker: workerId }, query: { from, to } as never } }),
   );
   return body.data;
@@ -132,7 +132,7 @@ export async function fetchWorkerStats(workerId: number, from: string, to: strin
 export type AttendanceSheetQuery = { date: string; zoneId?: number; status?: string; search?: string; page?: number; perPage?: number };
 
 export async function fetchAttendanceSheet(q: AttendanceSheetQuery, opts: ReadOptions = {}): Promise<AttendanceDaysPage> {
-  return unwrap<AttendanceDaysPage>(
+  return unwrap(
     adminApi.GET("/v1/admin/attendance", {
       params: { query: compact({ date: q.date, zone_id: q.zoneId, status: q.status, search: q.search?.trim(), page: q.page, per_page: q.perPage }) as never },
       headers: backgroundPoll(opts.background),
@@ -141,7 +141,7 @@ export async function fetchAttendanceSheet(q: AttendanceSheetQuery, opts: ReadOp
 }
 
 export async function fetchWorkerAttendance(workerId: number, month: string): Promise<AttendanceMonth> {
-  return unwrap<AttendanceMonth>(adminApi.GET("/v1/admin/workers/{worker}/attendance", { params: { path: { worker: workerId }, query: { month } as never } }));
+  return unwrap(adminApi.GET("/v1/admin/workers/{worker}/attendance", { params: { path: { worker: workerId }, query: { month } as never } }));
 }
 
 export type AttendanceInput = {
@@ -154,7 +154,7 @@ export type AttendanceInput = {
 
 /** The day's row version is the If-Match; a day with no stored row sends 0. */
 export async function recordAttendance(workerId: number, date: string, input: AttendanceInput, version: number): Promise<AttendanceDay> {
-  const body = await unwrap<DataEnvelope<AttendanceDay>>(
+  const body = await unwrap(
     adminApi.PUT("/v1/admin/workers/{worker}/attendance/{date}", {
       params: { path: { worker: workerId, date } },
       body: input as never,
@@ -165,7 +165,7 @@ export async function recordAttendance(workerId: number, date: string, input: At
 }
 
 export async function revertAttendance(workerId: number, date: string, version: number): Promise<AttendanceDay> {
-  const body = await unwrap<DataEnvelope<AttendanceDay>>(
+  const body = await unwrap(
     adminApi.DELETE("/v1/admin/workers/{worker}/attendance/{date}", { params: { path: { worker: workerId, date } }, headers: ifMatch(version) }),
   );
   return body.data;
@@ -178,42 +178,42 @@ export type ProposalsQuery = { period: string; status?: readonly string[]; zoneI
 export async function fetchProposals(q: ProposalsQuery): Promise<ProposalsPage> {
   const query: Record<string, unknown> = compact({ period: q.period, zone_id: q.zoneId, search: q.search?.trim(), sort: q.sort, page: q.page, per_page: q.perPage });
   if (q.status && q.status.length > 0) query["status[]"] = q.status;
-  return unwrap<ProposalsPage>(adminApi.GET("/v1/admin/incentives/proposals", { params: { query: query as never } }));
+  return unwrap(adminApi.GET("/v1/admin/incentives/proposals", { params: { query: query as never } }));
 }
 
 export async function fetchProposal(id: number): Promise<IncentiveProposal> {
-  const body = await unwrap<DataEnvelope<IncentiveProposal>>(adminApi.GET("/v1/admin/incentives/proposals/{proposal}", { params: { path: { proposal: id } } }));
+  const body = await unwrap(adminApi.GET("/v1/admin/incentives/proposals/{proposal}", { params: { path: { proposal: id } } }));
   return body.data;
 }
 
 export async function computeIncentives(period: string, key: string): Promise<ComputeResult> {
-  const body = await unwrap<DataEnvelope<ComputeResult>>(adminApi.POST("/v1/admin/incentives/compute", { body: { period }, headers: idempotency(key) }));
+  const body = await unwrap(adminApi.POST("/v1/admin/incentives/compute", { body: { period }, headers: idempotency(key) }));
   return body.data;
 }
 
 export async function recomputeProposal(id: number, version: number): Promise<IncentiveProposal> {
-  const body = await unwrap<DataEnvelope<IncentiveProposal>>(
+  const body = await unwrap(
     adminApi.POST("/v1/admin/incentives/{proposal}/recompute", { params: { path: { proposal: id } }, headers: ifMatch(version) }),
   );
   return body.data;
 }
 
 export async function approveProposal(id: number, input: { approved_fils: number; adjust_reason?: string }, version: number): Promise<IncentiveProposal> {
-  const body = await unwrap<DataEnvelope<IncentiveProposal>>(
+  const body = await unwrap(
     adminApi.POST("/v1/admin/incentives/{proposal}/approve", { params: { path: { proposal: id } }, body: input as never, headers: ifMatch(version) }),
   );
   return body.data;
 }
 
 export async function rejectProposal(id: number, reason: string, version: number): Promise<IncentiveProposal> {
-  const body = await unwrap<DataEnvelope<IncentiveProposal>>(
+  const body = await unwrap(
     adminApi.POST("/v1/admin/incentives/{proposal}/reject", { params: { path: { proposal: id } }, body: { reason } as never, headers: ifMatch(version) }),
   );
   return body.data;
 }
 
 export async function reopenProposal(id: number, reason: string, version: number): Promise<IncentiveProposal> {
-  const body = await unwrap<DataEnvelope<IncentiveProposal>>(
+  const body = await unwrap(
     adminApi.POST("/v1/admin/incentives/{proposal}/reopen", { params: { path: { proposal: id } }, body: { reason } as never, headers: ifMatch(version) }),
   );
   return body.data;
@@ -221,12 +221,12 @@ export async function reopenProposal(id: number, reason: string, version: number
 
 /** Bulk approve: the lines and the total are what the dialog showed; any difference under the locks is 409 TERMS_CHANGED. */
 export async function bulkApprove(input: { proposal_ids: number[]; expected_lines: ExpectedLine[]; expected_total_fils: number }): Promise<{ approved: number; total_fils: number }> {
-  const body = await unwrap<DataEnvelope<{ approved: number; total_fils: number }>>(adminApi.POST("/v1/admin/incentives/approve", { body: input as never }));
+  const body = await unwrap(adminApi.POST("/v1/admin/incentives/approve", { body: input as never }));
   return body.data;
 }
 
 export async function bulkReject(input: { proposal_ids: number[]; reason: string }): Promise<{ rejected: number }> {
-  const body = await unwrap<DataEnvelope<{ rejected: number }>>(adminApi.POST("/v1/admin/incentives/reject", { body: input as never }));
+  const body = await unwrap(adminApi.POST("/v1/admin/incentives/reject", { body: input as never }));
   return body.data;
 }
 
@@ -240,13 +240,13 @@ export type PostInput = {
 };
 
 export async function postIncentives(input: PostInput, key: string): Promise<IncentivePosting> {
-  const body = await unwrap<DataEnvelope<IncentivePosting>>(adminApi.POST("/v1/admin/incentives/post", { body: input as never, headers: idempotency(key) }));
+  const body = await unwrap(adminApi.POST("/v1/admin/incentives/post", { body: input as never, headers: idempotency(key) }));
   return body.data;
 }
 
 /** `perPage` up to 100 (workforce.admin_per_page_max); the API's default is 25, in id order, posted ones included. */
 export async function fetchAdjustments(q: { period?: string; status?: "open" | "posted"; page?: number; perPage?: number }): Promise<AdjustmentsPage> {
-  return unwrap<AdjustmentsPage>(
+  return unwrap(
     adminApi.GET("/v1/admin/incentives/adjustments", { params: { query: compact({ period: q.period, status: q.status, page: q.page, per_page: q.perPage }) as never } }),
   );
 }
@@ -254,12 +254,12 @@ export async function fetchAdjustments(q: { period?: string; status?: "open" | "
 export type AdjustmentInput = { worker_id: number; period: string; amount_fils: number; reason: string; corrects_posting_id?: number };
 
 export async function createAdjustment(input: AdjustmentInput, key: string): Promise<IncentiveAdjustment> {
-  const body = await unwrap<DataEnvelope<IncentiveAdjustment>>(adminApi.POST("/v1/admin/incentives/adjustments", { body: input as never, headers: idempotency(key) }));
+  const body = await unwrap(adminApi.POST("/v1/admin/incentives/adjustments", { body: input as never, headers: idempotency(key) }));
   return body.data;
 }
 
 export async function deleteAdjustment(id: number, version: number): Promise<void> {
-  await unwrap<void>(adminApi.DELETE("/v1/admin/incentives/adjustments/{adjustment}", { params: { path: { adjustment: id } }, headers: ifMatch(version) }));
+  await unwrap(adminApi.DELETE("/v1/admin/incentives/adjustments/{adjustment}", { params: { path: { adjustment: id } }, headers: ifMatch(version) }));
 }
 
 // ---- incentive rules -------------------------------------------------------------------------------------------------
@@ -272,55 +272,55 @@ export type RuleBody = {
 };
 
 export async function fetchRules(): Promise<IncentiveRule[]> {
-  const body = await unwrap<DataEnvelope<IncentiveRule[]>>(adminApi.GET("/v1/admin/incentive-rules"));
+  const body = await unwrap(adminApi.GET("/v1/admin/incentive-rules"));
   return body.data;
 }
 
 export async function createRule(input: RuleBody): Promise<IncentiveRule> {
-  const body = await unwrap<DataEnvelope<IncentiveRule>>(adminApi.POST("/v1/admin/incentive-rules", { body: input as never }));
+  const body = await unwrap(adminApi.POST("/v1/admin/incentive-rules", { body: input as never }));
   return body.data;
 }
 
 export async function updateRule(id: number, input: RuleBody, version: number): Promise<IncentiveRule> {
-  const body = await unwrap<DataEnvelope<IncentiveRule>>(
+  const body = await unwrap(
     adminApi.PATCH("/v1/admin/incentive-rules/{rule}", { params: { path: { rule: id } }, body: { ...input, version } as never, headers: ifMatch(version) }),
   );
   return body.data;
 }
 
 export async function deleteRule(id: number, version: number): Promise<void> {
-  await unwrap<void>(adminApi.DELETE("/v1/admin/incentive-rules/{rule}", { params: { path: { rule: id } }, headers: ifMatch(version) }));
+  await unwrap(adminApi.DELETE("/v1/admin/incentive-rules/{rule}", { params: { path: { rule: id } }, headers: ifMatch(version) }));
 }
 
 export async function activateRule(id: number, version: number): Promise<IncentiveRule> {
-  const body = await unwrap<DataEnvelope<IncentiveRule>>(adminApi.POST("/v1/admin/incentive-rules/{rule}/activate", { params: { path: { rule: id } }, headers: ifMatch(version) }));
+  const body = await unwrap(adminApi.POST("/v1/admin/incentive-rules/{rule}/activate", { params: { path: { rule: id } }, headers: ifMatch(version) }));
   return body.data;
 }
 
 export async function deactivateRule(id: number, version: number): Promise<IncentiveRule> {
-  const body = await unwrap<DataEnvelope<IncentiveRule>>(adminApi.POST("/v1/admin/incentive-rules/{rule}/deactivate", { params: { path: { rule: id } }, headers: ifMatch(version) }));
+  const body = await unwrap(adminApi.POST("/v1/admin/incentive-rules/{rule}/deactivate", { params: { path: { rule: id } }, headers: ifMatch(version) }));
   return body.data;
 }
 
 export async function previewRule(id: number, period: string): Promise<RulePreview> {
-  const body = await unwrap<DataEnvelope<RulePreview>>(adminApi.POST("/v1/admin/incentive-rules/{rule}/preview", { params: { path: { rule: id } }, body: { period } }));
+  const body = await unwrap(adminApi.POST("/v1/admin/incentive-rules/{rule}/preview", { params: { path: { rule: id } }, body: { period } }));
   return body.data;
 }
 
 // ---- postings (incentives.approve or incentives.view) -----------------------------------------------------------------
 
 export async function fetchPostings(q: { period?: string; page?: number }): Promise<PostingsPage> {
-  return unwrap<PostingsPage>(adminApi.GET("/v1/admin/incentive-postings", { params: { query: compact({ period: q.period, page: q.page }) as never } }));
+  return unwrap(adminApi.GET("/v1/admin/incentive-postings", { params: { query: compact({ period: q.period, page: q.page }) as never } }));
 }
 
 export async function fetchPosting(id: number): Promise<IncentivePosting> {
-  const body = await unwrap<DataEnvelope<IncentivePosting>>(adminApi.GET("/v1/admin/incentive-postings/{posting}", { params: { path: { posting: id } } }));
+  const body = await unwrap(adminApi.GET("/v1/admin/incentive-postings/{posting}", { params: { path: { posting: id } } }));
   return body.data;
 }
 
 /** A fresh signed link to the posting's CSV (accounting downloads it); never kept. */
 export async function fetchPostingFile(id: number): Promise<SignedUrl> {
-  const body = await unwrap<DataEnvelope<SignedUrl>>(adminApi.GET("/v1/admin/incentive-postings/{posting}/file", { params: { path: { posting: id } } }));
+  const body = await unwrap(adminApi.GET("/v1/admin/incentive-postings/{posting}/file", { params: { path: { posting: id } } }));
   return body.data;
 }
 
@@ -349,7 +349,7 @@ export async function fetchWaitlist(q: WaitlistQuery, opts: ReadOptions = {}): P
     per_page: q.perPage,
   });
   if (q.status && q.status.length > 0) query["status[]"] = q.status;
-  return unwrap<WaitlistPage>(
+  return unwrap(
     adminApi.GET("/v1/admin/waitlist", {
       params: { query: query as never },
       headers: backgroundPoll(opts.background),
@@ -359,7 +359,7 @@ export async function fetchWaitlist(q: WaitlistQuery, opts: ReadOptions = {}): P
 
 /** A staff offer. `force` only after the person confirmed "Notify again" over a live offer (P5-L32). */
 export async function notifyWaitlistEntry(id: number, key: string, force = false): Promise<WaitlistEntry> {
-  const body = await unwrap<DataEnvelope<WaitlistEntry>>(
+  const body = await unwrap(
     adminApi.POST("/v1/admin/waitlist/{waitlist}/notify", {
       params: { path: { waitlist: id } },
       body: (force ? { force: true } : {}) as never,

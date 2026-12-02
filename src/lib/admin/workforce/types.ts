@@ -3,7 +3,7 @@ import type { components, operations } from "@/lib/api/schema";
 /*
  * A05 workforce, A09 incentive postings and A04 waitlist shapes (slice W4). Every one comes from the generated schema
  * (contracts A5 §7 and A6 §5.2); nothing here copies an API shape by hand except where the export is loose and the
- * contract says more (the waitlist `position` is a number or null, `offer.state` one of three words).
+ * contract says more.
  */
 
 type Schemas = components["schemas"];
@@ -49,20 +49,10 @@ export type ExpectedLine = { id: number; amount_fils: number; kind?: "incentive"
 
 // ---- waitlist ----------------------------------------------------------------------------------------------------
 
-export type WaitlistStatus = "waiting" | "notified" | "converted" | "expired" | "cancelled";
-export type WaitlistOfferState = "none" | "live" | "lapsed";
-export type NotifyBlockedReason = NonNullable<Schemas["AdminWaitlistEntryResource"]["actions"]["notify_blocked_reason"]>;
+export type WaitlistEntry = Schemas["AdminWaitlistEntryResource"];
+export type WaitlistStatus = WaitlistEntry["status"];
+export type WaitlistOfferState = WaitlistEntry["offer"]["state"];
+export type NotifyBlockedReason = NonNullable<WaitlistEntry["actions"]["notify_blocked_reason"]>;
 
-export type WaitlistEntry = Omit<Schemas["AdminWaitlistEntryResource"], "position" | "status" | "offer"> & {
-  status: WaitlistStatus;
-  /** 1-based place in the offer order, waiting rows only. */
-  position: number | null;
-  /** `offered_by` is a staff id (a number, contract A6 §5.2) or null for an automatic offer; the export types the id as text. */
-  offer: { state: WaitlistOfferState; expires_at: string | null; offered_at: string | null; offered_by: { id: number; name: string } | null };
-};
-
-export type WaitlistPage = {
-  data: WaitlistEntry[];
-  meta: Omit<Ok<"admin.scheduling.waitlist.index">["meta"], never>;
-};
+export type WaitlistPage = Ok<"admin.scheduling.waitlist.index">;
 export type WaitlistCounts = WaitlistPage["meta"]["counts_by_status"];

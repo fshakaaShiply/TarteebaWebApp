@@ -5,7 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
-import { ButtonLink, Card, DataTable, EmptyState, FilterBar, Notice, PageHeader, SearchField, Select, StatusBadge, type Column } from "@/components/admin";
+import { ButtonLink, Card, CustomerLink, DataTable, EmptyState, FilterBar, Notice, PageHeader, SearchField, Select, StatusBadge, type Column } from "@/components/admin";
 import { ExportButton } from "@/components/admin/ExportButton";
 import { fetchInvoices } from "@/lib/admin/endpoints";
 import { exportFilters } from "@/lib/admin/exports";
@@ -91,7 +91,9 @@ function InvoicesTable() {
       header: t("columns.customer"),
       cell: (i) => (
         <span className="flex flex-col">
-          <span className="text-ink-900">{i.customer.name || t("noName")}</span>
+          <CustomerLink customer={{ id: i.customer.ulid, name: i.customer.name }} className="text-ink-900">
+            {i.customer.name || t("noName")}
+          </CustomerLink>
           {i.customer.phone && (
             <span className="text-xs text-ink-600">
               <Code>{i.customer.phone}</Code>
@@ -164,7 +166,7 @@ function InvoicesTable() {
       }
     >
       <FilterBar canReset={filtered} onReset={reset}>
-        <SearchField label={f("documentSearch")} placeholder={f("invoiceSearchPlaceholder")} value={filters.search} onChange={(v) => set({ search: v })} />
+        <SearchField label={f("documentSearch")} placeholder={f("invoiceSearchPlaceholder")} hint={f("invoiceSearchHint")} value={filters.search} onChange={(v) => set({ search: v })} />
         <Select
           label={f("status")}
           placeholder={f("allStatuses")}

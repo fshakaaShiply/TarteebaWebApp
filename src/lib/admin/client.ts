@@ -250,8 +250,12 @@ type ClientResult = { data?: unknown; error?: unknown; response: Response };
 /**
  * Awaits an openapi-fetch call and returns its body, or throws AdminApiError (network failures included).
  *
- *   const { data } = await unwrap<DataEnvelope<StaffMe>>(adminApi.GET("/v1/admin/me"));
+ *   const { data } = await unwrap(adminApi.GET("/v1/admin/me"));   // typed by the generated schema
+ *
+ * Without a type argument the answer is typed by the schema; `unwrap<T>(…)` stays for the few answers it cannot describe.
  */
+export async function unwrap<R extends ClientResult>(call: Promise<R>): Promise<NonNullable<R["data"]>>;
+export async function unwrap<T>(call: Promise<ClientResult>): Promise<T>;
 export async function unwrap<T>(call: Promise<ClientResult>): Promise<T> {
   let result: ClientResult;
   try {

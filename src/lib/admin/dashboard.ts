@@ -146,7 +146,7 @@ export function dashboardTarget(link: DashboardLink | null | undefined): string 
  * `details.subscription {id, reference, link}`), with its A08 page when the viewer may open it (the API's link is null
  * otherwise); null for a booking's payment.
  */
-export function alertSubscription(alert: Partial<Pick<DashboardAlert, "details">>): { id: number; reference: string; href: string | null } | null {
+export function alertSubscription(alert: { details?: Record<string, unknown> }): { id: number; reference: string; href: string | null } | null {
   const block = alert.details?.subscription;
   if (!block || typeof block !== "object") return null;
   const { id, reference, link } = block as { id?: unknown; reference?: unknown; link?: unknown };
@@ -155,12 +155,15 @@ export function alertSubscription(alert: Partial<Pick<DashboardAlert, "details">
   return { id, reference, href };
 }
 
+/** What the href helpers read of an alert (the schema's alert satisfies it; its link and entity names are narrower). */
+type AlertLike = { link: DashboardLink | null; entity: DashboardAlert["entity"] | { type: string; id: number; booking_id?: number } | null; details?: Record<string, unknown> };
+
 /**
  * Where an alert of the overview leads: its own link when that page exists (a failed payment or refund opens the
  * payment), else the subscription a period payment's alert names, else the booking it is about (a visit alert names
  * its booking), else nothing.
  */
-export function dashboardAlertHref(alert: Pick<DashboardAlert, "link" | "entity"> & Partial<Pick<DashboardAlert, "details">>): string | null {
+export function dashboardAlertHref(alert: AlertLike): string | null {
   const direct = dashboardHref(alert.link);
   if (direct) return direct;
   const series = alertSubscription(alert)?.href;

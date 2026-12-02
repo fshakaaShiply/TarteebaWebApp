@@ -43,6 +43,11 @@ export const QUALITY_ERROR_CODES = [
   "TOO_MANY_OPEN_CASES",
   "RECOVERY_VISIT_LOCKED",
   "NOT_IMPLEMENTED",
+  // The free visit's refusals of the place (A7b, P5-Q134): the strip and the resolve say each in words.
+  "SERVICE_UNAVAILABLE",
+  "ADDRESS_BLOCKED",
+  "ADDRESS_OUT_OF_SERVICE_AREA",
+  "SLOT_NOT_AVAILABLE_FOR_SERVICE",
 ] as const;
 
 /** COMPENSATION_TYPE_UNAVAILABLE `details.reason`, and `compensation_options[type].reason` of a case. */
@@ -76,7 +81,8 @@ export function describeQualityError(error: unknown, t: Translate, money: Money,
       return max !== null && max > 0 ? t("COMPENSATION_AMOUNT_INVALID", { max: money(max) }) : t("COMPENSATION_AMOUNT_INVALID_plain");
     }
     case "REFUND_AMOUNT_INVALID": {
-      const left = num(d.refundable_fils);
+      // `limit_fils` is the limit the refund was held to when the API names it (P5-F158: a chargeback counted); `refundable_fils` is the key the contract documents.
+      const left = num(d.limit_fils) ?? num(d.refundable_fils);
       return left !== null ? t("REFUND_AMOUNT_INVALID", { max: money(left) }) : t("REFUND_AMOUNT_INVALID_plain");
     }
     case "COMPENSATION_TYPE_UNAVAILABLE": {

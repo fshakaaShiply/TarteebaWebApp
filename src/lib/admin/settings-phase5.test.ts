@@ -40,7 +40,7 @@ describe("Phase 5 whole-number ranges", () => {
       "wallet.expiry_notice_days": [0, 60],
       "rating.low_threshold": [1, 4],
       "rating.request_delay_minutes": [0, 1440],
-      "rating.window_days": [1, 60],
+      "rating.window_days": [1, 27],
       "rating.series_request_interval_days": [0, 60],
       "complaint.window_days": [1, 90],
       "complaint.auto_close_days": [1, 30],

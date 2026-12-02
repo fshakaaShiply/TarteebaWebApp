@@ -5,7 +5,7 @@ import { AdminApiError } from "@/lib/admin/client";
 import { IdempotencyKeys, newIdempotencyKey } from "@/lib/admin/idempotency";
 import { adminKeys } from "@/lib/admin/keys";
 import { subscriptionKeys } from "@/lib/admin/subscriptions/keys";
-import type { AdminPaymentDetail, AdminRefund, RefundReason } from "@/lib/admin/types";
+import type { AdminPaymentDetail, AdminRefundRow, RefundReason } from "@/lib/admin/types";
 import { renderWithProviders } from "@/test/render";
 import { PaymentDetailScreen } from "./PaymentDetailScreen";
 import { RefundDialog } from "./RefundDialog";
@@ -31,7 +31,7 @@ const REASONS: RefundReason[] = [
   { code: "price_difference", label: { ar: "فرق السعر بعد تعديل الحجز", en: "Price difference after a booking change" }, selectable: false, requires_text: false },
 ];
 
-const refund = (over: Partial<AdminRefund> = {}): AdminRefund => ({
+const refund = (over: Partial<AdminRefundRow> = {}): AdminRefundRow => ({
   id: 3,
   ulid: "01R3",
   amount_fils: 18000,
@@ -50,11 +50,17 @@ const refund = (over: Partial<AdminRefund> = {}): AdminRefund => ({
   credit_note: null,
   estimated_arrival_text: { ar: "خلال 5 إلى 10 أيام عمل", en: "within 5 to 10 business days" },
   needs_review: false,
+  destination: "card",
+  context: null,
+  review: { reason: null, reason_label: null, cleared_at: null, cleared_by: null, note: null },
+  version: 1,
   created_at: "2026-10-23T17:40:00+00:00",
   submitted_at: "2026-10-23T17:40:00+00:00",
   succeeded_at: null,
   failed_at: null,
   last_checked_at: null,
+  payment: { id: 9, ulid: "01m5mxexxwvwpdgwypmp1b0f25", status: "captured", gateway_payment_ref: "fpay_0dc4e2ad", payable_type: "booking", payable_id: 9 },
+  customer: null,
   ...over,
 });
 
@@ -62,7 +68,7 @@ const payment = (over: Partial<AdminPaymentDetail> = {}): AdminPaymentDetail => 
   id: 9,
   ulid: "01m5mxexxwvwpdgwypmp1b0f25",
   customer: { id: 2, ulid: "01C2", name: "Omar Khalid", phone: "+971500000002" },
-  payable: { type: "booking", id: 9, public_id: "01B9", reference: "TRB-7K2Q9M" },
+  payable: { type: "booking", id: 9, public_id: "01B9", reference: "TRB-7K2Q9M", subscription: null, parent: null },
   gateway: "fake",
   gateway_payment_ref: "fpay_0dc4e2ad",
   method: "card",
@@ -105,6 +111,9 @@ const payment = (over: Partial<AdminPaymentDetail> = {}): AdminPaymentDetail => 
   review_reason: null,
   review_reason_label: null,
   void_reason: null,
+  review: { needs_review: false, reason: null, reason_label: null, cleared_at: null, cleared_by: null, note: null },
+  disputed_fils: 0,
+  reconciliation: [],
   void_reason_label: null,
   updated_at: "2026-10-23T17:38:19+00:00",
   events: [
@@ -425,7 +434,7 @@ describe("PaymentDetailScreen", () => {
   });
 
   it("falls back to the booking's id without a reference, and links nothing without bookings.view", async () => {
-    api.fetchPayment.mockResolvedValue(payment({ payable: { type: "booking", id: 9, public_id: null, reference: null } }));
+    api.fetchPayment.mockResolvedValue(payment({ payable: { type: "booking", id: 9, public_id: null, reference: null, subscription: null, parent: null } }));
     renderWithProviders(<PaymentDetailScreen id="9" />, { permissions: ["payments.view"] });
     const header = (await screen.findByRole("heading", { level: 1 })).closest("section")!;
     expect(header).toHaveTextContent("Booking #9");

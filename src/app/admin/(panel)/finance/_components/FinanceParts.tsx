@@ -113,9 +113,9 @@ export function CreditNoteNumber({ note }: { note: RefundCreditNote }) {
 }
 
 /** Where a refund's money went: the card through the provider, or the customer's balance (Phase 5). An icon never stands alone. */
-export function RefundDestination({ refund }: { refund: Pick<AdminRefund, "destination" | "gateway"> }) {
+export function RefundDestination({ refund }: { refund: Pick<AdminRefund, "destination"> }) {
   const t = useTranslations("admin.finance.refunds.destination");
-  const wallet = refund.destination === "wallet" || refund.gateway === "wallet";
+  const wallet = refund.destination === "wallet";
   const Icon = wallet ? Wallet : CreditCard;
   return (
     <span className="inline-flex items-center gap-1.5">

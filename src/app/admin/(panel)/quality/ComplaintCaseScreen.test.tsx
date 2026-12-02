@@ -214,6 +214,20 @@ describe("replying", () => {
     expect(api.postMessage.mock.calls[0][1]).toEqual({ body: "See the photo", is_internal: false, attachment_ids: ["UP1"] });
   });
 
+  // P5-Q134: the uploader limits apply to staff too, so the upload can answer 429 TOO_MANY_PENDING_UPLOADS {max}.
+  it("says in words that too many files are waiting (429 TOO_MANY_PENDING_UPLOADS {max}) and keeps the draft to try again", async () => {
+    renderCase(caseDetail());
+    api.uploadCaseFile.mockRejectedValue(new AdminApiError(429, { code: "TOO_MANY_PENDING_UPLOADS", message: "api words", details: { max: 10 } }));
+    await userEvent.type(await screen.findByLabelText(/Your reply/), "See the photo");
+    await userEvent.upload(screen.getByLabelText("Files"), new File(["x"], "bathroom.jpg", { type: "image/jpeg" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send reply" }));
+    expect(await screen.findByText("Too many files are waiting to be attached (the limit is 10). Send the reply first or try later.")).toBeInTheDocument();
+    expect(api.postMessage).not.toHaveBeenCalled();
+    // The text and the file stay for the next try.
+    expect(screen.getByLabelText(/Your reply/)).toHaveValue("See the photo");
+    expect(screen.getByText("bathroom.jpg")).toBeInTheDocument();
+  });
+
   it("keeps a PDF off a public reply before anything is uploaded", async () => {
     renderCase(caseDetail());
     await userEvent.type(await screen.findByLabelText(/Your reply/), "Here is the report");
@@ -267,13 +281,13 @@ describe("replying", () => {
   });
 });
 
-describe("resolving", () => {
-  async function openResolve(c = caseDetail()) {
-    renderCase(c);
-    await userEvent.click(await screen.findByRole("button", { name: "Resolve" }));
-    return screen.findByRole("dialog");
-  }
+async function openResolve(c = caseDetail()) {
+  renderCase(c);
+  await userEvent.click(await screen.findByRole("button", { name: "Resolve" }));
+  return screen.findByRole("dialog");
+}
 
+describe("resolving", () => {
   it("proposes a refund to the accountant: the second step shows the money, and only then it is sent", async () => {
     const dialog = await openResolve();
     api.resolveCase.mockResolvedValue({ data: caseDetail({ version: 6 }), meta: { result: "pending_approval" } });
@@ -402,6 +416,42 @@ describe("resolving", () => {
   });
 });
 
+describe("the free visit's place refusals in the resolve dialog (P5-Q134)", () => {
+  it.each([
+    ["ADDRESS_BLOCKED", {}, /Staff blocked the booking's address/],
+    ["ADDRESS_OUT_OF_SERVICE_AREA", {}, /no longer in a zone we serve/],
+    ["SERVICE_UNAVAILABLE", {}, /service is no longer offered/],
+  ])("says %s in words when the date strip is refused", async (code, details, words) => {
+    api.fetchFreeVisitAvailability.mockRejectedValue(apiError(422, code, details));
+    const dialog = await openResolve();
+    await userEvent.click(within(dialog).getByRole("radio", { name: /^Free cleaning visit/ }));
+    expect(await within(dialog).findByText(words)).toBeInTheDocument();
+    expect(within(dialog).queryByText(code)).toBeNull();
+  });
+
+  it.each([
+    ["SLOT_NOT_AVAILABLE_FOR_SERVICE", {}, /That time is not offered for the booking's service/],
+    ["WORKERS_OUT_OF_RANGE", { min_workers: 1, max_workers: 3 }, /The team must have between 1 and 3 cleaners/],
+    ["COMPENSATION_TYPE_UNAVAILABLE", { type: "free_visit", reason: "cap_reached" }, /already been given or is waiting for approval/],
+  ])("says %s in words when the booking is refused on resolve", async (code, details, words) => {
+    api.fetchFreeVisitAvailability.mockResolvedValue({
+      data: [{ date: "2026-10-26", slots: [{ slot_template_id: 1, code: "MORNING", name: "Morning", start: "10:00", end: "14:00", status: "available" }] }],
+      meta: { timezone: "Asia/Dubai", horizon_days: 14, limited_threshold: 2, workers: 2 },
+    });
+    const dialog = await openResolve();
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Outcome/), "upheld");
+    await userEvent.type(within(dialog).getByLabelText(/^Reply to the customer/), "We will send a cleaner again.");
+    await userEvent.click(within(dialog).getByRole("radio", { name: /^Free cleaning visit/ }));
+    await userEvent.selectOptions(await within(dialog).findByLabelText(/^Date of the free visit/), "2026-10-26");
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Time slot/), "1");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    api.resolveCase.mockRejectedValue(apiError(422, code, details));
+    await userEvent.click(within(dialog).getByRole("button", { name: /^Book the free visit and resolve/ }));
+    expect(await within(dialog).findByText(words)).toBeInTheDocument();
+    expect(within(dialog).queryByText(code)).toBeNull();
+  });
+});
+
 describe("closing, reopening and withdrawing", () => {
   it("closes an active case with a reason the person picks", async () => {
     renderCase(caseDetail());
@@ -440,7 +490,7 @@ describe("closing, reopening and withdrawing", () => {
 
   it("withdraws a proposal that still waits, with its own version", async () => {
     const pending = compensation({ version: 3 });
-    renderCase(caseDetail({ compensations: [pending], pending_resolution: { outcome: "partial", resolution: "Half is refunded.", compensation_id: 12 }, actions: { assign: true, reply: true, resolve: false, close: true, reopen: false, approve: false, reject: false, cancel_compensation: true } }));
+    renderCase(caseDetail({ compensations: [pending], pending_resolution: { outcome: "partial", resolution: "Half is refunded.", compensation_id: 12, requested_by: 5, requested_at: "2026-10-23T15:30:00+00:00" }, actions: { assign: true, reply: true, resolve: false, close: true, reopen: false, approve: false, reject: false, cancel_compensation: true } }));
     api.cancelCompensation.mockResolvedValue({ ...pending, status: "cancelled" });
     expect(await screen.findByText("The reply is held until the accountant decides")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Withdraw proposal" }));
@@ -502,21 +552,15 @@ describe("the timed refresh", () => {
 });
 
 describe("a payment link", () => {
-  it("opens the payments list on the payment's own ULID from the API's link: that filter matches the ULID, never the booking's reference", async () => {
-    renderCase(caseDetail(), [...COORDINATOR, "payments.view"]);
-    const link = await screen.findByRole("link", { name: "Find the payment in finance" });
-    expect(link).toHaveAttribute("href", "/admin/finance/payments?reference=01jd0000000000000000000009");
-  });
-
-  it("offers no link when the API's link names no payment it can be found by", async () => {
-    renderCase(caseDetail({ payment: { ...caseDetail().payment!, link: "/admin/finance/payments" } }), [...COORDINATOR, "payments.view"]);
-    await screen.findByRole("heading", { level: 3, name: "Payment" });
-    expect(screen.queryByRole("link", { name: "Find the payment in finance" })).toBeNull();
+  it("opens A09's payment page by the payment's numeric id (P5-F161, P5-Q129), not a search by its ULID", async () => {
+    renderCase(caseDetail({ payment: { ...caseDetail().payment!, id: 812, ulid: "01jd0000000000000000000812" } }), [...COORDINATOR, "payments.view"]);
+    const link = await screen.findByRole("link", { name: "Open the payment in finance" });
+    expect(link).toHaveAttribute("href", "/admin/finance/payments/812");
   });
 
   it("is not offered to staff without the payments permission (the API sends no link)", async () => {
     renderCase(caseDetail({ payment: { ...caseDetail().payment!, link: null } }));
     await screen.findByRole("heading", { level: 3, name: "Payment" });
-    expect(screen.queryByRole("link", { name: "Find the payment in finance" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open the payment in finance" })).toBeNull();
   });
 });

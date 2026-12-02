@@ -8,6 +8,7 @@ import { Button, Card, Checkbox, CustomerLink, DataTable, Drawer, EmptyState, Er
 import { Ltr } from "../../bookings/_components/BookingBits";
 import { dateRangeValid, filterKey } from "@/lib/admin/finance/filters";
 import { useDebouncedValue } from "@/lib/admin/hooks";
+import { useFileLinkRefresh } from "@/lib/admin/fileLinks";
 import { fetchRating, fetchRatings } from "@/lib/admin/quality/endpoints";
 import { RATING_FILTERS, RATING_KINDS, ratingQuery } from "@/lib/admin/quality/filters";
 import { qualityKeys } from "@/lib/admin/quality/keys";
@@ -17,6 +18,7 @@ import { useAdminSession } from "@/lib/admin/session";
 import { RequirePermission } from "../../../_components/RequirePermission";
 import { useUrlFilters } from "../../finance/_components/useUrlFilters";
 import { AttachmentList } from "../_components/AttachmentLink";
+import { WorkerFilter } from "../_components/WorkerFilter";
 import { ExcludeRatingDialog } from "./ExcludeRatingDialog";
 
 const PER_PAGE = 25;
@@ -141,6 +143,7 @@ function Ratings() {
       </div>
       <FilterBar canReset={filtered} onReset={reset}>
         <SearchField label={f("ratingSearch")} placeholder={f("ratingSearchPlaceholder")} value={filters.q} onChange={(v) => set({ q: v })} className="max-w-[240px]" />
+        <WorkerFilter value={filters.worker_id} onChange={(workerId) => set({ worker_id: workerId })} />
         <Select label={f("kind")} placeholder={f("allKinds")} value={filters.kind} onChange={(e) => set({ kind: e.target.value })} options={RATING_KINDS.map((k) => ({ value: k, label: text.kind(k) }))} containerClassName="min-w-[190px]" />
         <div className="flex flex-col gap-1.5">
           <label htmlFor="ratings-from" className="text-sm font-medium text-ink-900">
@@ -193,6 +196,8 @@ function RatingDrawer({ id, onClose }: { id: number; onClose: () => void }) {
   const t = useTranslations("admin.quality.ratings");
   const text = useQualityText();
   const detail = useQuery({ queryKey: qualityKeys.rating(id), queryFn: () => fetchRating(id) });
+  // The photos' signed links are valid 15 minutes: an open drawer reads the rating again before the earliest one ends.
+  useFileLinkRefresh(qualityKeys.rating(id), () => fetchRating(id, { background: true }), (detail.data?.photos ?? []).map((p) => p.url_expires_at), detail.data !== undefined);
   const [excluding, setExcluding] = useState(false);
   const r = detail.data;
   const parts = r ? (["quality", "punctuality", "conduct"] as const).filter((k) => r[k] !== null) : [];

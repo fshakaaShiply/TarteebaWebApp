@@ -5,6 +5,7 @@
 
 import type { components, paths } from "@/lib/api/schema";
 import type { BookingQuality } from "./quality/types";
+import type { Ok } from "./schemaTypes";
 
 export type DataEnvelope<T> = { data: T };
 
@@ -744,124 +745,7 @@ export type DashboardLink = {
 /** A slot as the dashboard panels name it (Support\Text::slot). */
 export type DashboardSlot = { slot_template_id: number; code: string; name: Translatable; start: string; end: string };
 
-export type DashboardSummary = {
-  date: string;
-  timezone: string;
-  is_today: boolean;
-  generated_at: string;
-  zone: ZoneRef | null;
-  cards: {
-    todays_bookings: {
-      label: Translatable;
-      value: number;
-      workers: number;
-      by_slot: (DashboardSlot & { bookings: number })[];
-      link: DashboardLink | null;
-    };
-    pending_confirmation: {
-      label: Translatable;
-      /** The live queue across every service date. */
-      value: number;
-      for_date: number;
-      /** Deadlines passed that the SLA job has not cancelled yet. */
-      overdue: number;
-      next_deadline: { booking_id: number; reference: string; deadline_at: string; minutes_left: number; link: DashboardLink | null } | null;
-      oldest_request: {
-        booking_id: number;
-        reference: string;
-        pending_since: string;
-        waiting_minutes: number;
-        link: DashboardLink | null;
-      } | null;
-      link: DashboardLink | null;
-    };
-    uncovered_visits: { label: Translatable; value: number; missing_workers: number; link: DashboardLink | null };
-    on_time_rate: {
-      label: Translatable;
-      /** Whole percent; null before the first arrival of the day. */
-      value: number | null;
-      arrived: number;
-      on_time: number;
-      late: number;
-      overdue: number;
-      grace_minutes: number;
-      link: DashboardLink | null;
-    };
-    /**
-     * Customer cancellations waiting for staff review now (any service date): the A03 list `cancel_review=1` that `link`
-     * opens. Null unless the viewer reads bookings and acts on reviews (bookings.cancel or refunds.create).
-     */
-    cancellation_reviews: {
-      label: Translatable;
-      value: number;
-      oldest_request: { booking_id: number; reference: string; requested_at: string; waiting_minutes: number; link: DashboardLink | null } | null;
-      link: DashboardLink | null;
-    } | null;
-    /**
-     * Subscription requests waiting for confirmation (Phase 4, A08): the list that `link` opens. Null unless the viewer
-     * holds subscriptions.view or subscriptions.manage.
-     */
-    subscription_requests: {
-      label: Translatable;
-      value: number;
-      /** Deadlines passed that the auto-cancel job has not acted on yet. */
-      overdue: number;
-      next_deadline: {
-        subscription_id: number;
-        reference: string;
-        deadline_at: string;
-        minutes_left: number;
-        link: DashboardLink | null;
-      } | null;
-      oldest_request: {
-        subscription_id: number;
-        reference: string;
-        pending_since: string;
-        waiting_minutes: number;
-        link: DashboardLink | null;
-      } | null;
-      link: DashboardLink | null;
-    } | null;
-  };
-  panels: {
-    bookings_by_status: { status: BookingStatus; label: Translatable; bookings: number; link: DashboardLink | null }[];
-    bookings_by_slot: (DashboardSlot & { bookings: number; workers: number; uncovered_visits: number; link: DashboardLink | null })[];
-    bookings_by_zone: { zone_id: number; code: string; name: Translatable; bookings: number; workers: number; link: DashboardLink | null }[];
-    workers: {
-      total: number;
-      available: number;
-      absent: number;
-      live_out: number;
-      off: number;
-      assigned: number;
-      late: number;
-      link: DashboardLink | null;
-    };
-    fleet: {
-      vehicles: { total: number; active: number; maintenance: number; inactive: number; in_use: number };
-      rounds: (DashboardSlot & {
-        rounds: number;
-        planned: number;
-        departed: number;
-        completed: number;
-        cancelled: number;
-        seats_used: number;
-        seats_total: number;
-        link: DashboardLink | null;
-      })[];
-    };
-  };
-  quick_stats: {
-    /** Null without payments.view. */
-    sales: { currency: string; captured_fils: number; payments: number; refunded_fils: number; refunds: number; net_fils: number } | null;
-    occupancy: { percent: number | null; used_units: number; available_units: number };
-    cancellations: { total: number; customer: number; company: number; system: number };
-    /** Subscriptions cancelled today, by who cancelled them (P4-68); single bookings stay in `cancellations`. */
-    subscriptions_cancelled: { total: number; customer: number; staff: number; system: number };
-    /** Null until ratings exist (Phase 5). */
-    rating: null | { average: number; count: number };
-  };
-};
+export type DashboardSummary = Ok<"admin.reporting.dashboard.summary">["data"];
 
 export type DashboardAlertType =
   | "visit_uncovered"
@@ -888,43 +772,8 @@ export type DashboardAlertType =
   | "incentive_proposals_pending";
 
 /** GET /admin/dashboard/alerts: urgent first, then by type order, then by time. */
-export type DashboardAlert = {
-  type: DashboardAlertType | (string & {});
-  severity: "urgent" | "warning";
-  at: string;
-  title: Translatable;
-  message: Translatable;
-  /** A subscription alert names its subscription: {type: "subscription", id, reference} (A08 is addressed by id). */
-  entity: {
-    type: string;
-    id: number;
-    booking_id?: number;
-    reference?: string | null;
-    ulid?: string;
-    payment_id?: number;
-    /** Phase 5: a complaint or compensation's case type, a worker document's worker, an incentive month ("2026-11"). */
-    case_type?: string;
-    worker_id?: number;
-    period?: string;
-  } | null;
-  link: DashboardLink | null;
-  details: Record<string, unknown>;
-};
-
-export type DashboardAlerts = {
-  data: DashboardAlert[];
-  meta: {
-    generated_at: string;
-    date: string;
-    timezone: string;
-    zone: ZoneRef | null;
-    types: string[];
-    counts: Record<string, number>;
-    total: number;
-    urgent: number;
-    limit_per_type: number;
-  };
-};
+export type DashboardAlerts = Ok<"admin.reporting.dashboard.alerts">;
+export type DashboardAlert = DashboardAlerts["data"][number];
 
 // ---- Phase 3: the alerts bell (app/Modules/Notification AlertResource; D-11 polling) ------------------------------
 
@@ -992,7 +841,7 @@ export type CancelParty = "customer" | "company" | "system";
 
 /** AdminBookingResource: one row of the A03 table. Labels come in both languages. */
 /** What a booking is (Phase 4): one visit bought alone, or one visit of a subscription (recurring or Live-out). */
-export type BookingKind = "single" | "subscription_visit" | "live_out_trial" | "live_out_day";
+export type BookingKind = "single" | "subscription_visit" | "live_out_trial" | "live_out_day" | "recovery";
 
 /**
  * The subscription a series visit belongs to and its place in the period (SeriesVisitLink::staff); A08 is addressed
@@ -1428,69 +1277,6 @@ export type DeliveryLogItem = {
 
 export type RefundStatus = "requested" | "processing" | "succeeded" | "failed";
 
-/**
- * AdminRefundResource (payments.view or refunds.create): one refund with the provider's status (never ours), the
- * reason in both languages (a closed list: never a raw code), who asked for it and the credit note once Billing issued
- * it. The refunds list and a new refund also carry the payment and the customer; the payment page's refunds do not.
- */
-export type AdminRefund = {
-  id: number;
-  ulid: string;
-  amount_fils: number;
-  currency: string;
-  status: RefundStatus;
-  status_label: Translatable;
-  reason_code: string;
-  reason_label: Translatable;
-  reason_text: string | null;
-  requested_by: { type: "staff" | "customer" | "system" | (string & {}); id: number | null; name: string | null };
-  gateway: string;
-  gateway_refund_ref: string | null;
-  failure_code: string | null;
-  failure_message: string | null;
-  credit_note_id: number | null;
-  /**
-   * The credit note Billing issued for it (succeeded refunds of invoiced payments), null until then. The API sends it on
-   * every staff refund row.
-   */
-  credit_note: RefundCreditNote | null;
-  /** The setting's text when the refund was made, until the provider gives its own estimate. */
-  estimated_arrival_text: { ar: string | null; en: string | null } | null;
-  needs_review: boolean;
-  /**
-   * Phase 5 (finance §5.2): where the money went (card, or the customer balance), what it was for (a complaint's
-   * compensation, with a link only for complaints.manage), the review flag with who cleared it, and the version that
-   * goes with If-Match. Optional here because older fixtures and the booking page do not carry them.
-   */
-  destination?: "card" | "wallet";
-  context?: RefundContext | null;
-  review?: RefundReview;
-  version?: number;
-  created_at: string | null;
-  submitted_at: string | null;
-  succeeded_at: string | null;
-  failed_at: string | null;
-  last_checked_at: string | null;
-  payment?: {
-    id: number;
-    ulid: string;
-    status: PaymentStatus;
-    gateway_payment_ref: string | null;
-    payable_type: string | null;
-    payable_id: number | null;
-  };
-  customer?: FinanceCustomer | null;
-};
-
-/** AdminRefundResource `context`: what a refund compensates; `link` is null without complaints.manage (P3-59). */
-export type RefundContext = { type: string; id: number; reference: string; link: { list: string; path: string; params: Record<string, never> } | null };
-
-/** AdminRefundResource `review`: why a person was asked to look (a code with its label), and who closed it. */
-export type RefundReview = { reason: string | null; reason_label: Translatable | null; cleared_at: string | null; cleared_by: number | null; note: string | null };
-
-/** AdminRefundResource `credit_note`: the tax credit note of a refund (opens /admin/finance/credit-notes/{id}). */
-export type RefundCreditNote = { id: number; number: string; issue_date: string; total_fils: number };
-
 // ---- Phase 3: A04 operations schedule (app/Modules/Scheduling/Schedule/Support/ScheduleBoard.php) ----------------
 
 export type ScheduleView = "day" | "week" | "month";
@@ -1756,131 +1542,38 @@ export type DriverReport = {
   updated_at: string | null;
 };
 
-// ---- Phase 3: A09 finance (app/Modules/Payment and Billing Http/Resources) -----------------------------------------
-// The generated schema types most of these as unknown[] or strings; the shapes below are the Laravel resources.
-// Money is integer fils. Payment and refund states are the provider's (spec §16): the API reports them, we only show them.
+// ---- Phase 3 and 5: A09 finance (app/Modules/Payment and Billing Http/Resources) ---------------------------------
+// Every shape below is the generated schema's own (A7b typed them all). Money is integer fils. Payment and refund
+// states are the provider's (spec §16): the API reports them, we only show them.
 
-/** payments.payable_type (spec §6.9). Only bookings are paid in Phase 3. */
+type Schemas = components["schemas"];
+
+/** payments.payable_type (spec §6.9). */
 export type PayableType = "booking" | "subscription_period" | "wallet_topup";
 
-/** A customer as the A09 resources embed them (read even when the account is deleted). */
-export type FinanceCustomer = { id: number; ulid: string; name: string | null; phone: string };
-
-/** PaymentResource::card: the brand and last four digits the provider reported (never more). */
-export type PaymentCard = { brand: string | null; brand_label: string; last4: string | null; label: string; payment_method_id: string | null };
-
 /** AdminPaymentResource: a row of the A09 transactions table. `net_fils` = amount − VAT. */
-export type AdminPayment = {
-  id: number;
-  ulid: string;
-  customer: FinanceCustomer | null;
-  /**
-   * `public_id` is the booking's ULID (A03 links use the numeric `id`); `reference` its human reference (TRB-XXXXXX),
-   * null when the payable has none or no longer resolves.
-   */
-  payable: {
-    type: PayableType | (string & {});
-    id: number;
-    public_id: string | null;
-    reference: string | null;
-    /** A subscription period's subscription (A08 is addressed by `id`); null for other payables. */
-    subscription?: { id: number; reference: string } | null;
-  };
-  gateway: string;
-  gateway_payment_ref: string | null;
-  method: string | null;
-  card: PaymentCard | null;
-  intent: string;
-  status: PaymentStatus;
-  status_label: Translatable;
-  currency: string;
-  amount_fils: number;
-  vat_fils: number;
-  discount_fils: number;
-  net_fils: number;
-  captured_fils: number;
-  refunded_fils: number;
-  /** From the settlement report (reconciliation, later phase). */
-  fee_fils: number | null;
-  net_settled_fils: number | null;
-  /** Its tax invoice (the capture invoice); null before the capture and while Billing has not issued it. */
-  invoice: PaymentInvoice | null;
-  needs_review: boolean;
-  attempts: number;
-  failure_code: string | null;
-  created_at: string | null;
-  authorized_at: string | null;
-  captured_at: string | null;
-  voided_at: string | null;
-};
-
-/** AdminPaymentResource `invoice`: the payment's tax invoice with Billing's status label in both languages. */
-export type PaymentInvoice = {
-  id: number;
-  number: string;
-  status: InvoiceStatus | (string & {});
-  status_label: Translatable;
-  issue_date: string;
-  total_fils: number;
-  credited_fils: number;
-  currency: string;
-};
-
-/** One gateway call or webhook of the payment (payment_events), its payload scrubbed of card data and tokens. */
-export type PaymentEvent = {
-  id: number;
-  source: "call" | "webhook" | (string & {});
-  type: string;
-  outcome: string | null;
-  provider_event_id: string | null;
-  signature_valid: boolean | null;
-  received_at: string;
-  processed_at: string | null;
-  payload: unknown;
-};
-
+export type AdminPayment = Schemas["AdminPaymentResource"];
+/** A customer as the A09 resources embed them (read even when the account is deleted: `name` and `phone` are then null). */
+export type FinanceCustomer = NonNullable<AdminPayment["customer"]>;
+export type PaymentCard = NonNullable<AdminPayment["card"]>;
+export type PaymentInvoice = NonNullable<AdminPayment["invoice"]>;
 /** AdminPaymentDetailResource: the payment page (the newest 200 events, every refund). */
-export type AdminPaymentDetail = AdminPayment & {
-  version: number;
-  /** captured − refunded − refunds still open: the most a new refund may be. */
-  refundable_fils: number;
-  three_ds_status: string | null;
-  failure_message: string | null;
-  gateway_session_ref: string | null;
-  verifying_since: string | null;
-  /** The code while needs_review, else null; its label (null exactly when the code is) says it in words. */
-  review_reason: string | null;
-  review_reason_label: Translatable | null;
-  void_reason: string | null;
-  void_reason_label: Translatable | null;
-  updated_at: string | null;
-  events: PaymentEvent[];
-  refunds: AdminRefund[];
-  /** Phase 5: the review flag with who cleared it, the chargeback amount held out of refunds, and where it stands in reconciliation. */
-  review?: PaymentReview;
-  disputed_fils?: number;
-  reconciliation?: PaymentReconciliation[];
-};
-
-export type PaymentReview = {
-  needs_review: boolean;
-  reason: string | null;
-  reason_label: Translatable | null;
-  cleared_at: string | null;
-  cleared_by: { id: number | null; name: unknown } | null;
-  note: string | null;
-};
-
+export type AdminPaymentDetail = Schemas["AdminPaymentDetailResource"];
+export type PaymentEvent = AdminPaymentDetail["events"][number];
+export type PaymentReview = AdminPaymentDetail["review"];
 /** One line of an active reconciliation run that names this payment (at most 50). */
-export type PaymentReconciliation = {
-  item_id: number;
-  run_id: number;
-  report_date: string;
-  line_type: string;
-  status: string;
-  reason_code: string;
-  resolved: boolean;
-};
+export type PaymentReconciliation = AdminPaymentDetail["reconciliation"][number];
+
+/**
+ * A refund of the payment page (no `payment` or `customer`: its own schema). The refunds list, a new refund and the
+ * answers of resolve, outcome and reinstate are `AdminRefundRow`, which adds both. `destination`, `context`, `review` and
+ * `version` are always present on staff refund rows (A7b §2.2).
+ */
+export type AdminRefund = AdminPaymentDetail["refunds"][number];
+export type AdminRefundRow = Schemas["AdminRefundResource"];
+export type RefundContext = NonNullable<AdminRefund["context"]>;
+export type RefundReview = AdminRefund["review"];
+export type RefundCreditNote = NonNullable<AdminRefund["credit_note"]>;
 
 /**
  * GET /admin/refund-reasons: staff reasons first in their configured order, then the ones only the system records.
@@ -1902,148 +1595,20 @@ export type FinanceSummary = GetJson<"/v1/admin/finance/summary">["data"];
 
 export type InvoiceStatus = "issued" | "credited_partial" | "credited_full";
 
+/** AdminInvoiceResource: an A09 invoice row (labels in the request language); AdminInvoiceDetailResource: the invoice page. */
+export type AdminInvoice = Schemas["AdminInvoiceResource"];
+export type AdminInvoiceDetail = Schemas["AdminInvoiceDetailResource"];
+export type InvoiceLine = AdminInvoiceDetail["lines"][number];
+export type InvoiceCreditNoteRef = AdminInvoiceDetail["credit_notes"][number];
 /** DocumentFields::supplier: the R-16 placeholders ("To be confirmed") are flagged so they can be marked. */
-export type SupplierBlock = { name: string; address: string; trn: string; address_is_placeholder: boolean; trn_is_placeholder: boolean };
-
-/** DocumentFields::invoiceTotals. `total_text` is the total as the PDF prints it, in the request language. */
-export type InvoiceTotals = {
-  subtotal_fils: number;
-  discount_fils: number;
-  net_fils: number;
-  vat_rate_bp: number;
-  vat_rate: string;
-  vat_fils: number;
-  total_fils: number;
-  credited_fils: number;
-  currency: string;
-  total_text: string;
-};
+export type SupplierBlock = AdminInvoiceDetail["supplier"];
+/** AdminCreditNoteResource: an A09 credit note row; the detail adds the supplier and the lines. */
+export type AdminCreditNote = Schemas["AdminCreditNoteResource"];
+export type AdminCreditNoteDetail = Schemas["AdminCreditNoteDetailResource"];
+export type CreditNoteLine = AdminCreditNoteDetail["lines"][number];
 
 /** The subscription block of a period invoice and of its credit notes (AdminInvoiceResource, AdminCreditNoteResource). */
 export type InvoiceSubscription = NonNullable<components["schemas"]["AdminInvoiceResource"]["subscription"]>;
-
-/** AdminInvoiceResource: an A09 invoice row (labels in the request language). */
-export type AdminInvoice = InvoiceTotals & {
-  id: number;
-  ulid: string;
-  number: string;
-  status: InvoiceStatus;
-  status_label: string;
-  issue_reason: "capture" | (string & {});
-  issue_date: string;
-  /** The date of supply; the first day of the supply period on a subscription period's invoice. */
-  supply_date: string;
-  /** The last day of a subscription period's supply; null for a booking invoice. */
-  supply_date_to: string | null;
-  issued_at: string;
-  customer: { id: number; name: string | null; phone: string | null };
-  /** `reference` is null on a subscription period's invoice (it has no booking). */
-  booking: { id: number | null; reference: string | null };
-  /**
-   * A subscription period's invoice: its subscription (`id` addresses A08, P4-248; null only when the API no longer
-   * knows it) and supply period; null for a booking invoice (Phase 4).
-   */
-  subscription: InvoiceSubscription | null;
-  payment: {
-    id: number;
-    ulid: string;
-    status: PaymentStatus;
-    gateway_payment_ref: string | null;
-    captured_fils: number;
-    refunded_fils: number;
-  };
-  pdf_ready: boolean;
-  emailed_at: string | null;
-};
-
-/** DocumentFields::invoiceLines: the line amounts are authoritative (R-07); discounts per line. */
-export type InvoiceLine = {
-  type: string;
-  code: string;
-  description: string;
-  unit: string | null;
-  quantity: number;
-  unit_price_excl_vat_fils: number;
-  unit_price_incl_vat_fils: number;
-  net_before_discount_fils: number;
-  discount_fils: number;
-  net_fils: number;
-  vat_rate_bp: number;
-  vat_rate: string;
-  vat_fils: number;
-  total_fils: number;
-};
-
-/** A credit note as the invoice page lists it. */
-export type InvoiceCreditNoteRef = {
-  id: number;
-  number: string;
-  issue_date: string;
-  refund_id: number | null;
-  reason_code: string | null;
-  /** The refund reason in both languages, as its refund's A09 row reads it ("Other" without a known code); never null. */
-  reason_label: Translatable;
-  reason: string | null;
-  net_fils: number;
-  vat_fils: number;
-  total_fils: number;
-};
-
-/** AdminInvoiceResource::detailed(): the invoice page. */
-export type AdminInvoiceDetail = AdminInvoice & {
-  supplier: SupplierBlock;
-  supplier_trn: string | null;
-  customer_trn: string | null;
-  lines: InvoiceLine[];
-  credit_notes: InvoiceCreditNoteRef[];
-  version: number;
-};
-
-/** AdminCreditNoteResource: an A09 credit note row. `reason` is the refund's own note (staff only). */
-export type AdminCreditNote = {
-  id: number;
-  ulid: string;
-  number: string;
-  title: string;
-  issue_date: string;
-  issued_at: string;
-  invoice: { id: number; number: string; status: InvoiceStatus };
-  refund_id: number | null;
-  payment_id: number;
-  customer: { id: number; name: string | null };
-  booking_reference: string | null;
-  /** The corrected invoice's subscription block when it is a period invoice (P4-254), null for a booking's credit note. */
-  subscription: InvoiceSubscription | null;
-  reason_code: string | null;
-  /** The refund reason in both languages, as its refund's A09 row reads it ("Other" without a known code); never null. */
-  reason_label: Translatable;
-  reason: string | null;
-  net_fils: number;
-  vat_rate_bp: number;
-  vat_rate: string;
-  vat_fils: number;
-  total_fils: number;
-  currency: string;
-  total_text: string;
-  pdf_ready: boolean;
-  /** Phase 5: when the credit note e-mail was sent (set only once it went out), null before. */
-  emailed_at?: string | null;
-};
-
-/** DocumentFields::creditLines: the refund shared over the invoice lines. */
-export type CreditNoteLine = {
-  line: number;
-  type: string;
-  code: string;
-  description: string;
-  net_fils: number;
-  vat_rate_bp: number;
-  vat_rate: string;
-  vat_fils: number;
-  total_fils: number;
-};
-
-export type AdminCreditNoteDetail = AdminCreditNote & { supplier: SupplierBlock; lines: CreditNoteLine[] };
 
 /** GET /admin/invoices/{id}/pdf and /admin/credit-notes/{id}/pdf: a signed download URL valid for 15 minutes. */
 export type DocumentUrl = GetJson<"/v1/admin/invoices/{invoice}/pdf">["data"];

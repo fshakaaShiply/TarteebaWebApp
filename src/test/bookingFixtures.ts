@@ -206,7 +206,7 @@ export const visitCandidates = (missing = 2): VisitCandidates => ({
   ],
 });
 
-const link = (list: string, path: string, params: Record<string, string | number> = {}) => ({ list, path, params });
+const link = <L extends string>(list: L, path: string, params: Record<string, string | number> = {}) => ({ list, path, params });
 
 export const dashboardSummary = (over: Partial<DashboardSummary["cards"]> = {}): DashboardSummary => ({
   date: "2026-10-23",

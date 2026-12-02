@@ -16,7 +16,9 @@ import type {
 
 export const NOW_PLUS_3H = "2026-10-23T19:00:00+00:00";
 
-export const attachment = (over: Partial<Attachment> = {}): Attachment => ({
+type FileAttachment = Omit<Attachment, "purpose"> & { purpose: "complaint" | "rating" };
+
+export const attachment = (over: Partial<FileAttachment> = {}): FileAttachment => ({
   id: "01JD0000000000000000000001",
   purpose: "complaint",
   mime: "image/jpeg",
@@ -48,6 +50,7 @@ export const caseRow = (over: Partial<AdminCaseRow> = {}): AdminCaseRow => ({
   awaiting_approval: false,
   customer_replied: false,
   created_at: "2026-10-23T12:00:00+00:00",
+  version: 3,
   ...over,
 });
 
@@ -121,12 +124,14 @@ export const caseDetail = (over: Partial<AdminCaseDetail> = {}): AdminCaseDetail
     slot: { id: 1, start: "10:00", end: "14:00", name: { ar: "صباحًا", en: "Morning" } },
     service: { code: "STANDARD_VISIT", name: { ar: "زيارة تنظيف", en: "Cleaning visit" } },
     workers_count: 2,
-    zone: { id: 1, name: "Business Bay" },
+    zone: { id: 1, name: { ar: "الخليج التجاري", en: "Business Bay" } },
     payment_status: "captured",
   },
   visit: { id: 5, status: "completed", status_label: { ar: "مكتملة", en: "Completed" }, arrived_at: "2026-10-22T06:05:00+00:00", completed_at: "2026-10-22T10:00:00+00:00", late_minutes: 5 },
   subscription: null,
   payment: {
+    id: 9,
+    ulid: "01jd0000000000000000000009",
     status: "captured",
     status_label: { ar: "تم التحصيل", en: "Captured" },
     captured_fils: 24_000,

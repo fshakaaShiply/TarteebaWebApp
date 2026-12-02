@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminApiError } from "@/lib/admin/client";
-import type { AdminCreditNoteDetail, AdminInvoice, AdminPayment, AdminRefund, BillingRefusal, FinanceSummary, RefundReason } from "@/lib/admin/types";
+import type { AdminCreditNoteDetail, AdminInvoice, AdminPayment, AdminRefundRow, BillingRefusal, FinanceSummary, RefundReason } from "@/lib/admin/types";
 import { AdminZoneProvider } from "@/lib/admin/zone";
 import { renderWithProviders } from "@/test/render";
 import { BillingRefusalsScreen } from "./billing-refusals/BillingRefusalsScreen";
@@ -73,7 +73,7 @@ const paymentRow: AdminPayment = {
   id: 9,
   ulid: "01m5mxexxwvwpdgwypmp1b0f25",
   customer: { id: 2, ulid: "01C2", name: "Omar Khalid", phone: "+971500000002" },
-  payable: { type: "booking", id: 9, public_id: "01B9", reference: "TRB-EBABPY" },
+  payable: { type: "booking", id: 9, public_id: "01B9", reference: "TRB-EBABPY", subscription: null, parent: null },
   gateway: "fake",
   gateway_payment_ref: "fpay_0dc4e2ad",
   method: "card",
@@ -109,7 +109,7 @@ const paymentRow: AdminPayment = {
   voided_at: null,
 };
 
-const refundRow: AdminRefund = {
+const refundRow: AdminRefundRow = {
   id: 3,
   ulid: "01R3",
   amount_fils: 3000,
@@ -128,6 +128,10 @@ const refundRow: AdminRefund = {
   credit_note: { id: 3, number: "CN-2026-000003", issue_date: "2026-10-23", total_fils: 3000 },
   estimated_arrival_text: { ar: "خلال 5 إلى 10 أيام عمل", en: "within 5 to 10 business days" },
   needs_review: false,
+  destination: "card",
+  context: null,
+  review: { reason: null, reason_label: null, cleared_at: null, cleared_by: null, note: null },
+  version: 1,
   created_at: "2026-10-23T18:00:00+00:00",
   submitted_at: "2026-10-23T18:00:00+00:00",
   succeeded_at: null,
@@ -148,7 +152,7 @@ const invoiceRow: AdminInvoice = {
   supply_date: "2026-10-25",
   supply_date_to: null,
   issued_at: "2026-10-23T18:00:00+00:00",
-  customer: { id: 2, name: "Omar Khalid", phone: "+971500000002" },
+  customer: { id: 2, ulid: "01C2", name: "Omar Khalid", phone: "+971500000002" },
   booking: { id: 10, reference: "TRB-EBABPY" },
   subscription: null,
   payment: { id: 9, ulid: "01P9", status: "partially_refunded", gateway_payment_ref: "fpay_1", captured_fils: 12000, refunded_fils: 3000 },
@@ -176,7 +180,7 @@ const creditNote: AdminCreditNoteDetail = {
   invoice: { id: 5, number: "INV-2026-000005", status: "credited_partial" },
   refund_id: 3,
   payment_id: 9,
-  customer: { id: 2, name: "Omar Khalid" },
+  customer: { id: 2, ulid: "01C2", name: "Omar Khalid" },
   booking_reference: "TRB-EBABPY",
   subscription: null,
   // A reason configured on the API (refund reasons are a config list): the page shows the API's label, both languages.
@@ -191,6 +195,7 @@ const creditNote: AdminCreditNoteDetail = {
   currency: "AED",
   total_text: "AED 30.00",
   pdf_ready: true,
+  emailed_at: null,
   supplier: { name: "Tarteeba", address: "To be confirmed", trn: "To be confirmed", address_is_placeholder: true, trn_is_placeholder: true },
   lines: [{ line: 0, type: "service", code: "STANDARD_VISIT", description: "Cleaning visit (price per worker)", net_fils: 2857, vat_rate_bp: 500, vat_rate: "5%", vat_fils: 143, total_fils: 3000 }],
 };
@@ -350,6 +355,24 @@ describe("A09 payments list", () => {
     expect(api.fetchPayments).not.toHaveBeenCalledWith(expect.objectContaining({ phone: "05" }));
   });
 
+  // P5-X67: the phone search takes the last four digits with their zeros and the national form; each screen says so.
+  it("tells staff on payments, refunds and invoices that the last four digits and the national form both work, and sends 0001", async () => {
+    const user = userEvent.setup();
+    const payments = renderWithProviders(<PaymentsScreen />, { permissions: ["payments.view"] });
+    await screen.findByRole("link", { name: "fpay_0dc4e2ad" });
+    expect(screen.getByRole("searchbox", { name: "Customer phone" })).toHaveAccessibleDescription(/last 4 digits.*national form/);
+    await user.type(screen.getByRole("searchbox", { name: "Customer phone" }), "0001");
+    // Four digits as typed are a valid search: the API matches the number's last four digits, zeros included.
+    await waitFor(() => expect(api.fetchPayments).toHaveBeenLastCalledWith(expect.objectContaining({ phone: "0001" })));
+    expect(screen.queryByText(/Enter at least 4 digits/)).not.toBeInTheDocument();
+    payments.unmount();
+    const refunds = renderWithProviders(<RefundsScreen />, { permissions: ["refunds.create", "payments.view"] });
+    expect(await screen.findByRole("searchbox", { name: "Customer phone" })).toHaveAccessibleDescription(/last 4 digits.*national form/);
+    refunds.unmount();
+    renderWithProviders(<InvoicesScreen />, { permissions: ["invoices.manage"] });
+    expect(await screen.findByRole("searchbox", { name: "Search" })).toHaveAccessibleDescription(/last 4 digits.*national form/);
+  });
+
   it("is for payments.view only", () => {
     renderWithProviders(<PaymentsScreen />, { permissions: ["invoices.manage"] });
     expect(screen.getByText("You don't have access to this page")).toBeInTheDocument();
@@ -443,6 +466,34 @@ describe("A09 invoices and credit notes", () => {
     // Without bookings.view the reference is shown, not linked.
     expect(within(row).queryByRole("link", { name: "TRB-EBABPY" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Documents not issued" })).toHaveAttribute("href", "/admin/finance/billing-refusals");
+  });
+
+
+  // P5-C156: invoice and credit-note rows carry `customer.ulid`, so the customer opens her A07 profile from them.
+  const CUSTOMER_ULID = "01JC0000000000000000000002";
+  it("links the customer of an invoice row and of a credit note row to A07 by ULID, for customers.view", async () => {
+    api.fetchInvoices.mockResolvedValue(page([{ ...invoiceRow, customer: { ...invoiceRow.customer, ulid: CUSTOMER_ULID } }]));
+    api.fetchCreditNotes.mockResolvedValue(page([{ ...creditNote, customer: { ...creditNote.customer, ulid: CUSTOMER_ULID } }]));
+    const first = renderWithProviders(<InvoicesScreen />, { permissions: ["invoices.manage", "customers.view"] });
+    const invoiceRowEl = (await screen.findByRole("link", { name: "INV-2026-000005" })).closest("tr")!;
+    expect(within(invoiceRowEl).getByRole("link", { name: "Omar Khalid" })).toHaveAttribute("href", `/admin/customers/${CUSTOMER_ULID}`);
+    first.unmount();
+    renderWithProviders(<CreditNotesScreen />, { permissions: ["payments.view", "customers.view"] });
+    const noteRowEl = (await screen.findByRole("link", { name: "CN-2026-000003" })).closest("tr")!;
+    expect(within(noteRowEl).getByRole("link", { name: "Omar Khalid" })).toHaveAttribute("href", `/admin/customers/${CUSTOMER_ULID}`);
+  });
+
+  it("shows the customer of an invoice or credit note as plain text without customers.view, or without a usable ULID", async () => {
+    api.fetchInvoices.mockResolvedValue(page([{ ...invoiceRow, customer: { ...invoiceRow.customer, ulid: CUSTOMER_ULID } }]));
+    const first = renderWithProviders(<InvoicesScreen />, { permissions: ["invoices.manage"] });
+    const row = (await screen.findByRole("link", { name: "INV-2026-000005" })).closest("tr")!;
+    expect(row).toHaveTextContent("Omar Khalid");
+    expect(within(row).queryByRole("link", { name: "Omar Khalid" })).not.toBeInTheDocument();
+    first.unmount();
+    api.fetchCreditNotes.mockResolvedValue(page([{ ...creditNote, customer: { ...creditNote.customer, ulid: "not-a-ulid" } }]));
+    renderWithProviders(<CreditNotesScreen />, { permissions: ["payments.view", "customers.view"] });
+    const noteRow = (await screen.findByRole("link", { name: "CN-2026-000003" })).closest("tr")!;
+    expect(within(noteRow).queryByRole("link", { name: "Omar Khalid" })).not.toBeInTheDocument();
   });
 
   it("lists one payment's invoices from a payment page link, until the filter is cleared", async () => {

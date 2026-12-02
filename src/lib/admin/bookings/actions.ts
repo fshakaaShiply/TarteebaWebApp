@@ -66,9 +66,13 @@ export function paymentVerifying(booking: PaymentState): boolean {
   return booking.payment_status === "verifying" || booking.payment?.status === "verifying";
 }
 
-/** A visit of a subscription: A08 changes, skips and cancels it (the API refuses the booking's own cancel and reschedule). */
+/**
+ * A visit of a subscription: A08 changes, skips and cancels it (the API refuses the booking's own cancel and reschedule). A
+ * free make-up visit (kind recovery) belongs to no subscription: staff cancel it here as a company decision, and the API
+ * refuses to move it (409 RECOVERY_VISIT_LOCKED, P5-Q127).
+ */
 export function isSeriesVisit(booking: Partial<Pick<BookingRow, "kind" | "subscription">>): boolean {
-  return (booking.subscription ?? null) !== null || (booking.kind !== undefined && booking.kind !== "single");
+  return (booking.subscription ?? null) !== null || (booking.kind !== undefined && booking.kind !== "single" && booking.kind !== "recovery");
 }
 
 const SERIES_PAYMENT: Record<SeriesPeriodStatus, PaymentStatus> = {
@@ -114,8 +118,11 @@ export function availableActions(
       out.add("propose");
     }
   }
-  // Series visits: the subscription page owns visit changes (P4-48), so neither button is offered here.
-  if (!series && status === "confirmed" && can("bookings.reschedule") && (!visit || MOVABLE_VISIT.includes(visit.status))) out.add("reschedule");
+  // Series visits: the subscription page owns visit changes (P4-48), so neither button is offered here. A free make-up
+  // visit (kind recovery) is not moved by staff either: the API refuses with 409 RECOVERY_VISIT_LOCKED (P5-Q127); staff cancel
+  // it as a company decision and offer a new free visit from its case.
+  const recovery = booking.kind === "recovery";
+  if (!series && !recovery && status === "confirmed" && can("bookings.reschedule") && (!visit || MOVABLE_VISIT.includes(visit.status))) out.add("reschedule");
   if (!series && CANCELLABLE.includes(status) && can("bookings.cancel")) out.add("cancel");
   if (booking.cancellation.review_requested_at && can("bookings.cancel")) out.add("declineReview");
   // Finance (refunds.create without bookings.cancel) finishes a waiting review with a refund (POST …/cancel-review/

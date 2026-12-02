@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isBuiltAdminPage } from "@/lib/admin/alerts";
 import { AdminApiError } from "@/lib/admin/client";
-import type { AdminRefund } from "@/lib/admin/types";
+import type { AdminRefundRow } from "@/lib/admin/types";
 import { renderWithProviders } from "@/test/render";
 import { RefundsScreen } from "./RefundsScreen";
 
@@ -52,10 +52,10 @@ vi.mock("@/lib/admin/finance/endpoints", () => ({
 }));
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const page = (rows: AdminRefund[]) => ({ data: rows, meta: { current_page: 1, per_page: 25, total: rows.length, last_page: 1 } });
+const page = (rows: AdminRefundRow[]) => ({ data: rows, meta: { current_page: 1, per_page: 25, total: rows.length, last_page: 1 } });
 const NOT_PAID = { ar: "لم يؤكد المزود الاسترداد", en: "The provider has not confirmed this refund" };
 
-const refund = (over: Partial<AdminRefund> = {}): AdminRefund =>
+const refund = (over: Partial<AdminRefundRow> = {}): AdminRefundRow =>
   ({
     id: 3,
     ulid: "01R3",
@@ -87,7 +87,7 @@ const refund = (over: Partial<AdminRefund> = {}): AdminRefund =>
     payment: { id: 9, ulid: "01P9", status: "partially_refunded", gateway_payment_ref: "fpay_9", payable_type: "booking", payable_id: 9 },
     customer: { id: 2, ulid: "01C2", name: "Omar Khalid", phone: "+971500000002" },
     ...over,
-  }) as AdminRefund;
+  }) as AdminRefundRow;
 
 const flaggedOpen = refund({
   id: 11,
@@ -215,7 +215,7 @@ describe("A09 refunds list: row actions", () => {
   });
 
   it("offers none of them for a refund to the customer's balance, and none without the permission", async () => {
-    api.fetchRefunds.mockResolvedValue(page([{ ...flaggedOpen, id: 14, ulid: "01R14", destination: "wallet", gateway: "wallet" } as AdminRefund, flaggedOpen]));
+    api.fetchRefunds.mockResolvedValue(page([{ ...flaggedOpen, id: 14, ulid: "01R14", destination: "wallet", gateway: "wallet" } as AdminRefundRow, flaggedOpen]));
     const { unmount } = open();
     await screen.findAllByText("Goodwill gesture");
     const rows = within(screen.getByRole("table", { name: "Refunds" })).getAllByRole("row");
@@ -291,14 +291,14 @@ describe("recording the provider's answer", () => {
   });
 
   it("doesn't ask for a reference when the refund already has one", async () => {
-    const { user, dialog } = await openOutcome({ ...flaggedOpen, gateway_refund_ref: "fref_have" } as AdminRefund);
+    const { user, dialog } = await openOutcome({ ...flaggedOpen, gateway_refund_ref: "fref_have" } as AdminRefundRow);
     await user.type(within(dialog).getByLabelText(/^Note/), "Seen on the provider statement");
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     expect(within(dialog).getByRole("button", { name: "Record as paid (AED 180.00)" })).toBeInTheDocument();
   });
 
   it("says in words why the API refused: a reference already booked, an automatic balance refund", async () => {
-    const { user, dialog } = await openOutcome({ ...flaggedOpen, gateway_refund_ref: "fref_have" } as AdminRefund);
+    const { user, dialog } = await openOutcome({ ...flaggedOpen, gateway_refund_ref: "fref_have" } as AdminRefundRow);
     await user.type(within(dialog).getByLabelText(/^Note/), "Seen on the provider statement");
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     api.recordRefundOutcome.mockRejectedValueOnce(new AdminApiError(409, { code: "PROVIDER_REF_IN_USE", message: "x", details: { refund: { id: 1, ulid: "u", status: "succeeded" } } }));
@@ -310,11 +310,11 @@ describe("recording the provider's answer", () => {
   });
 
   it("after 409 STALE_VERSION shows the refund as the list reads it now and sends its new version on the next confirmation", async () => {
-    const { user, dialog } = await openOutcome({ ...flaggedOpen, gateway_refund_ref: "fref_have" } as AdminRefund);
+    const { user, dialog } = await openOutcome({ ...flaggedOpen, gateway_refund_ref: "fref_have" } as AdminRefundRow);
     await user.type(within(dialog).getByLabelText(/^Note/), "Seen on the provider statement");
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     // A provider's answer changed the refund meanwhile (another reference, version 7): the list reads it again.
-    api.fetchRefunds.mockResolvedValue(page([{ ...flaggedOpen, gateway_refund_ref: "fref_new", version: 7 } as AdminRefund]));
+    api.fetchRefunds.mockResolvedValue(page([{ ...flaggedOpen, gateway_refund_ref: "fref_new", version: 7 } as AdminRefundRow]));
     api.recordRefundOutcome.mockRejectedValueOnce(new AdminApiError(409, { code: "STALE_VERSION", message: "x", details: {} })).mockResolvedValue(refund({ id: 11 }));
     await user.click(within(dialog).getByRole("button", { name: "Record as paid (AED 180.00)" }));
     // Back to the facts, now the new ones, and asked to check them before confirming again.
@@ -331,7 +331,7 @@ describe("recording the provider's answer", () => {
   });
 
   it("says the action no longer applies when the provider settled the refund meanwhile (409 REFUND_NOT_OPEN)", async () => {
-    const { user, dialog } = await openOutcome({ ...flaggedOpen, gateway_refund_ref: "fref_have" } as AdminRefund);
+    const { user, dialog } = await openOutcome({ ...flaggedOpen, gateway_refund_ref: "fref_have" } as AdminRefundRow);
     await user.type(within(dialog).getByLabelText(/^Note/), "Seen on the provider statement");
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     api.fetchRefunds.mockResolvedValue(page([refund({ id: 11, ulid: "01R11", version: 7 })]));
@@ -346,7 +346,7 @@ describe("recording the provider's answer", () => {
 
   it("can't show the refund again once the list leaves it out, and sends nothing more", async () => {
     url.set("needs_review=1");
-    const { user, dialog } = await openOutcome({ ...flaggedOpen, gateway_refund_ref: "fref_have" } as AdminRefund);
+    const { user, dialog } = await openOutcome({ ...flaggedOpen, gateway_refund_ref: "fref_have" } as AdminRefundRow);
     await user.type(within(dialog).getByLabelText(/^Note/), "Seen on the provider statement");
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     // Its flag was cleared meanwhile: the "needs review" list no longer holds it.
@@ -359,7 +359,7 @@ describe("recording the provider's answer", () => {
 
   it("keeps the same key after a lost answer, so a repeat never records twice", async () => {
     api.recordRefundOutcome.mockRejectedValueOnce(AdminApiError.network()).mockResolvedValue(refund({ id: 11 }));
-    const { user, dialog } = await openOutcome({ ...flaggedOpen, gateway_refund_ref: "fref_have" } as AdminRefund);
+    const { user, dialog } = await openOutcome({ ...flaggedOpen, gateway_refund_ref: "fref_have" } as AdminRefundRow);
     await user.type(within(dialog).getByLabelText(/^Note/), "Seen on the provider statement");
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(within(dialog).getByRole("button", { name: "Record as paid (AED 180.00)" }));
@@ -427,7 +427,7 @@ describe("Provider paid after all", () => {
     await user.type(within(dialog).getByLabelText(/^Note/), "Provider statement of 23 Oct");
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     api.fetchRefunds.mockResolvedValue(
-      page([{ ...failedPaid, needs_review: false, version: 7, review: { ...failedPaid.review!, cleared_at: "2026-10-23T18:00:00+00:00", cleared_by: 4, note: "Checked" } } as AdminRefund]),
+      page([{ ...failedPaid, needs_review: false, version: 7, review: { ...failedPaid.review!, cleared_at: "2026-10-23T18:00:00+00:00", cleared_by: 4, note: "Checked" } } as AdminRefundRow]),
     );
     api.reinstateRefund.mockRejectedValueOnce(new AdminApiError(409, { code: "NOT_FLAGGED", message: "x", details: {} }));
     await user.click(within(dialog).getByRole("button", { name: "Record AED 180.00 as paid" }));
@@ -440,7 +440,7 @@ describe("Provider paid after all", () => {
     const { user, dialog } = await openReinstate();
     await user.type(within(dialog).getByLabelText(/^Note/), "Provider statement of 23 Oct");
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    api.fetchRefunds.mockResolvedValue(page([{ ...failedPaid, version: 8 } as AdminRefund]));
+    api.fetchRefunds.mockResolvedValue(page([{ ...failedPaid, version: 8 } as AdminRefundRow]));
     api.reinstateRefund.mockRejectedValueOnce(new AdminApiError(409, { code: "STALE_VERSION", message: "x", details: {} })).mockResolvedValue(refund({ id: 12 }));
     await user.click(within(dialog).getByRole("button", { name: "Record AED 180.00 as paid" }));
     expect(await within(dialog).findByText(/Its latest details are shown here: check them, then confirm again/)).toBeInTheDocument();
@@ -462,7 +462,7 @@ describe("clearing a refund's flag from the list after it moved", () => {
     await user.click(await screen.findByRole("button", { name: /Clear flag/ }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText(/^Note/), "Checked the capture");
-    api.fetchRefunds.mockResolvedValue(page([{ ...flaggedFinal, version: 9 } as AdminRefund]));
+    api.fetchRefunds.mockResolvedValue(page([{ ...flaggedFinal, version: 9 } as AdminRefundRow]));
     await user.click(within(dialog).getByRole("button", { name: "Clear flag" }));
     expect(await within(dialog).findByText(/The refund has been read again: if you still want to clear its flag, confirm again/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Clear flag" }));

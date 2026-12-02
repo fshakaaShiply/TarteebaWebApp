@@ -1,3 +1,4 @@
+import type { Schemas } from "../schemaTypes";
 import type { PrivacyType, StaffVerification } from "./types";
 
 /*
@@ -39,7 +40,7 @@ export type PrivacyRequestInput = {
   /** The request type the code in hand was sent for from this dialog (null: none sent, or the request changed since). */
   codeFor: PrivacyType | null;
 };
-export type PrivacyRequestBody = { type: PrivacyType; verification: StaffVerification; verification_note?: string; otp_code?: string };
+export type PrivacyRequestBody = Schemas["StaffPrivacyRequestRequest"];
 /** `notSent`: no code was sent for this request, so a code typed in cannot prove it. */
 export type PrivacyFormError = FormError | "notSent";
 export type PrivacyRequestBuild = { ok: true; body: PrivacyRequestBody } | { ok: false; field: "note" | "code"; error: PrivacyFormError };

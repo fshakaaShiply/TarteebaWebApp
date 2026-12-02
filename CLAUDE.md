@@ -48,7 +48,9 @@ scripts/deploy-web.sh   # build + upload + PM2 reload on staging
   otherwise sees the web server's address).
 - **Client:** `adminApi` + `unwrap()` + `AdminApiError` in `src/lib/admin/client.ts` (CSRF cookie, X-XSRF-TOKEN,
   Accept-Language, 419 retry, 401/2FA redirects). One function per endpoint in `src/lib/admin/endpoints.ts`; response
-  types in `src/lib/admin/types.ts` (the generated schema types some admin payloads loosely). Query keys start with
+  types in `src/lib/admin/types.ts` (the generated schema types the Phase 3–5 payloads; older ones stay hand-written
+  there). `unwrap(call)` without a type argument answers the body the schema types; derive types from the schema with
+  `Ok<operationId>` / `Schemas[...]` (`src/lib/admin/schemaTypes.ts`), never copy an API shape by hand. Query keys start with
   `"admin"` (`src/lib/admin/keys.ts`). Versioned edits always send `If-Match` (decision P1-04).
 - **Session:** `useAdminSession()` gives `me`, `can()`, `canAny()`, `logout()`. Pages wrap their content in
   `<RequirePermission anyOf={[...]}>`; the nav (`src/lib/admin/nav.ts`) hides what the user lacks.

@@ -225,6 +225,7 @@
     },
     "errors": {
       "generic": "Something went wrong. Please try again.",
+      "invalidState": "This can't be done in the current state. Reload the page to see where things stand.",
       "server": "The server couldn't complete this request. Please try again in a moment.",
       "network": "We couldn't reach the server. Check your connection and try again.",
       "forbidden": "You don't have permission for this action.",
@@ -543,7 +544,7 @@
         "occupancyDetail": "{used} of {available} cleaner places booked",
         "cancellations": "Cancellations today",
         "cancellationsDetail": "Customer {customer} · Company {company} · System {system}",
-        "rating": "Average rating (last 30 days)",
+        "rating": "Average rating ({days, plural, one {last day} other {last {n} days}})",
         "ratingDetail": "{count, plural, one {# rating} other {# ratings}}",
         "subscriptionsCancelled": "Subscriptions cancelled today",
         "subscriptionsCancelledDetail": "Customer {customer} · Staff {staff} · System {system}"
@@ -689,6 +690,10 @@
         "time": "Enter a time in 24-hour format, for example 18:00.",
         "bilingual_required": "Enter the text in both Arabic and English.",
         "int_range": "Enter a whole number from {min} to {max}.",
+        "int_range_refused": "Choose a value from {min} to {max}.",
+        "window_too_long": "Choose a window from {min} to {max} days: incentives are computed on day {day} of the month, after the rating window of the month's last visits has closed. To allow a longer window, move the incentive compute day first.",
+        "day_too_early": "Choose a day from {min} to {max}: incentives are computed only after the rating window of the month's last visits has closed and attendance has been re-derived.",
+        "no_day_left": "No day of the month is left: the rating window is {window} days. Shorten it to {longest} days or less first, then choose the day.",
         "int_list_item": "Each value is a whole number from {min} to {max}.",
         "int_list_order": "Put the values in ascending order, without repeats.",
         "int_list_count": "At most {count} values.",
@@ -1016,7 +1021,7 @@
           },
           "window_days": {
             "label": "Days after completion a visit can be rated",
-            "description": "After this many days the customer can no longer rate the visit."
+            "description": "From 1 to 27 days. After this many days the customer can no longer rate the visit. The window must close before the incentive compute day: the system refuses a longer one and names the longest."
           },
           "series_request_interval_days": {
             "label": "Least days between automatic rating requests of one subscription",
@@ -1220,7 +1225,7 @@
         "incentives": {
           "compute_day_of_month": {
             "label": "Day of the month to compute last month's incentive proposals",
-            "description": "From 4 to 28. The system may refuse an early day that leaves too little time to settle attendance."
+            "description": "From 4 to 28, and after the rating window closes. The system refuses an early day and names the earliest one allowed now."
           }
         },
         "workers": {
@@ -3638,6 +3643,10 @@
         "retryPreview": "Check again",
         "termsMissing": "The amounts for the new time aren't shown yet. Wait for them, then press Reschedule.",
         "pendingFirst": "The booking can't be moved while the customer's request waits: approve or reject it first.",
+        "recoveryLockedTitle": "A free make-up visit can't be moved",
+        "recoveryLockedBody": "Cancel it as a company decision (its case reopens) and offer a new free visit from the case.",
+        "openCase": "Open case {reference}",
+        "caseReference": "Case {reference}",
         "previewFailedHint": "The new time couldn't be checked: fix the problem shown above, or press “Check again”.",
         "termsAnnounce": "{label}: {value}.",
         "termsChangedBody": "Nothing was moved. The new amounts are shown above with the changes marked: check them and press Reschedule again."
@@ -4031,7 +4040,8 @@
         "series": "All subscription visits",
         "subscription_visit": "Recurring subscription visit",
         "live_out_day": "Live-out day",
-        "live_out_trial": "Live-out trial day"
+        "live_out_trial": "Live-out trial day",
+        "recovery": "Free make-up visit"
       },
       "series": {
         "recurringVisit": "Subscription <ref>{reference}</ref> · visit {no} of {total}",
@@ -4725,6 +4735,36 @@
           "no_period_basis": "This payment isn't the subscription period's own payment",
           "period_not_paid": "The subscription period is still not marked as paid"
         },
+        "paymentReview": {
+          "verifying_timeout": "The provider's result didn't arrive in time.",
+          "success_reported": "The provider reported a success after this payment had changed status.",
+          "success_reported_for_another_charge": "The provider reported a second successful charge for this payment. The customer may have paid twice.",
+          "success_on_earlier_checkout_attempt": "An earlier attempt on the payment page was paid too. The customer may have paid twice.",
+          "unknown_result_on_earlier_checkout_attempt": "An earlier attempt on the payment page has no clear result yet.",
+          "success_on_earlier_renewal_attempt": "An earlier renewal charge of this payment was taken too. The customer may have paid twice.",
+          "unknown_result_on_earlier_renewal_attempt": "An earlier renewal charge of this payment has no clear result yet.",
+          "amount_mismatch": "The provider reported an amount that differs from the payment.",
+          "currency_mismatch": "The provider reported a currency that differs from the payment.",
+          "booking_listener_failed": "The booking couldn't be updated after this payment.",
+          "booking_void_failed": "Releasing the held amount failed when the booking was closed.",
+          "booking_closed_void_failed": "Releasing the held amount of a closed booking failed.",
+          "invoice_amounts_mismatch": "The tax invoice wasn't issued because the amounts don't match the booking.",
+          "credit_note_not_issued": "A credit note wasn't issued for a refund of this payment.",
+          "period_not_invoiceable": "The tax invoice wasn't issued because the subscription period of this payment isn't paid, or the payment isn't the period's own.",
+          "chargeback_reported": "The provider reported a chargeback on this payment; the disputed amount can no longer be refunded.",
+          "refund_exceeds_capture": "A refund the provider paid after it had failed was booked, and it is more than this payment could still give back.",
+          "other": "Check the event log for what happened."
+        },
+        "refundReview": {
+          "refund_amount_mismatch": "The provider reported another amount for this refund.",
+          "refund_succeeded_reported_after_failed": "The provider reported this failed refund as paid.",
+          "refund_failed_reported_after_succeeded": "The provider reported this paid refund as failed.",
+          "refund_exceeds_capture": "The refund is more than the payment can still give back.",
+          "refund_ref_differs": "The provider reported this paid refund under another reference. Check that it was not paid twice.",
+          "still_open": "The provider has not confirmed this refund for over a day.",
+          "resend_window_passed": "The provider never answered and the refund can no longer be sent again safely.",
+          "other": "Check the payment's event log for what happened."
+        },
         "eventSource": {
           "call": "Our call",
           "webhook": "Provider message"
@@ -4741,6 +4781,7 @@
         "referencePlaceholder": "Provider reference or payment ID",
         "phone": "Customer phone",
         "phonePlaceholder": "At least 4 digits",
+        "phoneHint": "Works with the last 4 digits (zeros included, for example 0001) or the national form, for example 050 123 4567.",
         "phoneInvalid": "Enter at least 4 digits of the phone number (digits, spaces, + and - only).",
         "status": "Status",
         "allStatuses": "All statuses",
@@ -4758,6 +4799,7 @@
         "onePayment": "Showing payment #{id} only.",
         "documentSearch": "Search",
         "invoiceSearchPlaceholder": "Invoice number, booking or subscription reference, or phone",
+        "invoiceSearchHint": "A phone number works by its last 4 digits (zeros included) or in the national form, for example 050 123 4567.",
         "creditNoteSearchPlaceholder": "Credit note or invoice number, or booking or subscription reference",
         "showAllInvoices": "Show all invoices",
         "oneInvoice": "Showing the credit notes of invoice #{id} only.",
@@ -5378,7 +5420,6 @@
         },
         "items": "Items",
         "itemsCaption": "Items of this run",
-        "exportNoSearch": "The export holds every item of this tab with its filters: it doesn't apply the search.",
         "tabs": {
           "label": "Items",
           "differences": "Differences ({count})",
@@ -5766,6 +5807,8 @@
           "resendEarlier": "Send the earlier {amount} again",
           "earlierTitle": "The first attempt was received",
           "earlierBody": "It reached us before the amount or note changed. Send it again to see its result before you start another one.",
+          "termsChangedTitle": "The customer's balance changed",
+          "termsChangedBody": "The balance was {from} when you opened this and is {to} now. Check the new balance, then confirm the movement again. Nothing was added or taken yet.",
           "unknownTitle": "We don't know yet whether this was saved",
           "unknownBody": "Press the button again: it is applied only once, and if the first attempt went through you'll see the new balance.",
           "doneCredit": "Credit added. The balance is now {balance}.",
@@ -7148,6 +7191,10 @@
         "TOO_MANY_OPEN_CASES_plain": "The customer already has too many open cases.",
         "RECOVERY_VISIT_LOCKED": "This free visit can only be changed by staff.",
         "NOT_IMPLEMENTED": "This action is not available yet.",
+        "SERVICE_UNAVAILABLE": "The booking's service is no longer offered, so a free visit cannot be booked for it. Choose a refund or a credit instead.",
+        "ADDRESS_BLOCKED": "Staff blocked the booking's address, so a free visit cannot be booked there. Unblock the address in the customer's profile, or choose a refund or a credit.",
+        "ADDRESS_OUT_OF_SERVICE_AREA": "The booking's address is no longer in a zone we serve, so a free visit cannot be booked there. Choose a refund or a credit instead.",
+        "SLOT_NOT_AVAILABLE_FOR_SERVICE": "That time is not offered for the booking's service. Choose another time.",
         "unavailable": {
           "disabled": "This kind of compensation is switched off.",
           "wallet_disabled": "The customer balance is not switched on yet.",
@@ -7271,7 +7318,7 @@
           "card": "The customer's card",
           "wallet": "The customer's balance"
         },
-        "openPayment": "Find the payment in finance",
+        "openPayment": "Open the payment in finance",
         "refundTo": "A refund goes to"
       },
       "rating": {
@@ -7561,6 +7608,15 @@
         "to": "Opened to",
         "customerReplied": "Customer replied",
         "clearScope": "Show every case",
+        "worker": "Cleaner",
+        "allWorkers": "All cleaners",
+        "workersFailed": "Cleaners could not be loaded",
+        "workerNo": "Cleaner no. {id}",
+        "workerStatus": {
+          "on_leave": "on leave",
+          "suspended": "suspended",
+          "terminated": "left"
+        },
         "oneWorker": "Only cases about cleaner no. {id}",
         "oneCustomer": "Only this customer's cases",
         "oneZone": "Only zone no. {id}",

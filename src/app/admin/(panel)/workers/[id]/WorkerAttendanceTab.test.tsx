@@ -21,7 +21,7 @@ const summary = { expected_days: 20, present_days: 18, absent_days: 1, late_days
 
 const month = (days: ReturnType<typeof attendanceDay>[], over: Partial<AttendanceMonth["meta"]> = {}): AttendanceMonth => ({
   data: days,
-  meta: { month: "2026-10", summary, locked: false, proposal: null, ...over },
+  meta: { month: "2026-10", summary, locked: false, proposal: null, min_date: "2026-10-12", max_date: "2026-10-22", ...over },
 });
 
 const days = () => [

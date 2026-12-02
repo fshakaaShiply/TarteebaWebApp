@@ -32,6 +32,8 @@ type Props = {
   balanceFils: number;
   /** The panel's key store for this customer and movement type (walletKeysFor): it outlives the dialog. */
   keys: IdempotencyKeys;
+  /** The balance the API says is the customer's now (the 201's, or the one a 409 TERMS_CHANGED names): the panel shows it and sends it next. */
+  onBalance: (balanceFils: number) => void;
   onClose: () => void;
 };
 
@@ -42,13 +44,17 @@ type Props = {
  * being closed (409 ACCOUNT_CLOSING); a debit can't pass the balance (422 WALLET_BALANCE_INSUFFICIENT). The note is for
  * staff only: the customer never sees it.
  *
- * The route has no If-Match and no expected balance, so the key is the only guard against booking a movement twice. The
- * key store comes from the panel (one per customer and type, kept in this tab): after an attempt whose outcome is unknown
+ * The request carries `expected_balance_fils`, the balance the confirm step showed (P5-F162): when the balance moved since,
+ * the API answers 409 TERMS_CHANGED {balance_fils} and books nothing; the dialog then shows the new balance, says what
+ * changed and asks for a fresh confirm (a new body, so a new key). The 201's `balance_fils` is the spendable balance after
+ * the movement (P5-F166): the panel shows it and sends it as the next expected balance. The key is still the guard against
+ * booking a movement twice after a lost answer. The key store comes from the panel (one per customer and type, kept in this
+ * tab): after an attempt whose outcome is unknown
  * the key stays with that first request, also when the dialog is closed and opened again or the page reloads. The form
  * then offers to send that request again (the API replays it if it was booked), and a changed amount or note under the
  * held key is refused by the API (422 IDEMPOTENCY_KEY_REUSED) if the first one was booked.
  */
-export function WalletAdjustDialog({ customerUlid, type, balanceFils, keys, onClose }: Props) {
+export function WalletAdjustDialog({ customerUlid, type, balanceFils, keys, onBalance, onClose }: Props) {
   const t = useTranslations("admin.finance.wallet.adjust");
   const text = useFinanceText();
   const describe = useFinanceError();
@@ -58,6 +64,8 @@ export function WalletAdjustDialog({ customerUlid, type, balanceFils, keys, onCl
   const queryClient = useQueryClient();
   const summary = useRef<HTMLDivElement>(null);
   const [confirming, setConfirming] = useState<WalletAdjustBody | null>(null);
+  /** The balance moved while the confirm step was open (409 TERMS_CHANGED): what it was and what it is. */
+  const [changed, setChanged] = useState<{ from: number; to: number } | null>(null);
 
   const form = useForm<WalletFormValues>({
     resolver: zodResolver(walletFormSchema(type, balanceFils)) as Resolver<WalletFormValues>,
@@ -74,13 +82,22 @@ export function WalletAdjustDialog({ customerUlid, type, balanceFils, keys, onCl
     mutationFn: (body: WalletAdjustBody) => adjustCustomerWallet(customerUlid, body, keys.keyFor({ customer: customerUlid, ...body })),
     onSuccess: (result) => {
       keys.settle();
+      onBalance(result.balance_fils);
       void queryClient.invalidateQueries({ queryKey: adminKeys.finance() });
       toast.success(t(type === "credit" ? "doneCredit" : "doneDebit", { balance: text.money(result.balance_fils) }));
       onClose();
     },
-    onError: (error) => {
+    onError: (error, sent) => {
       keys.settle(error);
       void queryClient.invalidateQueries({ queryKey: adminKeys.finance() });
+      const now = error instanceof AdminApiError && error.code === "TERMS_CHANGED" ? error.details.balance_fils : null;
+      if (typeof now === "number" && Number.isSafeInteger(now)) {
+        // The numbers on screen are not the API's any more: show the new balance and ask again.
+        setChanged({ from: sent.expected_balance_fils ?? balanceFils, to: now });
+        setConfirming({ ...sent, expected_balance_fils: now });
+        onBalance(now);
+        return;
+      }
       if (error instanceof AdminApiError && error.code === "VALIDATION_FAILED") {
         setConfirming(null);
         const fields = error.fieldErrors;
@@ -94,7 +111,10 @@ export function WalletAdjustDialog({ customerUlid, type, balanceFils, keys, onCl
 
   const review = form.handleSubmit((values) => {
     const body = walletBody(type, values);
-    if (body) setConfirming(body);
+    if (body) {
+      setChanged(null);
+      setConfirming({ ...body, expected_balance_fils: balanceFils });
+    }
   });
   const confirm = (event: MouseEvent<HTMLButtonElement>, body: WalletAdjustBody) => {
     if (event.detail > 1) return;
@@ -106,12 +126,14 @@ export function WalletAdjustDialog({ customerUlid, type, balanceFils, keys, onCl
   // its key replays the API's answer for it.
   const held = keys.heldBody<{ customer: string } & WalletAdjustBody>();
   const heldBody: WalletAdjustBody | null =
-    held && held.customer === customerUlid && held.type === type ? { type: held.type, amount_fils: held.amount_fils, reason_code: held.reason_code, note: held.note } : null;
+    held && held.customer === customerUlid && held.type === type
+      ? { type: held.type, amount_fils: held.amount_fils, reason_code: held.reason_code, note: held.note, expected_balance_fils: held.expected_balance_fils }
+      : null;
   const errorCode = send.error instanceof AdminApiError ? send.error.code : null;
   const unknown = send.isError && keepsIdempotencyKey(send.error);
   // Another amount or note under the held key, and the first request had been booked: show that one first.
   const earlierStored = errorCode === "IDEMPOTENCY_KEY_REUSED" && heldBody !== null;
-  const shownError = send.error && !unknown && !earlierStored && errorCode !== "VALIDATION_FAILED" ? send.error : null;
+  const shownError = send.error && !unknown && !earlierStored && errorCode !== "VALIDATION_FAILED" && !(errorCode === "TERMS_CHANGED" && changed) ? send.error : null;
   const resendEarlier = heldBody ? (
     <Button variant="secondary" size="sm" className="self-start" onClick={() => send.mutate(heldBody)} loading={send.isPending}>
       {t("resendEarlier", { amount: text.money(heldBody.amount_fils) })}
@@ -157,10 +179,10 @@ export function WalletAdjustDialog({ customerUlid, type, balanceFils, keys, onCl
                 <Money fils={confirming.amount_fils} />
               </dd>
             </div>
-            <div className="flex justify-between gap-3">
+            <div className={changed ? "flex justify-between gap-3 font-bold text-warning-700" : "flex justify-between gap-3"}>
               <dt>{t("balanceNow")}</dt>
               <dd>
-                <Money fils={balanceFils} />
+                <Money fils={confirming.expected_balance_fils ?? balanceFils} />
               </dd>
             </div>
             <div className="flex justify-between gap-3">
@@ -168,6 +190,11 @@ export function WalletAdjustDialog({ customerUlid, type, balanceFils, keys, onCl
               <dd className="text-end">“{confirming.note}”</dd>
             </div>
           </dl>
+          {changed && (
+            <Notice tone="warning" title={t("termsChangedTitle")}>
+              {t("termsChangedBody", { from: text.money(changed.from), to: text.money(changed.to) })}
+            </Notice>
+          )}
           <Notice tone="warning">{t(type === "credit" ? "confirmNoteCredit" : "confirmNoteDebit")}</Notice>
         </div>
       ) : (

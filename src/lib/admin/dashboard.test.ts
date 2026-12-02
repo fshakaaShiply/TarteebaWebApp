@@ -114,7 +114,7 @@ describe("A02 links to admin pages", () => {
     expect(dashboardTarget(link("incentives", "/api/v1/admin/incentives/proposals", { period: "x" }))).toBe("/admin/workers/incentives");
   });
 
-  it("links a Phase 5 target only once its page is built (W0 ships before W1–W4, P5-X29)", () => {
+  it("links every Phase 5 target to its page (W1–W4 built them all)", () => {
     const link = (list: string, path: string, params: DashboardLink["params"] = {}): DashboardLink => ({ list, path, params });
     const cases: [DashboardLink, string][] = [
       [link("complaint", "/api/v1/admin/complaints/41"), "/admin/quality/41"],
@@ -124,7 +124,7 @@ describe("A02 links to admin pages", () => {
       [link("worker", "/api/v1/admin/workers/14", { tab: "documents" }), "/admin/workers/14?tab=documents"],
       [link("vehicles", "/api/v1/admin/vehicles", { search: "A 1234" }), "/admin/fleet/vehicles?search=A+1234"],
     ];
-    for (const [target, href] of cases) expect(dashboardHref(target), href).toBe(isBuiltAdminPage(href) ? href : null);
+    for (const [target, href] of cases) expect(dashboardHref(target), href).toBe(href);
     // The A05 worker page and the A06 lists exist already (which pages do not is pinned in alerts.test.ts).
     expect(dashboardHref(link("worker", "/api/v1/admin/workers/14", { tab: "documents" }))).toBe("/admin/workers/14?tab=documents");
     expect(dashboardHref(link("drivers", "/api/v1/admin/drivers", { search: "Omar" }))).toBe("/admin/fleet/drivers?search=Omar");
@@ -142,9 +142,9 @@ describe("A02 links to admin pages", () => {
 
   it("opens a case or a run from the alert's entity when the API gave no link, once its page is built", () => {
     const caseHref = dashboardAlertHref({ link: null, entity: { type: "complaint", id: 41, reference: "TC-4XQ8NM", case_type: "complaint" } });
-    expect(caseHref).toBe(isBuiltAdminPage("/admin/quality/41") ? "/admin/quality/41" : null);
+    expect(caseHref).toBe("/admin/quality/41");
     const runHref = dashboardAlertHref({ link: null, entity: { type: "reconciliation_run", id: 9, reference: "2026-11-01" } });
-    expect(runHref).toBe(isBuiltAdminPage("/admin/finance/reconciliation/9") ? "/admin/finance/reconciliation/9" : null);
+    expect(runHref).toBe("/admin/finance/reconciliation/9");
     expect(dashboardAlertHref({ link: null, entity: { type: "vehicle", id: 3 } })).toBeNull();
   });
 

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { parseAedToFils } from "@/lib/money";
 import type { components } from "@/lib/api/schema";
+import type { Ok } from "../schemaTypes";
 
 /*
  * The customer's balance as staff see it (finance §4.8, A1b §2.3). The balance is switched off for customers by the
@@ -10,38 +11,23 @@ import type { components } from "@/lib/api/schema";
  */
 
 type S = components["schemas"];
-type Both = { ar: string; en: string };
 
 export type WalletSource = S["WalletSource"];
 export type WalletType = S["WalletTransactionType"];
 export const WALLET_SOURCES = ["refund", "compensation", "goodwill", "promo", "payment", "expiry", "correction"] as const satisfies readonly WalletSource[];
 export const WALLET_TYPES = ["credit", "debit"] as const satisfies readonly WalletType[];
 
-/** AdminWalletTxn. */
-export type WalletTransaction = {
-  id: string;
-  type: WalletType;
-  source: WalletSource;
-  source_label: Both;
-  amount_fils: number;
-  balance_after_fils: number;
-  remaining_fils: number | null;
-  expires_at: string | null;
-  payment: { id: number; ulid: string } | null;
-  refund: { id: number; ulid: string } | null;
-  context: { type: string | null; id: number | null; reference: string | null } | null;
-  reason_code: string | null;
-  note: string | null;
-  created_by: { type: "staff" | "customer" | "system"; id: number | null; name: string | null };
-  created_at: string | null;
-};
+/** The customer's balance and its ledger (GET /admin/customers/{ulid}/wallet), typed by the schema. */
+export type WalletPage = Ok<"admin.payment.customers.wallet.show">;
+export type WalletTransaction = WalletPage["data"]["transactions"][number];
 
-export type WalletPage = {
-  data: { customer_id: string; currency: string; enabled: boolean; balance_fils: number; expiring_30d_fils: number; transactions: WalletTransaction[] };
-  meta: { current_page: number; per_page: number; total: number; last_page: number };
-};
-
-export type WalletAdjustBody = { type: WalletType; amount_fils: number; reason_code: "goodwill" | "correction"; note: string };
+/**
+ * The adjustment the API takes. `expected_balance_fils` is the balance the panel showed (P5-F162): another balance now is
+ * 409 TERMS_CHANGED {balance_fils} and nothing is booked.
+ */
+export type WalletAdjustBody = S["AdjustWalletRequest"];
+/** POST …/wallet/transactions answers 201 with the movement and the spendable balance after it (P5-F166). */
+export type WalletAdjustResult = Ok<"admin.payment.customers.wallet.transactions.store">;
 
 export const WALLET_NOTE_MIN = 3;
 export const WALLET_NOTE_MAX = 500;

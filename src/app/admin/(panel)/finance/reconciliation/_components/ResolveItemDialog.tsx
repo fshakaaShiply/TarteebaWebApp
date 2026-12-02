@@ -168,7 +168,7 @@ function ResolveForm({ item, onClose, onBusy }: { item: ItemDetail; onClose: () 
       keys.settle(e);
       refresh();
       const moved = termsChangedAmount(e);
-      if (moved !== null && confirming?.expected_amount_fils !== undefined) {
+      if (moved !== null && typeof confirming?.expected_amount_fils === "number") {
         // The numbers on the screen are not the API's any more: show the new ones and ask again.
         setChanged({ from: confirming.expected_amount_fils, to: moved });
         setConfirming({ ...confirming, expected_amount_fils: moved });

@@ -21,6 +21,7 @@ import {
   useToast,
   type FocusTarget,
 } from "@/components/admin";
+import Link from "next/link";
 import { AdminApiError } from "@/lib/admin/client";
 import {
   CANCEL_PARTIES,
@@ -74,6 +75,7 @@ import { addDaysIso, businessToday, isIsoDate } from "@/lib/admin/format";
 import { useDebouncedValue } from "@/lib/admin/hooks";
 import { keepsIdempotencyKey, useIdempotencyKeys } from "@/lib/admin/idempotency";
 import { adminKeys } from "@/lib/admin/keys";
+import { QUALITY_PATH, QUALITY_READ } from "@/lib/admin/nav";
 import { CAPACITY_OVERRIDE_PERMISSION } from "@/lib/admin/ops/capacity";
 import { useAdminSession } from "@/lib/admin/session";
 import type { AlternativeOptionPreview, BookingDetail, CancelPreview, ReschedulePreview } from "@/lib/admin/types";
@@ -754,10 +756,36 @@ export function RescheduleBookingDialog({
         <Notice tone="danger" title={t("slotUnavailableTitle")}>
           {t("fullCanOverride")}
         </Notice>
-      ) : code === "TERMS_CHANGED" || (mutation.error instanceof AdminApiError && mutation.error.code === "VALIDATION_FAILED") ? null : (
+      ) : code === "TERMS_CHANGED" || (mutation.error instanceof AdminApiError && mutation.error.code === "VALIDATION_FAILED") ? null : mutation.error instanceof AdminApiError && mutation.error.code === "RECOVERY_VISIT_LOCKED" ? (
+        <RecoveryLockedNotice error={mutation.error} booking={booking} />
+      ) : (
         <ActionError error={mutation.error} />
       )}
     </Dialog>
+  );
+}
+
+/**
+ * 409 RECOVERY_VISIT_LOCKED {case_reference} (P5-Q127): a free make-up visit is not moved by staff. The message says what to
+ * do instead (cancel it as a company decision, which reopens its case, and offer a new free visit from the case) and links
+ * the case: by its id when the booking page lists it (`quality.cases`, complaints.manage), else in the inbox by its reference.
+ */
+function RecoveryLockedNotice({ error, booking }: { error: AdminApiError; booking: BookingDetail }) {
+  const t = useTranslations("admin.bookings.reschedule");
+  const { canAny } = useAdminSession();
+  const reference = typeof error.details.case_reference === "string" ? error.details.case_reference : null;
+  const known = reference ? booking.quality?.cases?.find((c) => c.reference === reference) : undefined;
+  const href = reference && canAny([...QUALITY_READ]) ? (known ? `${QUALITY_PATH}/${known.id}` : `${QUALITY_PATH}?q=${encodeURIComponent(reference)}`) : null;
+  return (
+    <Notice tone="warning" title={t("recoveryLockedTitle")} role="alert">
+      <p>{t("recoveryLockedBody")}</p>
+      {reference && href && (
+        <Link href={href} className="touch-target mt-1 inline-block w-fit font-bold">
+          {t("openCase", { reference })}
+        </Link>
+      )}
+      {reference && !href && <p className="text-xs text-ink-600">{t("caseReference", { reference })}</p>}
+    </Notice>
   );
 }
 
@@ -809,6 +837,8 @@ function RescheduleTerms({
           <Notice tone="warning" title={t("pendingTitle")}>
             {t("pendingBody")}
           </Notice>
+        ) : error instanceof AdminApiError && error.code === "RECOVERY_VISIT_LOCKED" ? (
+          <RecoveryLockedNotice error={error} booking={booking} />
         ) : (
           <Notice
             tone="danger"

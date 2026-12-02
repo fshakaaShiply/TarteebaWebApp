@@ -43,7 +43,7 @@ describe("A09 customer balance panel", () => {
           expires_at: null,
           note: null,
           created_by: { type: "customer", id: null, name: null },
-          context: { type: null, id: null, reference: "TRB-7K2Q9M" },
+          context: { type: "booking", id: 9, reference: "TRB-7K2Q9M" },
         }),
         txn({ id: "03", source: "refund", source_label: { ar: "استرداد", en: "Refund" }, expires_at: null, created_by: { type: "system", id: null, name: null }, note: null }),
       ]),
@@ -152,7 +152,7 @@ describe("adding credit", () => {
     expect(dialog).toHaveTextContent("the balance is credited at once and the customer is told");
     await user.click(within(dialog).getByRole("button", { name: "Add AED 150.50" }));
     await waitFor(() => expect(api.adjustCustomerWallet).toHaveBeenCalledTimes(1));
-    expect(api.adjustCustomerWallet).toHaveBeenCalledWith("01C2", { type: "credit", amount_fils: 15050, reason_code: "goodwill", note: "Late arrival on 14 Nov" }, expect.stringMatching(UUID));
+    expect(api.adjustCustomerWallet).toHaveBeenCalledWith("01C2", { type: "credit", amount_fils: 15050, reason_code: "goodwill", note: "Late arrival on 14 Nov", expected_balance_fils: 15000 }, expect.stringMatching(UUID));
     expect(await screen.findByText("Credit added. The balance is now AED 300.50.")).toBeInTheDocument();
   });
 
@@ -237,7 +237,7 @@ describe("adding credit", () => {
     await waitFor(() => expect(api.adjustCustomerWallet).toHaveBeenCalledTimes(2));
     const [first, second] = api.adjustCustomerWallet.mock.calls;
     expect(second).toEqual(first);
-    expect(second[1]).toEqual({ type: "credit", amount_fils: 15000, reason_code: "goodwill", note: "Late arrival on 14 Nov" });
+    expect(second[1]).toEqual({ type: "credit", amount_fils: 15000, reason_code: "goodwill", note: "Late arrival on 14 Nov", expected_balance_fils: 15000 });
     expect(await screen.findByText("Credit added. The balance is now AED 300.00.")).toBeInTheDocument();
     // Answered: the next credit is a new intent with a new key and no note about an earlier attempt.
     await user.click(screen.getByRole("button", { name: "Add credit" }));
@@ -311,7 +311,7 @@ describe("correcting the balance", () => {
     expect(dialog).toHaveTextContent("oldest credits first");
     await user.click(within(dialog).getByRole("button", { name: "Take back AED 20.00" }));
     await waitFor(() => expect(api.adjustCustomerWallet).toHaveBeenCalledTimes(1));
-    expect(api.adjustCustomerWallet).toHaveBeenCalledWith("01C2", { type: "debit", amount_fils: 2000, reason_code: "correction", note: "Credited twice" }, expect.stringMatching(UUID));
+    expect(api.adjustCustomerWallet).toHaveBeenCalledWith("01C2", { type: "debit", amount_fils: 2000, reason_code: "correction", note: "Credited twice", expected_balance_fils: 15000 }, expect.stringMatching(UUID));
     expect(await screen.findByText("Balance corrected. It is now AED 130.00.")).toBeInTheDocument();
   });
 
@@ -323,5 +323,80 @@ describe("correcting the balance", () => {
     api.adjustCustomerWallet.mockRejectedValueOnce(new AdminApiError(422, { code: "WALLET_BALANCE_INSUFFICIENT", message: "x", details: { balance_fils: 5000, amount_fils: 10000 } }));
     await user.click(within(dialog).getByRole("button", { name: "Take back AED 100.00" }));
     expect(await within(dialog).findByText("The balance is only AED 50.00. Enter an amount up to the balance.")).toBeInTheDocument();
+  });
+});
+
+describe("the expected balance (P5-F162, P5-F166)", () => {
+  async function review(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, amount: string, note: string) {
+    await user.type(within(dialog).getByLabelText(/^Amount/), amount);
+    await user.type(within(dialog).getByLabelText(/^Note/), note);
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+  }
+
+  it("shows the 201's balance at once and sends it as the next movement's expected balance", async () => {
+    // The ledger's refetch has not answered yet after the credit: the panel already shows the balance the 201 named.
+    api.adjustCustomerWallet
+      .mockImplementationOnce(async () => {
+        api.fetchCustomerWallet.mockReturnValue(new Promise(() => {}));
+        return { data: txn(), balance_fils: 17000 };
+      })
+      .mockResolvedValueOnce({ data: txn(), balance_fils: 17500 });
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole("button", { name: "Add credit" }));
+    await review(user, await screen.findByRole("dialog"), "20", "Goodwill after the late visit");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Add AED 20.00" }));
+    expect(await screen.findByText("Credit added. The balance is now AED 170.00.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Balance" }).closest("section")).toHaveTextContent("Spendable balanceAED 170.00"));
+    expect(api.adjustCustomerWallet.mock.calls[0][1]).toEqual(expect.objectContaining({ expected_balance_fils: 15000 }));
+
+    await user.click(screen.getByRole("button", { name: "Add credit" }));
+    const dialog = await screen.findByRole("dialog");
+    await review(user, dialog, "5", "Second goodwill");
+    expect(dialog).toHaveTextContent("Balance nowAED 170.00");
+    await user.click(within(dialog).getByRole("button", { name: "Add AED 5.00" }));
+    await waitFor(() => expect(api.adjustCustomerWallet).toHaveBeenCalledTimes(2));
+    // The next movement expects the balance the first one left, with a new key for its new body.
+    expect(api.adjustCustomerWallet.mock.calls[1][1]).toEqual(expect.objectContaining({ amount_fils: 500, expected_balance_fils: 17000 }));
+    expect(api.adjustCustomerWallet.mock.calls[1][2]).not.toBe(api.adjustCustomerWallet.mock.calls[0][2]);
+  });
+
+  it("replaces the balance with the one a 409 TERMS_CHANGED names, says what changed and books only after a fresh confirm", async () => {
+    api.adjustCustomerWallet
+      .mockRejectedValueOnce(new AdminApiError(409, { code: "TERMS_CHANGED", message: "The customer's balance has changed since it was shown.", details: { balance_fils: 17000 } }))
+      .mockResolvedValueOnce({ data: txn(), balance_fils: 18000 });
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole("button", { name: "Add credit" }));
+    const dialog = await screen.findByRole("dialog");
+    await review(user, dialog, "10", "Goodwill after the late visit");
+    await user.click(within(dialog).getByRole("button", { name: "Add AED 10.00" }));
+    expect(await within(dialog).findByText("The customer's balance changed")).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("The balance was AED 150.00 when you opened this and is AED 170.00 now.");
+    expect(dialog).toHaveTextContent("Balance nowAED 170.00");
+    // Nothing was booked yet, and no raw code is shown.
+    expect(dialog).not.toHaveTextContent("TERMS_CHANGED");
+    expect(api.adjustCustomerWallet).toHaveBeenCalledTimes(1);
+    await user.click(within(dialog).getByRole("button", { name: "Add AED 10.00" }));
+    await waitFor(() => expect(api.adjustCustomerWallet).toHaveBeenCalledTimes(2));
+    const [first, second] = api.adjustCustomerWallet.mock.calls;
+    expect(second[1]).toEqual(expect.objectContaining({ amount_fils: 1000, expected_balance_fils: 17000 }));
+    // The body changed (the new expected balance), so it is a new intent with a new key.
+    expect(first[1].expected_balance_fils).toBe(15000);
+    expect(second[2]).not.toBe(first[2]);
+    expect(await screen.findByText("Credit added. The balance is now AED 180.00.")).toBeInTheDocument();
+  });
+
+  it("says the balance changed in Arabic too", async () => {
+    api.adjustCustomerWallet.mockRejectedValueOnce(new AdminApiError(409, { code: "TERMS_CHANGED", message: "x", details: { balance_fils: 17000 } }));
+    const user = userEvent.setup();
+    open(STAFF, "ar");
+    await user.click(await screen.findByRole("button", { name: "إضافة رصيد" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/^المبلغ/), "10");
+    await user.type(within(dialog).getByLabelText(/^ملاحظة/), "بادرة حسن نية");
+    await user.click(within(dialog).getByRole("button", { name: "متابعة" }));
+    await user.click(within(dialog).getByRole("button", { name: /^إضافة/ }));
+    expect(await within(dialog).findByText("تغيّر رصيد العميل")).toBeInTheDocument();
   });
 });

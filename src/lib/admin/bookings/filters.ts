@@ -38,7 +38,7 @@ export const PAYMENT_STATUSES = [
 ] as const satisfies readonly PaymentStatus[];
 
 /** `kind` of GET /admin/bookings: one kind, or `series` for the three subscription visit kinds (Phase 4). */
-export const BOOKING_KINDS = ["single", "series", "subscription_visit", "live_out_day", "live_out_trial"] as const;
+export const BOOKING_KINDS = ["single", "series", "subscription_visit", "live_out_day", "live_out_trial", "recovery"] as const;
 export type BookingKindFilter = (typeof BOOKING_KINDS)[number];
 
 export const BOOKING_SOURCES = ["app", "web", "phone", "whatsapp", "admin"] as const satisfies readonly BookingSource[];

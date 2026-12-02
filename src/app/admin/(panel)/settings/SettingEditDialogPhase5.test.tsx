@@ -198,7 +198,75 @@ describe("Phase 5 settings dialogs", () => {
     const { user } = open(setting({ key: "incentives.compute_day_of_month", value: 5, group: "workforce" }));
     await user.type(reasonBox(), "Try");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("This value isn't valid for this setting.")).toBeInTheDocument();
+    // The API's sentence is in the request language, so the screen shows it; without a range in `details` it adds nothing of its own.
+    expect(await screen.findByText("Not allowed.")).toBeInTheDocument();
+  });
+
+  describe("the rating window and the incentive compute day (R-49, P5-W98)", () => {
+    const refuse = async (code: string, message: string, details: Record<string, unknown>) => {
+      const { AdminApiError } = await import("@/lib/admin/client");
+      updateSetting.mockRejectedValue(new AdminApiError(422, { code, message, details }));
+    };
+    const save = async (user: ReturnType<typeof userEvent.setup>, value: string) => {
+      const box = screen.getByLabelText("Value");
+      await user.clear(box);
+      await user.type(box, value);
+      await user.type(reasonBox(), "Longer window");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+    };
+
+    it("takes a rating window from 1 to 27 days and refuses 28 before sending it", async () => {
+      const { user } = open(setting({ key: "rating.window_days", value: 14 }));
+      await save(user, "28");
+      expect(await screen.findByText("Enter a whole number from 1 to 27.")).toBeInTheDocument();
+      expect(updateSetting).not.toHaveBeenCalled();
+    });
+
+    it("shows the API's message for a window longer than the compute day allows: the longest window and the day", async () => {
+      const message = "Choose a window from 1 to 14 days: incentives are computed on day 15 of the month, after the rating window of the month's last visits has closed. To allow a longer window, move the incentive compute day first.";
+      await refuse("INVALID_SETTING_VALUE", message, { key: "rating.window_days", type: "int", min: 1, max: 14 });
+      const { user } = open(setting({ key: "rating.window_days", value: 7 }));
+      await save(user, "20");
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(updateSetting).toHaveBeenCalledWith("rating.window_days", 20, "Longer window", 5);
+      // The field stays open for another try: the setting is unchanged.
+      expect(screen.getByLabelText("Value")).toBeInTheDocument();
+    });
+
+    it("shows the API's message for a compute day that is too early, naming the earliest day", async () => {
+      const message = "Choose a day from 15 to 28: incentives are computed only after the rating window of the month's last visits has closed and attendance has been re-derived.";
+      await refuse("INVALID_SETTING_VALUE", message, { key: "incentives.compute_day_of_month", type: "int", min: 15, max: 28 });
+      const { user } = open(setting({ key: "incentives.compute_day_of_month", value: 15, group: "workforce" }));
+      await save(user, "14");
+      expect(await screen.findByText(message)).toBeInTheDocument();
+    });
+
+    it("shows the API's message when the window leaves no day for the compute day: shorten the window first", async () => {
+      const message = "No day of the month is left: the rating window is 40 days. Shorten it to 27 days or less first, then choose the day.";
+      await refuse("INVALID_SETTING_VALUE", message, { key: "incentives.compute_day_of_month", type: "int", min: 41, max: 28 });
+      const { user } = open(setting({ key: "incentives.compute_day_of_month", value: 15, group: "workforce" }));
+      await save(user, "20");
+      expect(await screen.findByText(message)).toBeInTheDocument();
+    });
+
+    it("says the same in Arabic from the refusal's details when the API's sentence is not Arabic", async () => {
+      await refuse("INVALID_SETTING_VALUE", "Choose a window from 1 to 14 days.", { key: "rating.window_days", type: "int", min: 1, max: 14 });
+      const first = open(setting({ key: "rating.window_days", value: 7 }), "ar");
+      await first.user.clear(screen.getByLabelText("القيمة"));
+      await first.user.type(screen.getByLabelText("القيمة"), "20");
+      await first.user.type(screen.getByLabelText(/سبب التعديل/), "مدة أطول");
+      await first.user.click(screen.getByRole("button", { name: "حفظ" }));
+      expect(await screen.findByText(/اختر مدة من 1 إلى 14 يومًا: تُحسب الحوافز في اليوم 15/)).toBeInTheDocument();
+      cleanup();
+
+      await refuse("INVALID_SETTING_VALUE", "No day of the month is left.", { key: "incentives.compute_day_of_month", type: "int", min: 41, max: 28 });
+      const second = open(setting({ key: "incentives.compute_day_of_month", value: 15, group: "workforce" }), "ar");
+      await second.user.clear(screen.getByLabelText("القيمة"));
+      await second.user.type(screen.getByLabelText("القيمة"), "20");
+      await second.user.type(screen.getByLabelText(/سبب التعديل/), "سبب");
+      await second.user.click(screen.getByRole("button", { name: "حفظ" }));
+      expect(await screen.findByText(/لم يبقَ يوم في الشهر: مدة التقييم 40 يومًا\. اختصرها إلى 27 يومًا/)).toBeInTheDocument();
+    });
   });
 
   it("renders the deadlines editor and its labels in Arabic", () => {

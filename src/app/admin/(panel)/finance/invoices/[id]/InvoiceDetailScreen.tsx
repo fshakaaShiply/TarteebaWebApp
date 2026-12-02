@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Button, Card, DataTable, EmptyState, ErrorState, LoadingBlock, StatusBadge, useToast, type Column } from "@/components/admin";
+import { Button, Card, CustomerLink, DataTable, EmptyState, ErrorState, LoadingBlock, StatusBadge, useToast, type Column } from "@/components/admin";
 import { emailInvoice, fetchInvoice, fetchInvoicePdf } from "@/lib/admin/endpoints";
 import { useAdminErrorMessage } from "@/lib/admin/errors";
 import { adminKeys } from "@/lib/admin/keys";
@@ -115,7 +115,7 @@ function InvoiceView({ invoice }: { invoice: AdminInvoiceDetail }) {
               <Fact label={t("issuedAt")}>{text.dateTime(invoice.issued_at)}</Fact>
               <Fact label={t("customer")}>
                 <span className="flex flex-col">
-                  <span>{invoice.customer.name || t("noName")}</span>
+                  <CustomerLink customer={{ id: invoice.customer.ulid, name: invoice.customer.name }}>{invoice.customer.name || t("noName")}</CustomerLink>
                   {invoice.customer.phone && <Code className="text-xs text-ink-600">{invoice.customer.phone}</Code>}
                 </span>
               </Fact>

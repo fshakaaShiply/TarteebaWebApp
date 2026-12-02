@@ -74,6 +74,8 @@ export const attendanceSheet = (data: AttendanceDay[], over: Partial<AttendanceD
     last_page: 1,
     date: "2026-10-22",
     counts: { expected: data.length, present: 0, absent: 0, late: 0, half_day: 0, unrecorded: data.length, leave: 0 },
+    min_date: "2026-10-12",
+    max_date: "2026-10-22",
     ...over,
   },
 });
@@ -178,6 +180,7 @@ export const stats = (over: Partial<WorkerStats> = {}): WorkerStats => ({
   substitutions: { replaced_unavailable: 1, replaced_late: 0, reassigned: 0, covered: 2 },
   attendance: { expected_days: 26, present_days: 25, absent_days: 1, late_days: 0, half_days: 0, unrecorded_days: 0, leave_days: 0 },
   incentive: { proposal_id: 41, period_start: "2026-09-01", status: "proposed", proposed_fils: 35000, approved_fils: null },
+  incentive_pending: null,
   ...over,
 });
 
@@ -195,6 +198,7 @@ export const waitlistEntry = (over: Partial<WaitlistEntry> = {}): WaitlistEntry 
   status_label: { ar: "في الانتظار", en: "Waiting" },
   position: 2,
   offers_count: 0,
+  offers_max: 2,
   offer: { state: "none", expires_at: null, offered_at: null, offered_by: null },
   book_by: "2026-10-25T18:00:00+00:00",
   expires_at: "2026-10-26T06:00:00+00:00",

@@ -122,9 +122,8 @@ describe("alerts bell state (D-11 polling)", () => {
 
   it("opens the Phase 5 pages from the bell once they are built: quality, customers, waitlist and reconciliation runs", () => {
     // Until its slice lands, a Phase 5 page is not linked (it would 404); after, the bell opens it as the API names it.
-    const once = (path: string) => (isBuiltAdminPage(path) ? path : null);
     for (const link of ["/admin/quality/41", "/admin/customers/01JC0000000000000000000001", "/admin/waitlist", "/admin/finance/reconciliation/9"]) {
-      expect(alertHref({ link, entity: null }), link).toBe(once(link));
+      expect(alertHref({ link, entity: null }), link).toBe(link);
     }
     // W3 built A07: the customer alerts (a privacy request, a blocked customer) open the profile by its ULID.
     expect(alertHref({ link: "/admin/customers/01JC0000000000000000000001", entity: { type: "privacy_request", id: 21 } })).toBe("/admin/customers/01JC0000000000000000000001");
@@ -150,6 +149,23 @@ describe("alerts bell state (D-11 polling)", () => {
     expect(routeExists("/admin/workers/incentives")).toBe(existsSync(panelPath("workers", "incentives", "page.tsx")));
     expect(alertHref({ link: "/admin/workers/14?tab=documents", entity: null })).toBe("/admin/workers/14?tab=documents");
     expect(alertHref({ link: "/admin/fleet/vehicles?search=A%201234", entity: null })).toBe("/admin/fleet/vehicles?search=A%201234");
+  });
+
+  // Each Phase 5 alert type of A02 also reaches the bell as a notification whose link the API names (Notification
+  // Support\Intents): every one opens the page that exists for it (W1–W4 built them all; PAGES_NOT_BUILT_YET is empty).
+  it.each([
+    ["complaint_sla", "/admin/quality/41", "/admin/quality/41"],
+    ["complaint_unassigned", "/admin/quality/42", "/admin/quality/42"],
+    ["compensation_pending", "/admin/quality/compensations", "/admin/quality/compensations"],
+    ["reconciliation_failed", "/admin/finance/reconciliation/9", "/admin/finance/reconciliation/9"],
+    ["reconciliation_differences", "/admin/finance/reconciliation/8", "/admin/finance/reconciliation/8"],
+    ["worker_document_expiring", "/admin/workers/14?tab=documents", "/admin/workers/14?tab=documents"],
+    ["fleet_document_expiring (vehicle)", "/admin/fleet/vehicles?search=A%201234", "/admin/fleet/vehicles?search=A%201234"],
+    ["fleet_document_expiring (driver)", "/admin/fleet/drivers?search=Omar", "/admin/fleet/drivers?search=Omar"],
+    ["incentive_proposals_pending", "/admin/workers/incentives?period=2026-10", "/admin/workers/incentives?period=2026-10"],
+  ])("opens the page of the Phase 5 alert type %s from the bell", (_type, link, href) => {
+    expect(alertHref({ link, entity: null })).toBe(href);
+    expect(routeExists(href), `${href} has no page in this app`).toBe(true);
   });
 
   it("keeps a page closed only while it is not built, and opens prefixes only of pages that exist", () => {

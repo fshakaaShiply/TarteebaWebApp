@@ -990,7 +990,7 @@ export interface paths {
          *     Phase 5 (C27, DECISION P5-Q63): complainable=1 lists, whatever the tab, every booking a complaint would be accepted
          *     for now (Contracts\BookingFeedback canComplain: a completed visit, today's arrived or missed one, a cancellation
          *     with money taken), newest first, on one page of at most config booking.complainable_max (50); meta.tab reads
-         *     `complainable`
+         *     `complainable`. A7b (P5-Q132): each item names the categories a complaint may take now (`complaint_categories`)
          */
         get: operations["customer.booking.bookings.index"];
         put?: never;
@@ -1125,7 +1125,9 @@ export interface paths {
          * GET /admin/complaints/{id}/free-visit/availability?from=&to=&slot_template_id= (≤ 14 days): the date strip and
          *     slot cards for the case's booking's zone, service and team, as screen 26 reads them (Booking's
          *     RescheduleCheck::availability()); 422 COMPENSATION_TYPE_UNAVAILABLE {type: free_visit, reason} when the case can
-         *     get no free visit (CompensationCaps)
+         *     get no free visit (CompensationCaps). A7b review fix: the strip's own refusals are documented too (the service
+         *     withdrawn, the address blocked by staff, the zone no longer served, the team out of the service's range, a slot of
+         *     another service kind)
          */
         get: operations["admin.quality.complaints.free-visit.availability"];
         put?: never;
@@ -1380,6 +1382,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/quality/workers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET /admin/quality/workers: the worker pick-list of the inbox's and the ratings' worker filter, {data: [{id, name,
+         *     employee_no, employment_status}]} by name, every employment status (a case or a rating can name a worker who left).
+         *     A7b (P5-Q131, W2): readable with complaints.manage, the permission the inbox's worker filter and the ratings serve;
+         *     GET /admin/workers keeps workers.view. A7b review fix: not with compensation.approve alone (the accountant), since
+         *     the list carries each worker's employment status, HR data the accountant does not read (P5-W34)
+         */
+        get: operations["admin.quality.workers.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/complaints/{complaint}/messages": {
         parameters: {
             query?: never;
@@ -1428,7 +1453,8 @@ export interface paths {
         put?: never;
         /**
          * POST /admin/quality/attachments (multipart file, purpose complaint): 201 {data: Attachment}; images are re-encoded
-         *     without metadata (P5-Q58)
+         *     without metadata (P5-Q58). The uploader limits apply to staff as to customers (AttachmentStore: 429
+         *     TOO_MANY_PENDING_UPLOADS {max})
          */
         post: operations["admin.quality.attachments.store"];
         delete?: never;
@@ -1769,6 +1795,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** A7b: the same reason again changes nothing: the answer keeps its `version` (P2-03) */
         post: operations["admin.identity.customers.block"];
         delete?: never;
         options?: never;
@@ -1785,6 +1812,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** A7b: an active customer again changes nothing: the answer keeps its `version` (P2-03) */
         post: operations["admin.identity.customers.unblock"];
         delete?: never;
         options?: never;
@@ -3178,6 +3206,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * A7b (P5-C152, M2): the 403 ACCOUNT_BLOCKED details for a blocked or closing account: `reason` (blocked |
+         *     pending_deletion), the support contacts, and for a closing account the business date the deletion runs
+         */
         post: operations["public.identity.otp.verify"];
         delete?: never;
         options?: never;
@@ -3418,6 +3450,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The payment page, by the numeric id or (A7b, P5-F161: the complaint page links A09 by the payment's ULID) the
+         *     ULID
+         */
         get: operations["admin.payment.payments.show"];
         put?: never;
         post?: never;
@@ -3665,7 +3701,12 @@ export interface paths {
          *     for this call only replays this answer for a few minutes (P5-C100), so the app signs out locally. 422
          *     OTP_INVALID / OTP_EXPIRED; 429 OTP_LOCKED; 409
          *     DELETION_BLOCKED {items}, TERMS_CHANGED {preview, changed}, PRIVACY_REQUEST_OPEN; a cancel action's own refusal with
-         *     details.item {type, id, reference}
+         *     details.item {type, id, reference}. A7b (P5-C153): a refusal once the cancellations began also carries
+         *     details.cancelled, what this submit had already cancelled (the 202's `cancelled` shape). A7b review fix
+         *     (P5-C157): a cancel action's own refusal keeps its code, status and details (TERMS_CHANGED, INVALID_STATE,
+         *     CANCEL_NOT_ALLOWED, CANCEL_REVIEW_PENDING, VISIT_IN_PROGRESS, PAYMENT_VERIFYING, PAYMENT_VOID_FAILED, 502
+         *     PAYMENT_RESULT_UNKNOWN / PAYMENT_GATEWAY_UNAVAILABLE) plus `item` and `cancelled`, so each is documented here with
+         *     both, and TERMS_CHANGED / INVALID_STATE as the variants their sources answer
          */
         post: operations["customer.identity.privacy.delete"];
         delete?: never;
@@ -3750,8 +3791,9 @@ export interface paths {
         put?: never;
         /**
          * 409 INVALID_STATE {status: deleted} for a deleted customer; SendOtp's 429s. Optional `type` (export | delete,
-         *     default delete; A4b review fix): the code is always a delete_account code (P5-C121), but its SMS says what the
-         *     caller asked for — deleting the account, or a copy of the data
+         *     default delete; A4b review fix): its SMS says what the caller asked for — deleting the account, or a copy of the
+         *     data. DECISION P5-C151 (A7a review fix, replaces P5-C121): the code's purpose is the type's (delete_account, or
+         *     privacy_export), so a code sent with the data-copy wording never verifies a deletion (CreateStaffPrivacyRequest)
          */
         post: operations["admin.identity.customers.privacy-requests.otp"];
         delete?: never;
@@ -3769,6 +3811,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** 201 with the new request (A7b: the body on the answer itself, so the document keeps its 201) */
         post: operations["admin.identity.customers.privacy-requests.store"];
         delete?: never;
         options?: never;
@@ -4073,7 +4116,10 @@ export interface paths {
         };
         get: operations["admin.payment.reconciliation.runs.index"];
         put?: never;
-        /** 202: the run is created `pending`; the import job reads and matches it (poll GET …/runs/{id}) */
+        /**
+         * 202: the run is created `pending`; the import job reads and matches it (poll GET …/runs/{id}). A multipart upload
+         *     (`source=upload` with the file) or JSON (`source=fetch`: the provider's report is fetched)
+         */
         post: operations["admin.payment.reconciliation.runs.store"];
         delete?: never;
         options?: never;
@@ -5951,7 +5997,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 201 {data: AdminWalletTxn, balance_fils} */
+        /**
+         * 201 {data: AdminWalletTxn, balance_fils}. A7b (P5-F162, W1): an optional `expected_balance_fils`, the balance the
+         *     screen showed; another balance now answers 409 TERMS_CHANGED {balance_fils} and books nothing. `balance_fils` is
+         *     the spendable balance after the movement (as GET …/wallet shows it), so the panel may send it back as the next
+         *     `expected_balance_fils` (A7b review fix)
+         */
         post: operations["admin.payment.customers.wallet.transactions.store"];
         delete?: never;
         options?: never;
@@ -6332,15 +6383,20 @@ export interface components {
          * AdjustWalletRequest
          * @description POST /admin/customers/{ulid}/wallet/transactions (finance §5.3, P5-F39): a goodwill credit (1 … config
          *     payment.wallet.max_single_credit_fils) or a correction debit, with its reason code matching the type (credit →
-         *     goodwill, debit → correction) and a note of 3–500 characters.
+         *     goodwill, debit → correction) and a note of 3–500 characters. A7b (P5-F162): optionally the balance the screen showed
+         *     (`expected_balance_fils`, AdjustWallet answers 409 TERMS_CHANGED when it is not the balance now).
          */
         AdjustWalletRequest: {
             /** @enum {string} */
             type: "credit" | "debit";
             amount_fils: number;
-            /** @enum {string} */
-            reason_code: "correction";
+            /**
+             * @description `goodwill` with type `credit`, `correction` with type `debit`; any other pair is refused (422).
+             * @enum {string}
+             */
+            reason_code: "goodwill" | "correction";
             note: string;
+            expected_balance_fils?: number;
         };
         /** AdminAddressResource */
         AdminAddressResource: {
@@ -6401,17 +6457,18 @@ export interface components {
              *     for a single booking. Its cancel and reschedule are A08's (409 USE_SUBSCRIPTION_ACTIONS here, P4-48).
              */
             subscription: {
-                id: string;
+                id: number;
                 ulid: string;
                 reference: string;
                 type: string;
-                visit_no: string;
-                visits_total: string;
-                period_no: string;
-                period_status: string;
-                visit_ulid: string;
-                period_payment_id: string | null;
-                per_visit_fils: string | null;
+                visit_no: number | null;
+                visits_total: number | null;
+                period_no: number | null;
+                /** @enum {string|null} */
+                period_status: "upcoming" | "pending_payment" | "paid" | "failed" | "refunded_partial" | "refunded" | "closed" | "void" | null;
+                visit_ulid: string | null;
+                period_payment_id: number | null;
+                per_visit_fils: number | null;
                 occurrence_state: string | null;
             } | null;
             customer: {
@@ -6420,6 +6477,7 @@ export interface components {
                 phone: string | null;
                 /** @enum {string} */
                 status: "active" | "blocked" | "pending_deletion" | "deleted";
+                /** @description The account status in both languages, A07's own wording (Identity's CustomerStatus, P5-C85). */
                 status_label: {
                     ar: string;
                     en: string;
@@ -6675,17 +6733,18 @@ export interface components {
              *     for a single booking. Its cancel and reschedule are A08's (409 USE_SUBSCRIPTION_ACTIONS here, P4-48).
              */
             subscription: {
-                id: string;
+                id: number;
                 ulid: string;
                 reference: string;
                 type: string;
-                visit_no: string;
-                visits_total: string;
-                period_no: string;
-                period_status: string;
-                visit_ulid: string;
-                period_payment_id: string | null;
-                per_visit_fils: string | null;
+                visit_no: number | null;
+                visits_total: number | null;
+                period_no: number | null;
+                /** @enum {string|null} */
+                period_status: "upcoming" | "pending_payment" | "paid" | "failed" | "refunded_partial" | "refunded" | "closed" | "void" | null;
+                visit_ulid: string | null;
+                period_payment_id: number | null;
+                per_visit_fils: number | null;
                 occurrence_state: string | null;
             } | null;
             customer: {
@@ -6694,6 +6753,7 @@ export interface components {
                 phone: string | null;
                 /** @enum {string} */
                 status: "active" | "blocked" | "pending_deletion" | "deleted";
+                /** @description The account status in both languages, A07's own wording (Identity's CustomerStatus, P5-C85). */
                 status_label: {
                     ar: string;
                     en: string;
@@ -6780,18 +6840,37 @@ export interface components {
         AdminCaseDetailResource: {
             id: number;
             reference: string;
-            type: string;
+            /** @enum {string} */
+            type: "complaint" | "support" | "rating_followup";
             type_label: {
                 ar: string;
                 en: string;
             };
-            category: string;
+            /** @enum {string} */
+            category: "quality" | "lateness" | "conduct" | "damage" | "billing" | "other";
             category_label: {
                 ar: string;
                 en: string;
             };
             rating: {
-                [key: string]: unknown;
+                id: number;
+                overall: number;
+                quality: number | null;
+                punctuality: number | null;
+                conduct: number | null;
+                comment: string | null;
+                photos: {
+                    id: string;
+                    /** @enum {string} */
+                    purpose: "rating" | "complaint";
+                    mime: string;
+                    size_bytes: number;
+                    url: string | null;
+                    url_expires_at: string;
+                    expires_at: string | null;
+                }[];
+                request_same_worker: boolean;
+                excluded: boolean;
             } | null;
             customer: {
                 id: string;
@@ -6800,18 +6879,58 @@ export interface components {
                 status: string;
             };
             booking: {
-                [key: string]: unknown;
+                id: number;
+                ulid: string;
+                reference: string;
+                kind: string;
+                kind_label: {
+                    ar: string;
+                    en: string;
+                };
+                status: string;
+                status_label: {
+                    ar: string;
+                    en: string;
+                };
+                service_date: string;
+                slot: {
+                    id: number;
+                    start: string;
+                    end: string;
+                    name: {
+                        ar: string;
+                        en: string;
+                    };
+                };
+                service: {
+                    code: string;
+                    name: {
+                        ar: string;
+                        en: string;
+                    };
+                };
+                workers_count: number;
+                zone: {
+                    id: number;
+                    name: {
+                        ar: string;
+                        en: string;
+                    };
+                };
+                payment_status: string;
             } | null;
             workers: {
                 id: number;
                 name: string;
             }[];
-            priority: string;
+            /** @enum {string} */
+            priority: "low" | "medium" | "high" | "urgent";
             priority_label: {
                 ar: string;
                 en: string;
             };
-            status: string;
+            /** @enum {string} */
+            status: "open" | "in_review" | "awaiting_customer" | "resolved" | "closed";
             status_label: {
                 ar: string;
                 en: string;
@@ -6829,15 +6948,19 @@ export interface components {
                 remaining_minutes: number | null;
             };
             compensation: {
-                type: string;
-                status: string;
+                /** @enum {string} */
+                type: "refund" | "credit" | "free_visit";
+                /** @enum {string} */
+                status: "pending_approval" | "executed" | "rejected" | "cancelled" | "failed";
                 amount_fils: number;
             } | null;
             awaiting_approval: boolean;
-            customer_replied: string;
+            customer_replied: boolean;
             created_at: string | null;
+            version: number;
             description: string;
-            source: string;
+            /** @enum {string} */
+            source: "app" | "phone" | "whatsapp" | "admin" | "rating";
             source_label: {
                 ar: string;
                 en: string;
@@ -6869,7 +6992,21 @@ export interface components {
                 type: string;
             } | null;
             payment: {
-                [key: string]: unknown;
+                id: number;
+                ulid: string;
+                status: string;
+                status_label: {
+                    ar: string;
+                    en: string;
+                };
+                captured_fils: number;
+                refunded_fils: number;
+                disputed_fils: number;
+                refundable_fils: number;
+                /** @enum {string} */
+                destination: "card" | "wallet";
+                payable_reference: string | null;
+                link: string | null;
             } | null;
             worker_options: {
                 id: number;
@@ -6887,16 +7024,49 @@ export interface components {
                 round_kind: string;
             }[];
             messages: {
-                [key: string]: unknown;
+                id: string;
+                /** @enum {string} */
+                author_type: "customer" | "staff" | "system";
+                author: {
+                    id: number | null;
+                    name: string | null;
+                } | null;
+                /** @enum {string} */
+                kind: "message" | "resolution" | "system";
+                body: string;
+                is_internal: boolean;
+                attachments: {
+                    id: string;
+                    /** @enum {string} */
+                    purpose: "rating" | "complaint";
+                    mime: string;
+                    size_bytes: number;
+                    url: string | null;
+                    url_expires_at: string;
+                    expires_at: string | null;
+                }[];
+                created_at: string | null;
             }[];
             events: {
-                [key: string]: unknown;
+                type: string;
+                actor: {
+                    type: string;
+                    id: number | null;
+                    name: string | null;
+                };
+                data: {
+                    [key: string]: unknown;
+                };
+                created_at: string | null;
             }[];
-            compensations: {
-                [key: string]: unknown;
-            }[];
+            compensations: components["schemas"]["CompensationResource"][];
             pending_resolution: {
-                [key: string]: unknown;
+                /** @enum {string|null} */
+                outcome: "upheld" | "not_upheld" | "partial" | null;
+                resolution: string;
+                compensation_id: number;
+                requested_by: number;
+                requested_at: string;
             } | null;
             compensation_options: {
                 refund: {
@@ -6916,7 +7086,8 @@ export interface components {
                     reason: string | null;
                 };
             } | null;
-            outcome: string | null;
+            /** @enum {string|null} */
+            outcome: "upheld" | "not_upheld" | "partial" | null;
             outcome_label: {
                 ar: string;
                 en: string;
@@ -6942,19 +7113,82 @@ export interface components {
             resolution_due_at: string | null;
             reopened_count: number;
             actions: {
-                assign: string;
-                reply: string;
-                resolve: string;
-                close: string;
-                reopen: string;
-                /**
-                 * @description A refund also needs refunds.create (P3-35, ApproveCompensation); a closing account takes only a refund to
-                 *     the card (P5-Q121).
-                 */
-                approve: string;
-                reject: string;
-                cancel_compensation: string;
+                assign: boolean;
+                reply: boolean;
+                resolve: boolean;
+                close: boolean;
+                reopen: boolean;
+                approve: boolean;
+                reject: boolean;
+                cancel_compensation: boolean;
             };
+        };
+        /** AdminCaseRowResource */
+        AdminCaseRowResource: {
+            id: number;
+            reference: string;
+            /** @enum {string} */
+            type: "complaint" | "support" | "rating_followup";
+            type_label: {
+                ar: string;
+                en: string;
+            };
+            /** @enum {string} */
+            category: "quality" | "lateness" | "conduct" | "damage" | "billing" | "other";
+            category_label: {
+                ar: string;
+                en: string;
+            };
+            rating: {
+                overall: number;
+            } | null;
+            customer: {
+                id: string;
+                name_short: string | null;
+            };
+            booking: {
+                id: number;
+                reference: string;
+            } | null;
+            workers: {
+                id: number;
+                name: string;
+            }[];
+            /** @enum {string} */
+            priority: "low" | "medium" | "high" | "urgent";
+            priority_label: {
+                ar: string;
+                en: string;
+            };
+            /** @enum {string} */
+            status: "open" | "in_review" | "awaiting_customer" | "resolved" | "closed";
+            status_label: {
+                ar: string;
+                en: string;
+            };
+            assignee: {
+                id: number;
+                name: string;
+            } | null;
+            sla: {
+                /** @enum {string} */
+                state: "on_track" | "due_soon" | "breached" | "paused" | "met" | "none";
+                /** @enum {string|null} */
+                kind: "first_response" | "resolution" | null;
+                due_at: string | null;
+                remaining_minutes: number | null;
+            };
+            compensation: {
+                /** @enum {string} */
+                type: "refund" | "credit" | "free_visit";
+                /** @enum {string} */
+                status: "pending_approval" | "executed" | "rejected" | "cancelled" | "failed";
+                amount_fils: number;
+            } | null;
+            awaiting_approval: boolean;
+            customer_replied: boolean;
+            created_at: string | null;
+            /** @description A7b (P5-Q128, W2): the If-Match version, so the inbox's "Take" need not read the case first. */
             version: number;
         };
         /** AdminContentPageResource */
@@ -7002,8 +7236,10 @@ export interface components {
             };
             refund_id: number;
             payment_id: number;
+            /** @description A7b (P5-C156, W3): the ULID the A07 profile is addressed by. */
             customer: {
                 id: number;
+                ulid: string;
                 name: string | null;
             };
             booking_reference: string | null;
@@ -7067,8 +7303,10 @@ export interface components {
             };
             refund_id: number;
             payment_id: number;
+            /** @description A7b (P5-C156, W3): the ULID the A07 profile is addressed by. */
             customer: {
                 id: number;
+                ulid: string;
                 name: string | null;
             };
             booking_reference: string | null;
@@ -7360,6 +7598,8 @@ export interface components {
             issued_at: string;
             customer: {
                 id: number;
+                /** @description A7b (P5-C156, W3): the ULID the A07 profile is addressed by. */
+                ulid: string;
                 name: string | null;
                 phone: string | null;
             };
@@ -7454,6 +7694,8 @@ export interface components {
             issued_at: string;
             customer: {
                 id: number;
+                /** @description A7b (P5-C156, W3): the ULID the A07 profile is addressed by. */
+                ulid: string;
                 name: string | null;
                 phone: string | null;
             };
@@ -7564,7 +7806,7 @@ export interface components {
                 id: number;
                 ulid: string;
                 name: string | null;
-                phone: string;
+                phone: string | null;
             } | null;
             payable: {
                 type: string;
@@ -7658,8 +7900,8 @@ export interface components {
                 } | null;
                 cleared_at: string | null;
                 cleared_by: {
-                    id: number | null;
-                    name: unknown;
+                    id: number;
+                    name: string | null;
                 } | null;
                 note: string | null;
             };
@@ -7725,7 +7967,9 @@ export interface components {
                     link: {
                         list: string;
                         path: string;
-                        params: Record<string, never>;
+                        params: {
+                            [key: string]: string;
+                        };
                     } | null;
                 } | null;
                 gateway_refund_ref: string | null;
@@ -7771,7 +8015,7 @@ export interface components {
                 id: number;
                 ulid: string;
                 name: string | null;
-                phone: string;
+                phone: string | null;
             } | null;
             payable: {
                 type: string;
@@ -7858,7 +8102,8 @@ export interface components {
             };
             /** @enum {string} */
             source: "app" | "staff";
-            verification: string;
+            /** @enum {string} */
+            verification: "in_app_otp" | "in_app_session" | "registered_phone_call" | "in_person" | "written_request";
             verification_label: {
                 ar: string;
                 en: string;
@@ -7876,10 +8121,37 @@ export interface components {
                     en: string;
                 };
             };
-            previous_customer_status: string | null;
-            /** @description Deletion: what the submit cancelled (final, not restored by a cancel) and the refunds then on their way. */
+            /**
+             * @description deletion: the account's status when it was filed (null for a data copy)
+             * @enum {string|null}
+             */
+            previous_customer_status: "active" | "blocked" | null;
+            /**
+             * @description Deletion: what the submit cancelled (final, not restored by a cancel), the refunds then on their way and the
+             *     waitlist entries it closed (RequestAccountDeletion, CreateStaffPrivacyRequest); null for a data copy. A7b
+             *     (P5-C155, W3): typed.
+             */
             impact_snapshot: {
-                [key: string]: unknown;
+                bookings: {
+                    ulid: string;
+                    reference: string;
+                    fee_fils: number;
+                    refund_fils: number;
+                    /** @enum {string} */
+                    payment: "void" | "refund" | "none";
+                }[];
+                subscriptions: {
+                    ulid: string;
+                    reference: string;
+                    fee_fils: number;
+                    clawback_fils: number;
+                    refund_fils: number;
+                }[];
+                refunds_in_flight: {
+                    ulid: string;
+                    amount_fils: number;
+                }[];
+                waitlist_closed: number;
             } | null;
             scheduled_for: string | null;
             waiting_on: {
@@ -7912,16 +8184,58 @@ export interface components {
                 en: string;
             } | null;
             failure_detail: string | null;
-            /** @description Deletion: module => {table: rows} written by the execution. */
-            erasure_log: string | null;
+            /** @description Deletion: eraser key => {what: rows} written by the execution; null until the first eraser logs its counts. */
+            erasure_log: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            } | null;
             version: number;
             created_at: string | null;
             updated_at: string | null;
             actions: {
-                cancel: string;
-                /** @description A4b review fix: no copy is built again for an account whose erasure began (RetryPrivacyRequest). */
-                retry: string;
+                cancel: boolean;
+                retry: boolean;
             };
+        };
+        /** AdminRatingResource */
+        AdminRatingResource: {
+            id: number;
+            ulid: string;
+            booking: {
+                id: number;
+                reference: string;
+                kind: string;
+            };
+            customer: {
+                id: string;
+                name: string | null;
+            };
+            workers: {
+                id: number;
+                name: string;
+            }[];
+            overall: number;
+            quality: number | null;
+            punctuality: number | null;
+            conduct: number | null;
+            comment: string | null;
+            photos_count: number;
+            request_same_worker: boolean;
+            is_low: boolean;
+            excluded: boolean;
+            case: {
+                id: number;
+                reference: string;
+                /** @enum {string} */
+                status: "open" | "in_review" | "awaiting_customer" | "resolved" | "closed";
+                status_label: {
+                    ar: string;
+                    en: string;
+                };
+            } | null;
+            service_date: string;
+            created_at: string | null;
         };
         /** AdminRefundResource */
         AdminRefundResource: {
@@ -7961,7 +8275,9 @@ export interface components {
                 link: {
                     list: string;
                     path: string;
-                    params: Record<string, never>;
+                    params: {
+                        [key: string]: string;
+                    };
                 } | null;
             } | null;
             gateway_refund_ref: string | null;
@@ -8009,7 +8325,7 @@ export interface components {
                 id: number;
                 ulid: string;
                 name: string | null;
-                phone: string;
+                phone: string | null;
             } | null;
         };
         /**
@@ -8328,6 +8644,7 @@ export interface components {
             visits_per_week: number | null;
             customer: {
                 id: number;
+                ulid: string | null;
                 name: string | null;
                 phone_masked: string | null;
             };
@@ -8393,8 +8710,11 @@ export interface components {
         AdminVisitRequest: {
             /** @enum {string} */
             scope: "this" | "following";
-            /** @enum {string} */
-            action: "move" | "cancel_by_company";
+            /**
+             * @description `move` or `cancel_by_company` with scope `this`, `edit` with scope `following`; any other pair is refused (422).
+             * @enum {string}
+             */
+            action: "move" | "cancel_by_company" | "edit";
             /** Format: date */
             date?: string | null;
             slot_template_id?: number | null;
@@ -8450,19 +8770,24 @@ export interface components {
                 end: string;
             };
             workers_count: number;
-            status: string;
+            /** @enum {string} */
+            status: "waiting" | "notified" | "converted" | "expired" | "cancelled";
             status_label: {
                 ar: string;
                 en: string;
             };
-            position: string;
+            /** @description waiting rows only: 1-based in offer order per (date, zone, slot) */
+            position: number | null;
             offers_count: number;
+            /** @description A7b (P5-L65, W4): the ceiling of offers per entry (Settings waitlist.max_offers_per_entry), "1 of 2". */
+            offers_max: number;
             offer: {
-                state: string;
+                /** @enum {string} */
+                state: "none" | "live" | "lapsed";
                 expires_at: string | null;
                 offered_at: string | null;
                 offered_by: {
-                    id: string;
+                    id: number;
                     name: string;
                 } | null;
             };
@@ -8470,7 +8795,8 @@ export interface components {
             expires_at: string;
             created_at: string | null;
             closed_at: string | null;
-            closed_reason: string | null;
+            /** @enum {string|null} */
+            closed_reason: "booked" | "customer_left" | "account_closed" | "address_unavailable" | "cutoff" | "offers_exhausted" | null;
             booking: {
                 id: number;
                 ulid: string;
@@ -8483,7 +8809,7 @@ export interface components {
             actions: {
                 notify: boolean;
                 /** @enum {string|null} */
-                notify_blocked_reason: "offer_limit" | "slot_full" | "slot_closed" | "address_unavailable" | "customer_inactive" | "closed" | null;
+                notify_blocked_reason: "closed" | "slot_closed" | "customer_inactive" | "address_unavailable" | "slot_full" | "offer_limit" | null;
             };
         };
         /** AlertResource */
@@ -8654,7 +8980,32 @@ export interface components {
             late_minutes: number | null;
             note: string | null;
             evidence: {
-                [key: string]: unknown;
+                visits?: {
+                    id: number;
+                    booking_reference: string;
+                    status: string;
+                    slot_template_id: number;
+                }[];
+                rounds?: {
+                    id: number;
+                    kind: string;
+                    departed_at: string;
+                }[];
+                pickups?: {
+                    stop_id: number;
+                    visit_id: number;
+                    completed_at: string;
+                }[];
+                live_out?: {
+                    subscription_id: number;
+                    calendar_id: number;
+                    day_type: string;
+                };
+                released?: {
+                    assignment_id: number;
+                    visit_id: number;
+                    reason_code: string;
+                }[];
             };
             recorded_by: {
                 id: number;
@@ -8779,10 +9130,14 @@ export interface components {
                 building: string | null;
                 unit: string | null;
             };
-            /** @description Display name and, from Phase 5, the approved photo (null without one; screens 09 / 10, P5-X18). */
+            /**
+             * @description Display name and, from Phase 5, the approved photo (null without one; screens 09 / 10, P5-X18), a signed URL
+             *     with its expiry (A7b review fix).
+             */
             assigned_workers: {
                 display_name: string;
                 photo_url: string | null;
+                photo_url_expires_at: string | null;
             }[];
             total_fils: number;
             currency: string;
@@ -8877,6 +9232,17 @@ export interface components {
             } | null;
             /** @description Phase 5: until when the visit can be rated; null when it cannot be rated. */
             rating_due_by: string | null;
+            /**
+             * @description A7b (P5-Q132, screen 11): why a visit without a rating cannot be rated (not_completed: no completed visit;
+             *     window_closed: rating.window_days have passed); null when it can be rated or is rated.
+             * @enum {string|null}
+             */
+            rate_unavailable_reason: "not_completed" | "window_closed" | null;
+            /**
+             * @description A7b (P5-Q132, C27): the complaint categories a complaint about this booking may take now; [] when none
+             *     would be accepted (can_complain false).
+             */
+            complaint_categories: ("quality" | "lateness" | "conduct" | "damage" | "billing" | "other")[];
             /** @description Phase 5 (C27): the requests about this booking the customer can see, newest first (TC-… references). */
             complaints: {
                 reference: string;
@@ -8931,6 +9297,83 @@ export interface components {
                 status: string;
                 status_label: string;
             } | null;
+        };
+        /** BookingSummaryResource */
+        BookingSummaryResource: {
+            id: string;
+            reference: string;
+            /**
+             * @description Phase 4: single, or a subscription visit (subscription_visit, live_out_day, live_out_trial). Phase 5:
+             *     recovery, a free make-up visit for a complaint (P5-Q32).
+             * @enum {string}
+             */
+            kind: "single" | "subscription_visit" | "live_out_trial" | "live_out_day" | "recovery";
+            /**
+             * @description A subscription visit's subscription and its place in the period ("Visit 3 of 8"); null for a single
+             *     booking. Cancel and reschedule happen there (P4-48), on the occurrence visit_ulid (P4-246).
+             */
+            subscription: {
+                ulid: string;
+                reference: string;
+                type: string;
+                visit_no: number | null;
+                visits_total: number | null;
+                visit_ulid: string | null;
+            } | null;
+            status: string;
+            status_label: string;
+            payment_status: string;
+            payment_status_label: string;
+            service: {
+                code: string;
+                name: string;
+            };
+            service_date: string;
+            slot: {
+                id: number;
+                name: string;
+                start: string;
+                end: string;
+            };
+            workers_count: number;
+            address: {
+                /**
+                 * @description The saved address's ULID as booked (screen 26 reads availability for it); the customer may have
+                 *     edited or deleted that address since, while the fields below stay as booked.
+                 */
+                id: string | null;
+                label: string | null;
+                area: string | null;
+                building: string | null;
+                unit: string | null;
+            };
+            /**
+             * @description Display name and, from Phase 5, the approved photo (null without one; screens 09 / 10, P5-X18), a signed URL
+             *     with its expiry (A7b review fix).
+             */
+            assigned_workers: {
+                display_name: string;
+                photo_url: string | null;
+                photo_url_expires_at: string | null;
+            }[];
+            total_fils: number;
+            currency: string;
+            payment: {
+                id: string;
+                status: string;
+                status_label: string;
+            } | null;
+            created_at: string | null;
+            actions: {
+                can_pay: boolean;
+                /** @description Phase 5 (screen 08): the visit can be rated now. */
+                can_rate: boolean;
+            };
+            /**
+             * @description A7b (P5-Q132, the C27 picker of GET /customer/bookings?complainable=1): the complaint categories a complaint
+             *     about this booking may take now; [] when none would be accepted.
+             */
+            complaint_categories: ("quality" | "lateness" | "conduct" | "damage" | "billing" | "other")[];
         };
         /**
          * BulkApproveIncentivesRequest
@@ -9090,12 +9533,14 @@ export interface components {
         /** CaseDetailResource */
         CaseDetailResource: {
             reference: string;
-            type: string;
+            /** @enum {string} */
+            type: "complaint" | "support" | "rating_followup";
             type_label: {
                 ar: string;
                 en: string;
             };
-            category: string;
+            /** @enum {string} */
+            category: "quality" | "lateness" | "conduct" | "damage" | "billing" | "other";
             category_label: {
                 ar: string;
                 en: string;
@@ -9104,7 +9549,8 @@ export interface components {
                 ar: string;
                 en: string;
             } | null;
-            status: string;
+            /** @enum {string} */
+            status: "open" | "in_review" | "awaiting_customer" | "resolved" | "closed";
             status_label: {
                 ar: string;
                 en: string;
@@ -9119,9 +9565,16 @@ export interface components {
                 url_expires_at: string;
                 expires_at: string | null;
             }[];
+            /**
+             * @description A7b (P5-Q133, M1): the booking's `kind` and, for a subscription visit or a Live-out day, its subscription
+             *     {id (ULID), reference}: a refund of such a visit comes from the period payment, which the subscription's
+             *     screen shows (the booking refund screen 18 shows a single booking's own payment).
+             */
             booking: {
                 id: string;
                 reference: string;
+                /** @enum {string} */
+                kind: "single" | "subscription_visit" | "live_out_trial" | "live_out_day" | "recovery";
                 service_date: string;
                 service: {
                     code: string;
@@ -9130,6 +9583,10 @@ export interface components {
                         en: string;
                     };
                 };
+                subscription: {
+                    id: string;
+                    reference: string;
+                } | null;
             } | null;
             created_at: string | null;
             expected_reply: {
@@ -9148,7 +9605,14 @@ export interface components {
                 };
                 body: string;
                 attachments: {
-                    [key: string]: unknown;
+                    id: string;
+                    /** @enum {string} */
+                    purpose: "rating" | "complaint";
+                    mime: string;
+                    size_bytes: number;
+                    url: string | null;
+                    url_expires_at: string;
+                    expires_at: string | null;
                 }[];
                 created_at: string | null;
             }[];
@@ -9188,6 +9652,39 @@ export interface components {
                 can_close: boolean;
             };
         };
+        /** CaseSummaryResource */
+        CaseSummaryResource: {
+            reference: string;
+            /** @enum {string} */
+            type: "complaint" | "support" | "rating_followup";
+            type_label: {
+                ar: string;
+                en: string;
+            };
+            /** @enum {string} */
+            category: "quality" | "lateness" | "conduct" | "damage" | "billing" | "other";
+            category_label: {
+                ar: string;
+                en: string;
+            };
+            title: {
+                ar: string;
+                en: string;
+            } | null;
+            booking: {
+                id: string;
+                reference: string;
+            } | null;
+            /** @enum {string} */
+            status: "open" | "in_review" | "awaiting_customer" | "resolved" | "closed";
+            status_label: {
+                ar: string;
+                en: string;
+            };
+            needs_reply: boolean;
+            last_message_at: string | null;
+            created_at: string | null;
+        };
         /**
          * CatalogPreviewRequest
          * @description POST /admin/catalog/preview (A11 "preview before publish"):
@@ -9209,6 +9706,72 @@ export interface components {
          */
         CloseCaseRequest: {
             reason?: string | null;
+        };
+        /** CompensationResource */
+        CompensationResource: {
+            id: number;
+            ulid: string;
+            case: {
+                id: number;
+                reference: string;
+                type: string;
+                category: string;
+            };
+            customer: {
+                id: string;
+                name: string | null;
+            };
+            /** @enum {string} */
+            type: "refund" | "credit" | "free_visit";
+            type_label: {
+                ar: string;
+                en: string;
+            };
+            amount_fils: number;
+            currency: string;
+            /** @enum {string} */
+            status: "pending_approval" | "executed" | "rejected" | "cancelled" | "failed";
+            status_label: {
+                ar: string;
+                en: string;
+            };
+            /** @enum {string|null} */
+            destination: "card" | "wallet" | null;
+            note: string | null;
+            proposed_by: {
+                id: number;
+                name: string | null;
+            };
+            proposed_at: string;
+            decided_by: {
+                id: number;
+                name: string | null;
+            } | null;
+            decided_at: string | null;
+            decision_note: string | null;
+            executed_at: string | null;
+            settled_at: string | null;
+            failed_at: string | null;
+            /** @enum {string|null} */
+            failure_code: "refund_failed" | "refund_failed_manual" | "visit_cancelled" | "visit_missed" | null;
+            reinstated_at: string | null;
+            refund: {
+                id: number;
+                ulid: string;
+                status: string;
+                status_label: {
+                    ar: string;
+                    en: string;
+                };
+            } | null;
+            recovery_booking: {
+                id: number;
+                reference: string;
+                service_date: string;
+                status: string;
+            } | null;
+            wallet_transaction_id: number | null;
+            version: number;
         };
         /**
          * ConfirmPhoneChangeRequest
@@ -9351,9 +9914,9 @@ export interface components {
         };
         /**
          * CreateCaseRequest
-         * @description POST /customer/complaints {booking_id (booking ULID), category, description 10–2000, attachment_ids ≤ 5} and POST
-         *     /customer/support-requests {booking_id?, category? (default other), description, attachment_ids?} (C27, Help «طلب
-         *     دعم», P5-X04).
+         * @description POST /customer/complaints {booking_id (booking ULID), category, description 10–2000, attachment_ids ≤ 5} (C27); POST
+         *     /customer/support-requests takes CreateSupportRequest, the same with the booking and the category optional (Help «طلب
+         *     دعم», P5-X04; A7b P5-Q130).
          */
         CreateCaseRequest: {
             booking_id: string;
@@ -9495,6 +10058,20 @@ export interface components {
             quote_token: string;
             payment_method_id: string;
             mit_consent: boolean;
+        };
+        /**
+         * CreateSupportRequest
+         * @description POST /customer/support-requests {booking_id? (booking ULID), category? (default other), description 10–2000,
+         *     attachment_ids? ≤ 5} (Help «طلب دعم», P5-X04): CreateCaseRequest with the booking and the category optional. Its own
+         *     class so the OpenAPI document shows both optional (A7b, P5-Q130: one class read the route name, which the document's
+         *     generator has not got, and printed them required).
+         */
+        CreateSupportRequest: {
+            booking_id?: string | null;
+            /** @enum {string} */
+            category?: "quality" | "lateness" | "conduct" | "damage" | "billing" | "other";
+            description: string;
+            attachment_ids?: string[];
         };
         /** CustomerDeviceResource */
         CustomerDeviceResource: {
@@ -10033,10 +10610,65 @@ export interface components {
             version: number;
             computed_at: string;
             rule_snapshot?: {
-                [key: string]: unknown;
+                version: number;
+                weights: {
+                    hours: number;
+                    rating: number;
+                    punctuality: number;
+                    repeat_requests: number;
+                };
+                thresholds: {
+                    hours_target_minutes: number;
+                    min_hours_minutes: number;
+                    rating_floor_x100: number;
+                    min_ratings: number;
+                    max_absent_days: number | null;
+                };
+                amounts: {
+                    min_score_bp: number;
+                    amount_fils: number;
+                }[];
             };
             metrics?: {
-                [key: string]: unknown;
+                period: {
+                    start: string;
+                    end: string;
+                };
+                completed_visits: number;
+                worked_minutes: number;
+                requested_visits: number;
+                requested_eligible: number;
+                ratings_count: number | null;
+                ratings_sum: number | null;
+                rating_avg_x100: number | null;
+                attendance: {
+                    expected_days: number;
+                    present_days: number;
+                    absent_days: number;
+                    late_days: number;
+                    half_days: number;
+                    unrecorded_days: number;
+                    leave_days: number;
+                };
+                complaints: {
+                    upheld: number;
+                    partial: number;
+                    not_upheld: number;
+                    open: number;
+                } | null;
+                scores: {
+                    hours: number;
+                    rating: number | null;
+                    punctuality: number | null;
+                    repeat_requests: number | null;
+                };
+                score_bp: number;
+                gates: ("min_hours" | "max_absent_days")[];
+                tier: {
+                    min_score_bp: number;
+                    amount_fils: number;
+                } | null;
+                quality_available: boolean;
             };
         };
         /**
@@ -10490,7 +11122,7 @@ export interface components {
             event_key: string;
             event_label: string;
             /** @enum {string|null} */
-            group: "bookings" | "payments" | "reminders" | "visit_progress" | "waitlist" | null;
+            group: "bookings" | "payments" | "reminders" | "visit_progress" | "waitlist" | "subscriptions" | "ratings" | "support" | "account" | null;
             /** @enum {string} */
             audience: "customer" | "staff";
             /** @enum {string} */
@@ -10881,10 +11513,12 @@ export interface components {
             status_label: string;
             created_at: string | null;
             scheduled_for: string | null;
+            /** @description the business date (Y-m-d, Asia/Dubai) the deletion runs on; null for a data copy */
+            scheduled_on: string | null;
             completed_at: string | null;
             /** @description Data copies only: available while completed and before expires_at. */
             download: {
-                available: string;
+                available: boolean;
                 expires_at: string | null;
             } | null;
         };
@@ -11167,7 +11801,16 @@ export interface components {
                 } | null;
                 version: number;
             }[];
-            allowed_resolutions: unknown[];
+            allowed_resolutions: {
+                code: components["schemas"]["ReconciliationResolution"];
+                label: {
+                    ar: string;
+                    en: string;
+                };
+                moves_money: boolean;
+                needs_pair: boolean;
+                needs_reason_code: boolean;
+            }[];
             history: {
                 /** @enum {string} */
                 action: "resolved" | "reopened";
@@ -11180,6 +11823,98 @@ export interface components {
                 code: string | null;
                 note: string | null;
             }[];
+        };
+        /** ReconciliationItemRowResource */
+        ReconciliationItemRowResource: {
+            id: number;
+            run_id: number;
+            report_date: string | null;
+            line_no: number | null;
+            line_type: components["schemas"]["SettlementLineType"];
+            line_type_label: {
+                ar: string;
+                en: string;
+            };
+            line_key: string;
+            gateway_ref: string | null;
+            refund_ref: string | null;
+            merchant_ref: string | null;
+            payout_ref: string | null;
+            transaction_at: string | null;
+            settled_on: string | null;
+            currency: string;
+            system_amount_fils: number | null;
+            gateway_amount_fils: number | null;
+            difference_fils: number | null;
+            fee_fils: number | null;
+            net_fils: number | null;
+            status: components["schemas"]["ReconciliationItemStatus"];
+            status_label: {
+                ar: string;
+                en: string;
+            };
+            reason_code: components["schemas"]["ReconciliationReason"];
+            reason_label: {
+                ar: string;
+                en: string;
+            };
+            payment: {
+                id: number;
+                ulid: string;
+                status: components["schemas"]["PaymentStatus"];
+                payable_type: string;
+                reference: string | null;
+                customer: {
+                    id: number;
+                    ulid: string;
+                    name: string | null;
+                } | null;
+            } | null;
+            refund: {
+                id: number;
+                ulid: string;
+                status: components["schemas"]["RefundStatus"];
+                amount_fils: number;
+            } | null;
+            document_check: components["schemas"]["DocumentCheck"] | null;
+            document_check_label: {
+                ar: string;
+                en: string;
+            } | null;
+            invoice: {
+                id: number | null;
+                number: string | null;
+            } | null;
+            credit_note: {
+                id: number | null;
+                number: string | null;
+            } | null;
+            document_total_fils: number | null;
+            document_vat_fils: number | null;
+            document_discount_fils: number | null;
+            needs_action: boolean;
+            resolution: {
+                at: string;
+                by: {
+                    /** @enum {string} */
+                    type: "staff" | "system";
+                    id: number | null;
+                    name: string | null;
+                };
+                code: components["schemas"]["ReconciliationResolution"];
+                label: {
+                    ar: string;
+                    en: string;
+                };
+                note: string | null;
+                refund: {
+                    id: number;
+                    ulid: string | null;
+                } | null;
+                paired_item_id: number | null;
+                carried: boolean;
+            } | null;
+            version: number;
         };
         /**
          * ReconciliationItemStatus
@@ -11252,21 +11987,144 @@ export interface components {
             report_ref: string | null;
             currency: string;
             replace_reason: string | null;
-            errors: unknown[];
+            /** @description the file's first errors (NeutralCsvSettlementParser keeps up to its MAX_ERRORS) */
+            errors: {
+                line: number;
+                column: string | null;
+                code: string;
+                message: {
+                    ar: string;
+                    en: string;
+                };
+            }[];
             errors_total: number;
-            /** @description the run's totals once completed (finance §5.5) */
+            /**
+             * @description The run's totals once completed (finance §5.5, SettlementMatcher::totals(), DocumentsCheck::documents()): the
+             *     provider's side, ours and the tax documents'. A7b (P5-F160): typed block by block.
+             */
             totals: {
                 gateway: {
-                    [key: string]: unknown;
+                    lines: number;
+                    charges: {
+                        count: number;
+                        amount_fils: number;
+                        fee_fils: number;
+                    };
+                    refunds: {
+                        count: number;
+                        amount_fils: number;
+                        fee_fils: number;
+                    };
+                    other: {
+                        count: number;
+                        net_fils: number;
+                    };
+                    fee_fils: number;
+                    net_fils: number;
+                    payouts: {
+                        ref: string | null;
+                        amount_fils: number;
+                        lines_net_fils: number;
+                        difference_fils: number | null;
+                    }[];
+                    payout_fils: number;
+                    payout_difference_fils: number;
+                    tolerance_difference_fils: number;
                 };
                 system: {
-                    [key: string]: unknown;
+                    expected_from: string;
+                    expected: {
+                        charges: number;
+                        refunds: number;
+                    };
+                    matched: {
+                        charges: {
+                            count: number;
+                            amount_fils: number;
+                        };
+                        refunds: {
+                            count: number;
+                            amount_fils: number;
+                        };
+                    };
                 };
                 documents: {
-                    [key: string]: unknown;
+                    invoices: {
+                        count: number;
+                        subtotal_fils: number;
+                        discount_fils: number;
+                        net_fils: number;
+                        vat_fils: number;
+                        total_fils: number;
+                    };
+                    credit_notes: {
+                        count: number;
+                        net_fils: number;
+                        vat_fils: number;
+                        total_fils: number;
+                    };
+                    charges_vs_invoices_fils: number;
+                    refunds_vs_credit_notes_fils: number;
+                    net_vat_fils: number;
+                    checks: {
+                        ok: number;
+                        no_invoice: number;
+                        invoice_differs: number;
+                        no_credit_note: number;
+                        credit_note_differs: number;
+                        not_invoiceable: number;
+                        refused: number;
+                        not_applicable: number;
+                    };
                 };
             } | null;
             version: number;
+        };
+        /** ReconciliationRunRowResource */
+        ReconciliationRunRowResource: {
+            id: number;
+            gateway: string;
+            report_date: string;
+            source: components["schemas"]["ReconciliationSource"];
+            parser: string;
+            parser_label: {
+                ar: string;
+                en: string;
+            };
+            source_file_name: string | null;
+            status: components["schemas"]["ReconciliationRunStatus"];
+            status_label: {
+                ar: string;
+                en: string;
+            };
+            lines_count: number;
+            counts: {
+                matched: number;
+                amount_mismatch: number;
+                missing_in_system: number;
+                missing_in_gateway: number;
+                status_mismatch: number;
+            };
+            unresolved_count: number;
+            totals_brief: {
+                charges_fils: number;
+                refunds_fils: number;
+                fees_fils: number;
+                net_fils: number;
+            } | null;
+            started_by: {
+                id: number | null;
+                name: string | null;
+            } | null;
+            started_at: string;
+            finished_at: string | null;
+            failure_code: string | null;
+            failure_label: {
+                ar: string;
+                en: string;
+            } | null;
+            supersedes_run_id: number | null;
+            superseded_by_run_id: number | null;
         };
         /**
          * ReconciliationRunStatus
@@ -12025,8 +12883,8 @@ export interface components {
          * StaffPrivacyRequestRequest
          * @description POST /admin/customers/{ulid}/privacy-requests (customers §5.3, P5-C24, P5-C50): `type` export | delete,
          *     `verification` registered_phone_call | in_person | written_request, `verification_note` (the document reference,
-         *     10–500 characters, required in person or in writing) and `otp_code` (the delete_account code the caller read back,
-         *     required for a registered-phone call). A missing proof is answered 422 VERIFICATION_REQUIRED by the action, so the
+         *     10–500 characters, required in person or in writing) and `otp_code` (the code sent for this type that the caller
+         *     read back, delete_account or privacy_export (P5-C151), required for a registered-phone call). A missing proof is answered 422 VERIFICATION_REQUIRED by the action, so the
          *     screen can tell it from a malformed body.
          */
         StaffPrivacyRequestRequest: {
@@ -12503,15 +13361,17 @@ export interface components {
                 last4: string;
                 expired: boolean;
             } | null;
-            /** @description Phase 5: with the approved photo (screens 14 / 15), null without one. */
+            /** @description Phase 5: with the approved photo (screens 14 / 15), null without one; a signed URL with its expiry (A7b review fix). */
             primary_worker: {
                 display_name: string;
                 photo_url: string | null;
+                photo_url_expires_at: string | null;
             } | null;
-            /** @description Phase 5: with the approved photo (screens 14 / 15), null without one. */
+            /** @description Phase 5: with the approved photo (screens 14 / 15), null without one; a signed URL with its expiry (A7b review fix). */
             backup_worker: {
                 display_name: string;
                 photo_url: string | null;
+                photo_url_expires_at: string | null;
             } | null;
             limits: {
                 skips_used_this_month: number;
@@ -12572,14 +13432,16 @@ export interface components {
                 confirmation_deadline_at: string | null;
             } | null;
             cancel_review_pending: boolean;
-            /** @description The Live-out calendar of the current period; null for a recurring series. Phase 5: each day's worker and substitute with their approved photo (null without one). */
+            /** @description The Live-out calendar of the current period; null for a recurring series. Phase 5: each day's worker and substitute with their approved photo (null without one), a signed URL with its expiry (A7b review fix). */
             calendar: {
                 date: string;
                 type: string;
                 worker_name: string | null;
                 worker_photo_url: string | null;
+                worker_photo_url_expires_at: string | null;
                 substitute_name: string | null;
                 substitute_photo_url: string | null;
+                substitute_photo_url_expires_at: string | null;
                 credited: boolean;
             }[] | null;
             actions: {
@@ -13156,34 +14018,44 @@ export interface components {
                 end: string;
             };
             workers_count: number;
-            status: string;
-            /** @description P5-L56: an open entry past its cut-off is labelled as ended until the sweep closes it. */
+            /** @enum {string} */
+            status: "waiting" | "notified" | "converted" | "expired" | "cancelled";
             status_label: string;
             offer: {
-                state: string;
+                /** @enum {string} */
+                state: "none" | "live" | "lapsed";
                 expires_at: string | null;
                 count: number;
+                max: number;
             };
             book_by: string;
+            /** @description A7b (P5-L65, M3): book_by has passed: no booking from this entry any more (the ended layout). */
+            cutoff_passed: boolean;
             expires_at: string;
             notified_at: string | null;
             created_at: string | null;
             closed_at: string | null;
-            closed_reason: string | null;
+            /** @enum {string|null} */
+            closed_reason: "booked" | "customer_left" | "account_closed" | "address_unavailable" | "cutoff" | "offers_exhausted" | null;
             booking: {
                 id: string;
                 reference: string;
             } | null;
             slot_now?: {
-                status: string;
+                status: string | null;
                 bookable: boolean;
             };
             actions: {
                 can_leave: boolean;
-                can_book: string;
+                can_book: boolean;
             };
-            /** @enum {string} */
-            notice: "scheduling::messages.waitlist_notice.converted" | "scheduling::messages.waitlist_notice.expired" | "scheduling::messages.waitlist_notice.address_unavailable" | "scheduling::messages.waitlist_notice.cancelled" | "scheduling::messages.waitlist_notice.cutoff_passed" | "scheduling::messages.waitlist_notice.offer_taken" | "scheduling::messages.waitlist_notice.offer_live" | "scheduling::messages.waitlist_notice.bookable_now" | "scheduling::messages.waitlist_notice.offer_lapsed" | "scheduling::messages.waitlist_notice.waiting";
+            /** @description the sentence for the state, in the request's language */
+            notice: string;
+            /**
+             * @description A7b (P5-L65): the notice's code, for the layout (the text above is for reading).
+             * @enum {string}
+             */
+            notice_code: "converted" | "expired" | "cancelled" | "address_unavailable" | "cutoff_passed" | "offer_taken" | "offer_live" | "bookable_now" | "offer_lapsed" | "waiting";
         };
         /**
          * WalletSource
@@ -13268,12 +14140,12 @@ export interface components {
                     en: string;
                 };
             }[];
-            shifts?: (string | {
-                day_of_week: string;
+            shifts?: {
+                day_of_week: number;
                 is_working: boolean;
-                start_time: null;
-                end_time: null;
-            })[];
+                start_time: string | null;
+                end_time: string | null;
+            }[];
             on_leave_until?: string | null;
             upcoming_leaves?: unknown[] | {
                 id: number;
@@ -13288,6 +14160,7 @@ export interface components {
                 count: number;
             } | null;
             photo_url: string | null;
+            photo_url_expires_at: string | null;
             alert?: {
                 document_id: number;
                 /** @enum {string} */
@@ -13304,6 +14177,7 @@ export interface components {
             alerts_count?: number;
             photo?: {
                 url: string | null;
+                url_expires_at: string | null;
                 approved_at: string | null;
                 approved_by: {
                     id: number;
@@ -13356,67 +14230,129 @@ export interface components {
         };
     };
     responses: {
-        /** @description Not found */
+        /**
+         * @description Not found
+         *
+         *     `NOT_FOUND`: no such record, or not one this account may see.
+         */
         NotFoundHttpException: {
             headers: {
                 [name: string]: unknown;
             };
             content: {
                 "application/json": {
-                    /** @description Error overview. */
-                    message: string;
+                    error: {
+                        /** @enum {string} */
+                        code: "NOT_FOUND";
+                        message: string;
+                        details: Record<string, never>;
+                    };
                 };
             };
         };
-        /** @description Validation error */
+        /**
+         * @description Too many requests
+         *
+         *     `RATE_LIMITED`: too many requests: try again after `details.retry_after_seconds` (also the Retry-After header).
+         */
+        ThrottleRequestsException: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    error: {
+                        /** @enum {string} */
+                        code: "RATE_LIMITED";
+                        message: string;
+                        details: {
+                            retry_after_seconds: number;
+                        };
+                    };
+                };
+            };
+        };
+        /**
+         * @description Validation error
+         *
+         *     `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+         */
         ValidationException: {
             headers: {
                 [name: string]: unknown;
             };
             content: {
                 "application/json": {
-                    /** @description Errors overview. */
-                    message: string;
-                    /** @description A detailed description of each field that failed validation. */
-                    errors: {
-                        [key: string]: string[];
+                    error: {
+                        /** @enum {string} */
+                        code: "VALIDATION_FAILED";
+                        message: string;
+                        details: {
+                            fields: {
+                                [key: string]: string[];
+                            };
+                        };
                     };
                 };
             };
         };
-        /** @description Unauthenticated */
+        /**
+         * @description Unauthenticated
+         *
+         *     `UNAUTHENTICATED`: no valid session or token, or a token of another kind of account (a staff token on a customer route).
+         */
         AuthenticationException: {
             headers: {
                 [name: string]: unknown;
             };
             content: {
                 "application/json": {
-                    /** @description Error overview. */
-                    message: string;
+                    error: {
+                        /** @enum {string} */
+                        code: "UNAUTHENTICATED";
+                        message: string;
+                        details: Record<string, never>;
+                    };
                 };
             };
         };
-        /** @description Not found */
-        ModelNotFoundException: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": {
-                    /** @description Error overview. */
-                    message: string;
-                };
-            };
-        };
-        /** @description Authorization error */
+        /**
+         * @description Authorization error
+         *
+         *     `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+         */
         AuthorizationException: {
             headers: {
                 [name: string]: unknown;
             };
             content: {
                 "application/json": {
-                    /** @description Error overview. */
-                    message: string;
+                    error: {
+                        /** @enum {string} */
+                        code: "FORBIDDEN";
+                        message: string;
+                        details: Record<string, never>;
+                    };
+                };
+            };
+        };
+        /**
+         * @description Not found
+         *
+         *     `NOT_FOUND`: no such record, or not one this account may see.
+         */
+        ModelNotFoundException: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    error: {
+                        /** @enum {string} */
+                        code: "NOT_FOUND";
+                        message: string;
+                        details: Record<string, never>;
+                    };
                 };
             };
         };
@@ -13463,6 +14399,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -13491,6 +14428,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -13518,6 +14456,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -13549,6 +14488,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -13586,6 +14526,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.addresses.block": {
@@ -13616,7 +14557,54 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `INVALID_STATE`: the customer of the address is being deleted or is deleted.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -13648,7 +14636,54 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `INVALID_STATE`: the customer of the address is being deleted or is deleted.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -13701,6 +14736,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.addresses.destroy": {
@@ -13722,6 +14758,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.addresses.update": {
@@ -13752,6 +14789,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.addresses.default": {
@@ -13777,6 +14815,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.notification.alerts.index": {
@@ -13898,22 +14937,50 @@ export interface operations {
                     "application/json": {
                         data: {
                             id: string;
-                            purpose: string;
+                            /** @enum {string} */
+                            purpose: "rating" | "complaint";
                             mime: string;
                             size_bytes: number;
-                            url: string;
+                            url: string | null;
                             url_expires_at: string;
-                            /**
-                             * @description An upload not attached yet can be used until this instant; past it, it neither counts nor can be claimed,
-                             *     and Jobs\PruneQualityUploads removes it (P5-Q118).
-                             */
-                            expires_at: null;
+                            expires_at: string | null;
                         };
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            /**
+             * @description `RATE_LIMITED`: too many requests: try again after `details.retry_after_seconds` (also the Retry-After header).
+             *
+             *     `TOO_MANY_PENDING_UPLOADS`: too many unattached uploads, or the day's upload volume is used up.
+             */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "RATE_LIMITED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TOO_MANY_PENDING_UPLOADS";
+                            message: string;
+                            details: {
+                                max: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "customer.quality.attachments.destroy": {
@@ -13935,6 +15002,39 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description `NOT_FOUND`: not the customer's upload, or already deleted. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ATTACHMENT_IN_USE` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ATTACHMENT_IN_USE";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.workforce.attendance.index": {
@@ -13975,12 +15075,48 @@ export interface operations {
                                 unrecorded: number;
                                 leave: number;
                             };
+                            min_date: string;
+                            max_date: string;
                         };
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `ATTENDANCE_DATE_INVALID`: a date after today.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ATTENDANCE_DATE_INVALID";
+                            message: string;
+                            details: {
+                                min: string | null;
+                                max: string;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.workers.attendance.index": {
@@ -14021,12 +15157,30 @@ export interface operations {
                                 /** @enum {string} */
                                 status: "proposed" | "approved" | "rejected" | "posted";
                             } | null;
+                            min_date: string;
+                            max_date: string;
                         };
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -14059,8 +15213,110 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `ATTENDANCE_LOCKED`: the month's incentive proposal is approved or posted: reopen it first.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ATTENDANCE_LOCKED";
+                            message: string;
+                            details: {
+                                proposal_id: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `ATTENDANCE_DATE_INVALID`: outside the days that can be recorded (meta.min_date … max_date of the reads).
+             *
+             *     `ON_LEAVE`: a leave covers the day.
+             *
+             *     `NOT_A_WORKING_DAY`: the status needs a working day and the worker is off that day.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ATTENDANCE_DATE_INVALID";
+                            message: string;
+                            details: {
+                                min: string;
+                                max: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ON_LEAVE";
+                            message: string;
+                            details: {
+                                leave_id: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_A_WORKING_DAY";
+                            message: string;
+                            details: {
+                                date: string;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.workers.attendance.revert": {
@@ -14088,7 +15344,84 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `ATTENDANCE_LOCKED`
+             *
+             *     `NOT_MANUAL`: the day holds no manual record to revert.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ATTENDANCE_LOCKED";
+                            message: string;
+                            details: {
+                                proposal_id: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_MANUAL";
+                            message: string;
+                            details: {
+                                date: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description `ATTENDANCE_DATE_INVALID` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ATTENDANCE_DATE_INVALID";
+                            message: string;
+                            details: {
+                                min: string;
+                                max: string;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "customer.identity.auth.logout": {
@@ -14142,6 +15475,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.identity.auth.logout": {
@@ -14189,6 +15523,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.identity.auth.reset": {
@@ -14218,6 +15553,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "driver.identity.auth.login": {
@@ -14247,6 +15583,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "driver.identity.me": {
@@ -14338,6 +15675,7 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.scheduling.availability.alternatives": {
@@ -14380,6 +15718,7 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.billing.refusals.index": {
@@ -14413,6 +15752,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -14445,7 +15785,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.scheduling.blackout-dates.index": {
@@ -14485,6 +15827,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -14513,6 +15856,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -14540,6 +15884,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -14566,6 +15911,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -14598,6 +15944,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -14637,6 +15984,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.booking.bookings.notes.index": {
@@ -14661,6 +16009,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.booking.bookings.notes.store": {
@@ -14689,6 +16038,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -14740,6 +16090,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -14777,8 +16128,89 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
-            422: components["responses"]["ValidationException"];
+            /**
+             * @description `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+             *
+             *     `ACCOUNT_BLOCKED`: the customer, or the phone number of a customer deleted while blocked, is blocked.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "FORBIDDEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_BLOCKED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.booking.bookings.store.preview": {
@@ -14855,20 +16287,35 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
-            422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
-            429: {
+            /**
+             * @description `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+             *
+             *     `ACCOUNT_BLOCKED`: the customer, or the phone number of a customer deleted while blocked, is blocked.
+             */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        /** @description Error overview. */
-                        message: string;
+                        error: {
+                            /** @enum {string} */
+                            code: "FORBIDDEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_BLOCKED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
                     };
                 };
             };
+            422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.booking.bookings.payment-link": {
@@ -14896,6 +16343,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.booking.bookings.confirm": {
@@ -14921,6 +16369,50 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.booking.bookings.reject": {
@@ -14950,7 +16442,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.booking.bookings.propose-alternative.preview": {
@@ -15017,6 +16565,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -15049,6 +16598,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -15096,6 +16646,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -15129,7 +16680,62 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.booking.bookings.cancel.preview": {
@@ -15173,6 +16779,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -15208,8 +16815,93 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
-            422: components["responses"]["ValidationException"];
+            /**
+             * @description `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+             *
+             *     `REFUND_PERMISSION_REQUIRED`: a refund_fils other than the policy refund needs refunds.create.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "FORBIDDEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "REFUND_PERMISSION_REQUIRED";
+                            message: string;
+                            details: {
+                                /** @constant */
+                                permission: "refunds.create";
+                                refundable_fils: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.booking.bookings.cancel-review.decline": {
@@ -15239,6 +16931,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -15274,7 +16967,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "customer.booking.bookings.availability": {
@@ -15323,6 +17072,7 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.booking.bookings.cancel.preview": {
@@ -15363,6 +17113,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.booking.bookings.cancel": {
@@ -15412,7 +17163,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.booking.bookings.reschedule.preview": {
@@ -15462,6 +17269,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.booking.bookings.reschedule": {
@@ -15493,7 +17301,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.booking.bookings.alternatives.accept": {
@@ -15524,7 +17388,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.booking.bookings.alternatives.decline": {
@@ -15551,6 +17471,50 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.notification.bookings.index": {
@@ -15586,6 +17550,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -15622,6 +17587,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.booking.bookings.photos.destroy": {
@@ -15644,6 +17610,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.booking.bookings.index": {
@@ -15652,7 +17619,8 @@ export interface operations {
                 tab?: "upcoming" | "past" | "cancelled";
                 page?: number;
                 per_page?: number;
-                complainable?: boolean;
+                /** @description 1 lists the bookings a complaint would be accepted for now (one page, whatever the tab); 0 or absent reads the tab. Send 1 or 0: `true` / `false` are refused. */
+                complainable?: 0 | 1;
             };
             header?: never;
             path?: never;
@@ -15666,25 +17634,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown[];
+                        data: components["schemas"]["BookingSummaryResource"][];
                         meta: {
-                            tab: string;
+                            /** @enum {string} */
+                            tab: "upcoming" | "past" | "cancelled";
                             current_page: number;
                             per_page: number;
                             total: number;
                             last_page: number;
                         };
                     } | {
-                        data: unknown[];
+                        data: components["schemas"]["BookingSummaryResource"][];
                         meta: {
                             /** @constant */
                             tab: "complainable";
-                            /** @constant */
-                            current_page: 1;
-                            per_page: unknown;
+                            current_page: number;
+                            per_page: number;
                             total: number;
-                            /** @constant */
-                            last_page: 1;
+                            last_page: number;
                         };
                     };
                 };
@@ -15720,10 +17687,21 @@ export interface operations {
                                 status_label: string;
                                 checkout_url: string | null;
                                 expires_at: string | null;
-                                /** @description Phase 5: why paying from the balance was refused (pay_with wallet); null otherwise. */
+                                /**
+                                 * @description Phase 5: why paying from the balance was refused (pay_with wallet); null otherwise. `code` is the
+                                 *     refusal POST /customer/payments/{ulid}/pay-with-wallet would answer (WALLET_DISABLED,
+                                 *     WALLET_NOT_ACCEPTED, CARD_ATTEMPT_STARTED, TERMS_CHANGED {amount_fils}, WALLET_BALANCE_INSUFFICIENT
+                                 *     {balance_fils, amount_fils}, PAYMENT_*), or WALLET_PAYMENT_FAILED for an unexpected fault; `details`
+                                 *     its details. A7b (P5-F163): typed.
+                                 */
                                 wallet_error: {
                                     code: string;
-                                    details: Record<string, never>;
+                                    details: {
+                                        amount_fils?: number;
+                                        balance_fils?: number;
+                                        payable_type?: string;
+                                        status?: string;
+                                    };
                                 } | null;
                             };
                         };
@@ -15731,7 +17709,79 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `ACCOUNT_BLOCKED`: the account was blocked (also when that happened while the request waited, P5-C144). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_BLOCKED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.booking.bookings.show": {
@@ -15782,6 +17832,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.scheduling.capacity.show": {
@@ -15868,14 +17919,15 @@ export interface operations {
                                 zone_workers: number;
                                 excluded: unknown[];
                                 assignment: {
-                                    booked_units: string | 0;
-                                    assigned_units: string;
+                                    booked_units: number;
+                                    assigned_units: number;
                                     pool_units: number;
                                     uncovered_visits: number;
                                 };
+                                /** @description Phase 5 (waitlist §5.2): the open entries of the slot. */
                                 waitlist: {
-                                    waiting: string | 0;
-                                    notified: string | 0;
+                                    waiting: number;
+                                    notified: number;
                                 };
                             }[];
                             uncovered_visits: {
@@ -15899,6 +17951,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -15931,6 +17984,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -16047,6 +18101,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -16071,9 +18126,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: {
-                            [key: string]: unknown;
-                        }[];
+                        data: components["schemas"]["CompensationResource"][];
                         meta: {
                             current_page: number;
                             per_page: number;
@@ -16084,6 +18137,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -16131,8 +18185,106 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `COMPENSATION_TYPE_UNAVAILABLE`
+             *
+             *     `SERVICE_UNAVAILABLE`: the booking's service is no longer active or bookable.
+             *
+             *     `ADDRESS_BLOCKED`: staff blocked the booking's address.
+             *
+             *     `ADDRESS_OUT_OF_SERVICE_AREA`: the booking's zone is no longer served.
+             *
+             *     `WORKERS_OUT_OF_RANGE`: the booking's team is outside the service's range now.
+             *
+             *     `SLOT_NOT_AVAILABLE_FOR_SERVICE`: `slot_template_id` is not an active slot of the service's kind.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPENSATION_TYPE_UNAVAILABLE";
+                            message: string;
+                            details: {
+                                /** @constant */
+                                type: "free_visit";
+                                reason: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "SERVICE_UNAVAILABLE";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ADDRESS_BLOCKED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ADDRESS_OUT_OF_SERVICE_AREA";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "WORKERS_OUT_OF_RANGE";
+                            message: string;
+                            details: {
+                                min_workers: number;
+                                max_workers: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "SLOT_NOT_AVAILABLE_FOR_SERVICE";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.quality.compensations.cancel": {
@@ -16156,76 +18308,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: {
-                            id: number;
-                            ulid: string;
-                            case: {
-                                id: number;
-                                reference: string;
-                                type: string;
-                                category: string;
-                            };
-                            customer: {
-                                id: string;
-                                name: string | null;
-                            };
-                            /** @enum {string} */
-                            type: "refund" | "credit" | "free_visit";
-                            type_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            amount_fils: number;
-                            currency: string;
-                            /** @enum {string} */
-                            status: "pending_approval" | "executed" | "rejected" | "cancelled" | "failed";
-                            status_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            /** @enum {string|null} */
-                            destination: "card" | "wallet" | null;
-                            note: string | null;
-                            proposed_by: {
-                                id: number;
-                                name: string | null;
-                            };
-                            proposed_at: string;
-                            decided_by: {
-                                id: number;
-                                name: string | null;
-                            } | null;
-                            decided_at: string | null;
-                            decision_note: string | null;
-                            executed_at: string | null;
-                            settled_at: string | null;
-                            failed_at: string | null;
-                            /** @enum {string|null} */
-                            failure_code: "refund_failed" | "refund_failed_manual" | "visit_cancelled" | "visit_missed" | null;
-                            reinstated_at: string | null;
-                            refund: {
-                                id: number;
-                                ulid: string;
-                                status: string;
-                                status_label: {
-                                    ar: string;
-                                    en: string;
-                                };
-                            } | null;
-                            recovery_booking: {
-                                id: number;
-                                reference: string;
-                                service_date: string;
-                                status: string;
-                            } | null;
-                            wallet_transaction_id: number | null;
-                            version: number;
-                        };
+                        data: components["schemas"]["CompensationResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `COMPENSATION_NOT_PENDING`
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPENSATION_NOT_PENDING";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.quality.compensations.approve": {
@@ -16249,79 +18386,233 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: {
-                            id: number;
-                            ulid: string;
-                            case: {
-                                id: number;
-                                reference: string;
-                                type: string;
-                                category: string;
-                            };
-                            customer: {
-                                id: string;
-                                name: string | null;
-                            };
-                            /** @enum {string} */
-                            type: "refund" | "credit" | "free_visit";
-                            type_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            amount_fils: number;
-                            currency: string;
-                            /** @enum {string} */
-                            status: "pending_approval" | "executed" | "rejected" | "cancelled" | "failed";
-                            status_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            /** @enum {string|null} */
-                            destination: "card" | "wallet" | null;
-                            note: string | null;
-                            proposed_by: {
-                                id: number;
-                                name: string | null;
-                            };
-                            proposed_at: string;
-                            decided_by: {
-                                id: number;
-                                name: string | null;
-                            } | null;
-                            decided_at: string | null;
-                            decision_note: string | null;
-                            executed_at: string | null;
-                            settled_at: string | null;
-                            failed_at: string | null;
-                            /** @enum {string|null} */
-                            failure_code: "refund_failed" | "refund_failed_manual" | "visit_cancelled" | "visit_missed" | null;
-                            reinstated_at: string | null;
-                            refund: {
-                                id: number;
-                                ulid: string;
-                                status: string;
-                                status_label: {
-                                    ar: string;
-                                    en: string;
-                                };
-                            } | null;
-                            recovery_booking: {
-                                id: number;
-                                reference: string;
-                                service_date: string;
-                                status: string;
-                            } | null;
-                            wallet_transaction_id: number | null;
-                            version: number;
-                        };
-                        case: {
-                            [key: string]: unknown;
-                        };
+                        data: components["schemas"]["CompensationResource"];
+                        case: components["schemas"]["AdminCaseDetailResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /**
+             * @description `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+             *
+             *     `REFUND_PERMISSION_REQUIRED`: approving a refund also takes refunds.create.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "FORBIDDEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "REFUND_PERMISSION_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `TERMS_CHANGED`: expected_amount_fils is not the compensation's amount: confirm the amount in `details`.
+             *
+             *     `COMPENSATION_NOT_PENDING`
+             *
+             *     `COMPENSATION_ALREADY_GIVEN`
+             *
+             *     `INVALID_STATE`
+             *
+             *     `ACCOUNT_CLOSING`
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TERMS_CHANGED";
+                            message: string;
+                            details: {
+                                compensation: {
+                                    id: number;
+                                    type: string;
+                                    amount_fils: number;
+                                    version: number;
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPENSATION_NOT_PENDING";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPENSATION_ALREADY_GIVEN";
+                            message: string;
+                            details: {
+                                compensation: {
+                                    id: number;
+                                    type: string;
+                                    status: string;
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                from: string;
+                                to: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_CLOSING";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `COMPENSATION_TYPE_UNAVAILABLE`
+             *
+             *     `COMPENSATION_AMOUNT_INVALID`
+             *
+             *     `COMPENSATION_ALREADY_CREDITED`
+             *
+             *     `REFUND_AMOUNT_INVALID`: a refund above what the payment may still refund.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPENSATION_TYPE_UNAVAILABLE";
+                            message: string;
+                            details: {
+                                type: string;
+                                reason: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPENSATION_AMOUNT_INVALID";
+                            message: string;
+                            details: {
+                                max_fils: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPENSATION_ALREADY_CREDITED";
+                            message: string;
+                            details: {
+                                occurrence_state: string | null;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "REFUND_AMOUNT_INVALID";
+                            message: string;
+                            details: {
+                                refundable_fils: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.quality.compensations.reject": {
@@ -16345,76 +18636,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: {
-                            id: number;
-                            ulid: string;
-                            case: {
-                                id: number;
-                                reference: string;
-                                type: string;
-                                category: string;
-                            };
-                            customer: {
-                                id: string;
-                                name: string | null;
-                            };
-                            /** @enum {string} */
-                            type: "refund" | "credit" | "free_visit";
-                            type_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            amount_fils: number;
-                            currency: string;
-                            /** @enum {string} */
-                            status: "pending_approval" | "executed" | "rejected" | "cancelled" | "failed";
-                            status_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            /** @enum {string|null} */
-                            destination: "card" | "wallet" | null;
-                            note: string | null;
-                            proposed_by: {
-                                id: number;
-                                name: string | null;
-                            };
-                            proposed_at: string;
-                            decided_by: {
-                                id: number;
-                                name: string | null;
-                            } | null;
-                            decided_at: string | null;
-                            decision_note: string | null;
-                            executed_at: string | null;
-                            settled_at: string | null;
-                            failed_at: string | null;
-                            /** @enum {string|null} */
-                            failure_code: "refund_failed" | "refund_failed_manual" | "visit_cancelled" | "visit_missed" | null;
-                            reinstated_at: string | null;
-                            refund: {
-                                id: number;
-                                ulid: string;
-                                status: string;
-                                status_label: {
-                                    ar: string;
-                                    en: string;
-                                };
-                            } | null;
-                            recovery_booking: {
-                                id: number;
-                                reference: string;
-                                service_date: string;
-                                status: string;
-                            } | null;
-                            wallet_transaction_id: number | null;
-                            version: number;
-                        };
+                        data: components["schemas"]["CompensationResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `COMPENSATION_NOT_PENDING`
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPENSATION_NOT_PENDING";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.quality.complaints.meta": {
@@ -16477,7 +18801,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown[];
+                        data: components["schemas"]["CaseSummaryResource"][];
                         meta: {
                             current_page: number;
                             per_page: number;
@@ -16510,12 +18834,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown[];
+                        data: components["schemas"]["CaseDetailResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `NOT_FOUND`: the booking is not one of the customer's. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `COMPLAINT_ALREADY_OPEN`: an open complaint of this category already covers the visit: open it instead.
+             *
+             *     `TOO_MANY_OPEN_CASES`
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPLAINT_ALREADY_OPEN";
+                            message: string;
+                            details: {
+                                reference: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TOO_MANY_OPEN_CASES";
+                            message: string;
+                            details: {
+                                max: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `COMPLAINT_NOT_ALLOWED`
+             *
+             *     `ATTACHMENT_INVALID`: an unknown, used or expired upload, or more than `max`.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPLAINT_NOT_ALLOWED";
+                            message: string;
+                            details: {
+                                /** @enum {string} */
+                                reason: "booking_status" | "category_not_applicable" | "window_closed";
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ATTACHMENT_INVALID";
+                            message: string;
+                            details: {
+                                ids: string[];
+                                max: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.quality.complaints.show": {
@@ -16541,6 +18985,22 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description `NOT_FOUND`: not the customer's case, or a rating follow-up she does not see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "customer.quality.complaints.messages.store": {
@@ -16564,12 +19024,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown[];
+                        data: components["schemas"]["CaseDetailResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `COMPLAINT_CLOSED`
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPLAINT_CLOSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `ATTACHMENT_INVALID`: an unknown, used or expired upload, or more than `max`.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ATTACHMENT_INVALID";
+                            message: string;
+                            details: {
+                                ids: string[];
+                                max: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `RATE_LIMITED`: too many requests: try again after `details.retry_after_seconds` (also the Retry-After header).
+             *
+             *     `TOO_MANY_MESSAGES`: more than `max` messages on the case today.
+             */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "RATE_LIMITED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TOO_MANY_MESSAGES";
+                            message: string;
+                            details: {
+                                max: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "customer.quality.complaints.close": {
@@ -16599,7 +19184,43 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `INVALID_STATE`: the case is already resolved or closed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                from: string;
+                                to: string;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.quality.support-requests.index": {
@@ -16622,7 +19243,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown[];
+                        data: components["schemas"]["CaseSummaryResource"][];
                         meta: {
                             current_page: number;
                             per_page: number;
@@ -16645,7 +19266,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateCaseRequest"];
+                "application/json": components["schemas"]["CreateSupportRequest"];
             };
         };
         responses: {
@@ -16655,12 +19276,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown[];
+                        data: components["schemas"]["CaseDetailResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `NOT_FOUND`: the booking is not one of the customer's. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `TOO_MANY_OPEN_CASES`
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "TOO_MANY_OPEN_CASES";
+                            message: string;
+                            details: {
+                                max: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `ATTACHMENT_INVALID`: an unknown, used or expired upload, or more than `max`.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ATTACHMENT_INVALID";
+                            message: string;
+                            details: {
+                                ids: string[];
+                                max: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.quality.support-requests.close": {
@@ -16690,7 +19408,43 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `INVALID_STATE`: the case is already resolved or closed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                from: string;
+                                to: string;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.quality.complaints.index": {
@@ -16726,7 +19480,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown[];
+                        data: components["schemas"]["AdminCaseRowResource"][];
                         meta: {
                             current_page: number;
                             per_page: number;
@@ -16743,6 +19497,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -16765,191 +19520,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: {
-                            id: number;
-                            reference: string;
-                            type: string;
-                            type_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            category: string;
-                            category_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            rating: {
-                                [key: string]: unknown;
-                            } | null;
-                            customer: {
-                                id: string;
-                                name: string | null;
-                                phone: string | null;
-                                status: string;
-                            };
-                            booking: {
-                                [key: string]: unknown;
-                            } | null;
-                            workers: {
-                                id: number;
-                                name: string;
-                            }[];
-                            priority: string;
-                            priority_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            status: string;
-                            status_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            assignee: {
-                                id: number;
-                                name: string;
-                            } | null;
-                            sla: {
-                                /** @enum {string} */
-                                state: "on_track" | "due_soon" | "breached" | "paused" | "met" | "none";
-                                /** @enum {string|null} */
-                                kind: "first_response" | "resolution" | null;
-                                due_at: string | null;
-                                remaining_minutes: number | null;
-                            };
-                            compensation: {
-                                type: string;
-                                status: string;
-                                amount_fils: number;
-                            } | null;
-                            awaiting_approval: boolean;
-                            customer_replied: string;
-                            created_at: string | null;
-                            description: string;
-                            source: string;
-                            source_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            customer_visible: boolean;
-                            attachments: {
-                                id: string;
-                                purpose: string;
-                                mime: string;
-                                size_bytes: number;
-                                url: string | null;
-                                url_expires_at: string;
-                                expires_at: string | null;
-                            }[];
-                            visit: {
-                                id: number;
-                                status: string;
-                                status_label: {
-                                    ar: string;
-                                    en: string;
-                                };
-                                arrived_at: string | null;
-                                completed_at: string | null;
-                                late_minutes: number | null;
-                            } | null;
-                            subscription: {
-                                id: number;
-                                reference: string;
-                                type: string;
-                            } | null;
-                            payment: {
-                                [key: string]: unknown;
-                            } | null;
-                            worker_options: {
-                                id: number;
-                                name: string;
-                                role: string;
-                                released: boolean;
-                            }[];
-                            driver: {
-                                id: number;
-                                name: string | null;
-                            } | null;
-                            driver_options: {
-                                id: number;
-                                name: string | null;
-                                round_kind: string;
-                            }[];
-                            messages: {
-                                [key: string]: unknown;
-                            }[];
-                            events: {
-                                [key: string]: unknown;
-                            }[];
-                            compensations: {
-                                [key: string]: unknown;
-                            }[];
-                            pending_resolution: {
-                                [key: string]: unknown;
-                            } | null;
-                            compensation_options: {
-                                refund: {
-                                    available: boolean;
-                                    max_fils: number;
-                                    /** @enum {string|null} */
-                                    destination: "card" | "wallet" | null;
-                                    reason: string | null;
-                                };
-                                credit: {
-                                    available: boolean;
-                                    max_fils: number;
-                                    reason: string | null;
-                                };
-                                free_visit: {
-                                    available: boolean;
-                                    reason: string | null;
-                                };
-                            } | null;
-                            outcome: string | null;
-                            outcome_label: {
-                                ar: string;
-                                en: string;
-                            } | null;
-                            resolution: string | null;
-                            resolved_at: string | null;
-                            resolved_by: {
-                                id: number;
-                                name: string;
-                            } | null;
-                            close_reason: string | null;
-                            close_reason_label: {
-                                ar: string;
-                                en: string;
-                            } | null;
-                            closed_at: string | null;
-                            merged_into: {
-                                id: number;
-                                reference: string;
-                            } | null;
-                            first_response_due_at: string;
-                            first_responded_at: string | null;
-                            resolution_due_at: string | null;
-                            reopened_count: number;
-                            actions: {
-                                assign: string;
-                                reply: string;
-                                resolve: string;
-                                close: string;
-                                reopen: string;
-                                /**
-                                 * @description A refund also needs refunds.create (P3-35, ApproveCompensation); a closing account takes only a refund to
-                                 *     the card (P5-Q121).
-                                 */
-                                approve: string;
-                                reject: string;
-                                cancel_compensation: string;
-                            };
-                            version: number;
-                        };
+                        data: components["schemas"]["AdminCaseDetailResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /**
+             * @description `ACCOUNT_CLOSING`: the account's deletion run has started.
+             *
+             *     `COMPLAINT_ALREADY_OPEN`: an open complaint of this category already covers the visit.
+             *
+             *     `TOO_MANY_OPEN_CASES`
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_CLOSING";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPLAINT_ALREADY_OPEN";
+                            message: string;
+                            details: {
+                                reference: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TOO_MANY_OPEN_CASES";
+                            message: string;
+                            details: {
+                                max: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `CUSTOMER_NOT_FOUND`: no customer has this ULID (or the account was deleted meanwhile).
+             *
+             *     `BOOKING_INVALID`: the booking is not this customer's.
+             *
+             *     `COMPLAINT_NOT_ALLOWED`
+             *
+             *     `ATTACHMENT_INVALID`: an unknown, used or expired upload, more than `max`, or a staff PDF on a case the customer sees.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CUSTOMER_NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "BOOKING_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPLAINT_NOT_ALLOWED";
+                            message: string;
+                            details: {
+                                /** @enum {string} */
+                                reason: "booking_status" | "category_not_applicable" | "window_closed";
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ATTACHMENT_INVALID";
+                            message: string;
+                            details: {
+                                ids: string[];
+                                max: number;
+                                /** @constant */
+                                reason?: "internal_only";
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.quality.complaints.show": {
@@ -16975,6 +19685,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.quality.complaints.update": {
@@ -17004,7 +19731,175 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`: the If-Match version is not the case's.
+             *
+             *     `COMPLAINT_CLOSED`
+             *
+             *     `INVALID_STATE`
+             *
+             *     `COMPENSATION_NOT_FINAL`: closing a resolved case whose compensation is not settled yet.
+             *
+             *     `COMPLAINT_ALREADY_OPEN`: the new category is held by another open case of the visit.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPLAINT_CLOSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                from: string;
+                                to: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPENSATION_NOT_FINAL";
+                            message: string;
+                            details: {
+                                compensation: {
+                                    id: number;
+                                    type: string;
+                                    status: string;
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPLAINT_ALREADY_OPEN";
+                            message: string;
+                            details: {
+                                reference: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `ASSIGNEE_INVALID`
+             *
+             *     `WORKER_NOT_ON_VISIT`
+             *
+             *     `DRIVER_NOT_ON_VISIT`
+             *
+             *     `CLOSE_REASON_REQUIRED`
+             *
+             *     `AWAIT_REQUIRES_PUBLIC_MESSAGE`
+             *
+             *     `REOPEN_REASON_REQUIRED`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ASSIGNEE_INVALID";
+                            message: string;
+                            details: {
+                                assignee_id: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "WORKER_NOT_ON_VISIT";
+                            message: string;
+                            details: {
+                                ids: number[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "DRIVER_NOT_ON_VISIT";
+                            message: string;
+                            details: {
+                                driver_id: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CLOSE_REASON_REQUIRED";
+                            message: string;
+                            details: {
+                                allowed: string[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "AWAIT_REQUIRES_PUBLIC_MESSAGE";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "REOPEN_REASON_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.quality.assignees.index": {
@@ -17031,6 +19926,36 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+        };
+    };
+    "admin.quality.workers.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            name: string;
+                            employee_no: string;
+                            /** @enum {string} */
+                            employment_status: "active" | "on_leave" | "suspended" | "terminated";
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.quality.complaints.messages.store": {
@@ -17054,191 +19979,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: {
-                            id: number;
-                            reference: string;
-                            type: string;
-                            type_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            category: string;
-                            category_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            rating: {
-                                [key: string]: unknown;
-                            } | null;
-                            customer: {
-                                id: string;
-                                name: string | null;
-                                phone: string | null;
-                                status: string;
-                            };
-                            booking: {
-                                [key: string]: unknown;
-                            } | null;
-                            workers: {
-                                id: number;
-                                name: string;
-                            }[];
-                            priority: string;
-                            priority_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            status: string;
-                            status_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            assignee: {
-                                id: number;
-                                name: string;
-                            } | null;
-                            sla: {
-                                /** @enum {string} */
-                                state: "on_track" | "due_soon" | "breached" | "paused" | "met" | "none";
-                                /** @enum {string|null} */
-                                kind: "first_response" | "resolution" | null;
-                                due_at: string | null;
-                                remaining_minutes: number | null;
-                            };
-                            compensation: {
-                                type: string;
-                                status: string;
-                                amount_fils: number;
-                            } | null;
-                            awaiting_approval: boolean;
-                            customer_replied: string;
-                            created_at: string | null;
-                            description: string;
-                            source: string;
-                            source_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            customer_visible: boolean;
-                            attachments: {
-                                id: string;
-                                purpose: string;
-                                mime: string;
-                                size_bytes: number;
-                                url: string | null;
-                                url_expires_at: string;
-                                expires_at: string | null;
-                            }[];
-                            visit: {
-                                id: number;
-                                status: string;
-                                status_label: {
-                                    ar: string;
-                                    en: string;
-                                };
-                                arrived_at: string | null;
-                                completed_at: string | null;
-                                late_minutes: number | null;
-                            } | null;
-                            subscription: {
-                                id: number;
-                                reference: string;
-                                type: string;
-                            } | null;
-                            payment: {
-                                [key: string]: unknown;
-                            } | null;
-                            worker_options: {
-                                id: number;
-                                name: string;
-                                role: string;
-                                released: boolean;
-                            }[];
-                            driver: {
-                                id: number;
-                                name: string | null;
-                            } | null;
-                            driver_options: {
-                                id: number;
-                                name: string | null;
-                                round_kind: string;
-                            }[];
-                            messages: {
-                                [key: string]: unknown;
-                            }[];
-                            events: {
-                                [key: string]: unknown;
-                            }[];
-                            compensations: {
-                                [key: string]: unknown;
-                            }[];
-                            pending_resolution: {
-                                [key: string]: unknown;
-                            } | null;
-                            compensation_options: {
-                                refund: {
-                                    available: boolean;
-                                    max_fils: number;
-                                    /** @enum {string|null} */
-                                    destination: "card" | "wallet" | null;
-                                    reason: string | null;
-                                };
-                                credit: {
-                                    available: boolean;
-                                    max_fils: number;
-                                    reason: string | null;
-                                };
-                                free_visit: {
-                                    available: boolean;
-                                    reason: string | null;
-                                };
-                            } | null;
-                            outcome: string | null;
-                            outcome_label: {
-                                ar: string;
-                                en: string;
-                            } | null;
-                            resolution: string | null;
-                            resolved_at: string | null;
-                            resolved_by: {
-                                id: number;
-                                name: string;
-                            } | null;
-                            close_reason: string | null;
-                            close_reason_label: {
-                                ar: string;
-                                en: string;
-                            } | null;
-                            closed_at: string | null;
-                            merged_into: {
-                                id: number;
-                                reference: string;
-                            } | null;
-                            first_response_due_at: string;
-                            first_responded_at: string | null;
-                            resolution_due_at: string | null;
-                            reopened_count: number;
-                            actions: {
-                                assign: string;
-                                reply: string;
-                                resolve: string;
-                                close: string;
-                                reopen: string;
-                                /**
-                                 * @description A refund also needs refunds.create (P3-35, ApproveCompensation); a closing account takes only a refund to
-                                 *     the card (P5-Q121).
-                                 */
-                                approve: string;
-                                reject: string;
-                                cancel_compensation: string;
-                            };
-                            version: number;
-                        };
+                        data: components["schemas"]["AdminCaseDetailResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `COMPLAINT_CLOSED`
+             *
+             *     `INVALID_STATE`: asking a resolved case to wait for the customer.
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPLAINT_CLOSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                from: string;
+                                to: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `AWAIT_REQUIRES_PUBLIC_MESSAGE`
+             *
+             *     `ATTACHMENT_INVALID`: an unknown, used or expired upload, more than `max`, or a staff PDF on a public message.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "AWAIT_REQUIRES_PUBLIC_MESSAGE";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ATTACHMENT_INVALID";
+                            message: string;
+                            details: {
+                                ids: string[];
+                                max: number;
+                                /** @constant */
+                                reason?: "internal_only";
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.quality.complaints.resolve": {
@@ -17262,186 +20127,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: {
-                            id: number;
-                            reference: string;
-                            type: string;
-                            type_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            category: string;
-                            category_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            rating: {
-                                [key: string]: unknown;
-                            } | null;
-                            customer: {
-                                id: string;
-                                name: string | null;
-                                phone: string | null;
-                                status: string;
-                            };
-                            booking: {
-                                [key: string]: unknown;
-                            } | null;
-                            workers: {
-                                id: number;
-                                name: string;
-                            }[];
-                            priority: string;
-                            priority_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            status: string;
-                            status_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            assignee: {
-                                id: number;
-                                name: string;
-                            } | null;
-                            sla: {
-                                /** @enum {string} */
-                                state: "on_track" | "due_soon" | "breached" | "paused" | "met" | "none";
-                                /** @enum {string|null} */
-                                kind: "first_response" | "resolution" | null;
-                                due_at: string | null;
-                                remaining_minutes: number | null;
-                            };
-                            compensation: {
-                                type: string;
-                                status: string;
-                                amount_fils: number;
-                            } | null;
-                            awaiting_approval: boolean;
-                            customer_replied: string;
-                            created_at: string | null;
-                            description: string;
-                            source: string;
-                            source_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            customer_visible: boolean;
-                            attachments: {
-                                id: string;
-                                purpose: string;
-                                mime: string;
-                                size_bytes: number;
-                                url: string | null;
-                                url_expires_at: string;
-                                expires_at: string | null;
-                            }[];
-                            visit: {
-                                id: number;
-                                status: string;
-                                status_label: {
-                                    ar: string;
-                                    en: string;
-                                };
-                                arrived_at: string | null;
-                                completed_at: string | null;
-                                late_minutes: number | null;
-                            } | null;
-                            subscription: {
-                                id: number;
-                                reference: string;
-                                type: string;
-                            } | null;
-                            payment: {
-                                [key: string]: unknown;
-                            } | null;
-                            worker_options: {
-                                id: number;
-                                name: string;
-                                role: string;
-                                released: boolean;
-                            }[];
-                            driver: {
-                                id: number;
-                                name: string | null;
-                            } | null;
-                            driver_options: {
-                                id: number;
-                                name: string | null;
-                                round_kind: string;
-                            }[];
-                            messages: {
-                                [key: string]: unknown;
-                            }[];
-                            events: {
-                                [key: string]: unknown;
-                            }[];
-                            compensations: {
-                                [key: string]: unknown;
-                            }[];
-                            pending_resolution: {
-                                [key: string]: unknown;
-                            } | null;
-                            compensation_options: {
-                                refund: {
-                                    available: boolean;
-                                    max_fils: number;
-                                    /** @enum {string|null} */
-                                    destination: "card" | "wallet" | null;
-                                    reason: string | null;
-                                };
-                                credit: {
-                                    available: boolean;
-                                    max_fils: number;
-                                    reason: string | null;
-                                };
-                                free_visit: {
-                                    available: boolean;
-                                    reason: string | null;
-                                };
-                            } | null;
-                            outcome: string | null;
-                            outcome_label: {
-                                ar: string;
-                                en: string;
-                            } | null;
-                            resolution: string | null;
-                            resolved_at: string | null;
-                            resolved_by: {
-                                id: number;
-                                name: string;
-                            } | null;
-                            close_reason: string | null;
-                            close_reason_label: {
-                                ar: string;
-                                en: string;
-                            } | null;
-                            closed_at: string | null;
-                            merged_into: {
-                                id: number;
-                                reference: string;
-                            } | null;
-                            first_response_due_at: string;
-                            first_responded_at: string | null;
-                            resolution_due_at: string | null;
-                            reopened_count: number;
-                            actions: {
-                                assign: string;
-                                reply: string;
-                                resolve: string;
-                                close: string;
-                                reopen: string;
-                                /**
-                                 * @description A refund also needs refunds.create (P3-35, ApproveCompensation); a closing account takes only a refund to
-                                 *     the card (P5-Q121).
-                                 */
-                                approve: string;
-                                reject: string;
-                                cancel_compensation: string;
-                            };
-                            version: number;
-                        };
+                        data: components["schemas"]["AdminCaseDetailResource"];
                         meta: {
                             /** @enum {string} */
                             result: "resolved" | "pending_approval";
@@ -17450,7 +20136,270 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `FORBIDDEN`: the route's permission is missing, or a free visit without bookings.create_manual. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "FORBIDDEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `INVALID_STATE`
+             *
+             *     `COMPENSATION_PENDING`: a compensation already waits for approval.
+             *
+             *     `COMPENSATION_ALREADY_GIVEN`
+             *
+             *     `ACCOUNT_CLOSING`
+             *
+             *     `SLOT_FULL`: the free visit's slot has no room.
+             *
+             *     `SLOT_CLOSED`
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                from: string;
+                                to: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPENSATION_PENDING";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPENSATION_ALREADY_GIVEN";
+                            message: string;
+                            details: {
+                                compensation: {
+                                    id: number;
+                                    type: string;
+                                    status: string;
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_CLOSING";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "SLOT_FULL";
+                            message: string;
+                            details: {
+                                reason: string;
+                                requested_workers: number;
+                                remaining_workers?: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "SLOT_CLOSED";
+                            message: string;
+                            details: {
+                                reason: string;
+                                date?: string;
+                                slot_template_id?: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `OUTCOME_REQUIRED`
+             *
+             *     `RESOLUTION_REQUIRED`
+             *
+             *     `COMPENSATION_TYPE_UNAVAILABLE`
+             *
+             *     `COMPENSATION_AMOUNT_INVALID`
+             *
+             *     `COMPENSATION_ALREADY_CREDITED`
+             *
+             *     `ADDRESS_BLOCKED`
+             *
+             *     `ADDRESS_OUT_OF_SERVICE_AREA`: the free visit's zone (the booking's) is no longer served.
+             *
+             *     `SERVICE_UNAVAILABLE`
+             *
+             *     `WORKERS_OUT_OF_RANGE`
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OUTCOME_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RESOLUTION_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPENSATION_TYPE_UNAVAILABLE";
+                            message: string;
+                            details: {
+                                type: string;
+                                reason: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPENSATION_AMOUNT_INVALID";
+                            message: string;
+                            details: {
+                                max_fils: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "COMPENSATION_ALREADY_CREDITED";
+                            message: string;
+                            details: {
+                                occurrence_state: string | null;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ADDRESS_BLOCKED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ADDRESS_OUT_OF_SERVICE_AREA";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "SERVICE_UNAVAILABLE";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "WORKERS_OUT_OF_RANGE";
+                            message: string;
+                            details: {
+                                min_workers: number;
+                                max_workers: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.quality.attachments.store": {
@@ -17474,22 +20423,86 @@ export interface operations {
                     "application/json": {
                         data: {
                             id: string;
-                            purpose: string;
+                            /** @enum {string} */
+                            purpose: "rating" | "complaint";
                             mime: string;
                             size_bytes: number;
-                            url: string;
+                            url: string | null;
                             url_expires_at: string;
-                            /**
-                             * @description An upload not attached yet can be used until this instant; past it, it neither counts nor can be claimed,
-                             *     and Jobs\PruneQualityUploads removes it (P5-Q118).
-                             */
-                            expires_at: null;
+                            expires_at: string | null;
                         };
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `ATTACHMENT_UNREADABLE`: the image cannot be decoded, or is larger than the limits named.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ATTACHMENT_UNREADABLE";
+                            message: string;
+                            details: {
+                                /** @constant */
+                                reason?: "too_large";
+                                max_edge_px?: number;
+                                max_pixels?: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `RATE_LIMITED`: too many requests: try again after `details.retry_after_seconds` (also the Retry-After header).
+             *
+             *     `TOO_MANY_PENDING_UPLOADS`: too many unattached uploads, or the day's upload volume is used up.
+             */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "RATE_LIMITED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TOO_MANY_PENDING_UPLOADS";
+                            message: string;
+                            details: {
+                                max: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "public.identity.config": {
@@ -17508,15 +20521,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            locales: [
-                                "ar",
-                                "en"
-                            ];
-                            default_locale: unknown;
-                            supported_country_codes: unknown[];
+                            locales: string[];
+                            /** @enum {string} */
+                            default_locale: "ar" | "en";
+                            supported_country_codes: string[];
                             legal: {
-                                terms_version: unknown;
-                                privacy_version: unknown;
+                                terms_version: string | null;
+                                privacy_version: string | null;
                                 /**
                                  * @description Phase 5 (customers §5.2): each legal page's published version, effective date and customer web URL
                                  *     in the request language (C29 opens it; the store listings link the deletion page, Phase 6).
@@ -17542,14 +20553,11 @@ export interface operations {
                                 whatsapp: string | null;
                                 email: string | null;
                             };
-                            digits_style: unknown;
-                            currency: unknown;
-                            timezone: unknown;
-                            /**
-                             * @description D-10: authorize_capture holds the amount and charges on confirmation; sale_then_refund charges at once.
-                             *     Screen 06 words its payment note from this.
-                             */
-                            payment_mode: unknown;
+                            digits_style: string;
+                            currency: string;
+                            timezone: string;
+                            /** @enum {string} */
+                            payment_mode: "authorize_capture" | "sale_then_refund";
                             /**
                              * @description Phase 4 (design §7.1): screen 10's weekday chips (Q7: no Friday by default), how far ahead visits are
                              *     planned, the renewal-consent text version screen 06 shows, and the largest period a package may sell
@@ -17693,6 +20701,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.identity.consents.accept": {
@@ -17752,7 +20761,40 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `VERSION_NOT_CURRENT`: the version accepted is not the published one: show `details.current_version`.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "VERSION_NOT_CURRENT";
+                            message: string;
+                            details: {
+                                current_version: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "public.settings.pages.show": {
@@ -17780,6 +20822,22 @@ export interface operations {
                             title: string;
                             body: string;
                             locale: string;
+                        };
+                    };
+                };
+            };
+            /** @description `PAGE_NOT_FOUND`: an unknown slug, or one without a published version. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "PAGE_NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
                         };
                     };
                 };
@@ -17833,6 +20891,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -17855,12 +20914,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown[];
+                        data: components["schemas"]["AdminContentPageResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `SLUG_UNKNOWN`
+             *
+             *     `VERSION_LABEL_TAKEN`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "SLUG_UNKNOWN";
+                            message: string;
+                            details: {
+                                slug: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "VERSION_LABEL_TAKEN";
+                            message: string;
+                            details: {
+                                version_label?: string;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.settings.pages.show": {
@@ -17886,6 +20989,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.settings.pages.destroy": {
@@ -17907,7 +21027,54 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `PAGE_NOT_EDITABLE`: only a draft is deleted.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PAGE_NOT_EDITABLE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.settings.pages.update": {
@@ -17937,8 +21104,87 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `PAGE_NOT_EDITABLE`: only a draft is edited.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PAGE_NOT_EDITABLE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `VERSION_LABEL_TAKEN`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "VERSION_LABEL_TAKEN";
+                            message: string;
+                            details: {
+                                version_label?: string;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.settings.pages.publish": {
@@ -17968,8 +21214,85 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `PAGE_NOT_EDITABLE`: only a draft is published.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PAGE_NOT_EDITABLE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `PAGE_FIGURES_NOT_ALLOWED`: a cancellation page whose text quotes a percentage: fees and refunds are shown with their amounts before every booking and cancellation.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PAGE_FIGURES_NOT_ALLOWED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.catalog.coupons.index": {
@@ -18007,6 +21330,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -18035,6 +21359,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -18062,6 +21387,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -18093,6 +21419,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -18123,6 +21450,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.billing.credit-notes.index": {
@@ -18163,6 +21491,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -18189,6 +21518,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.billing.credit-notes.pdf": {
@@ -18217,6 +21547,8 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.billing.credit-notes.email": {
@@ -18246,6 +21578,40 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `EMAIL_MISSING`: the customer has no e-mail address. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "EMAIL_MISSING";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.identity.customers.lookup": {
@@ -18273,16 +21639,65 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            403: components["responses"]["AuthorizationException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `PHONE_INVALID`: not a mobile number.
+             *
+             *     `PHONE_COUNTRY_NOT_SUPPORTED`: a mobile number of a country outside auth.supported_country_codes.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PHONE_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PHONE_COUNTRY_NOT_SUPPORTED";
+                            message: string;
+                            details: {
+                                country_code: string;
+                                supported_country_codes: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description `RATE_LIMITED`: more lookups than identity.limits.customer_lookup_per_staff_minute by this staff member. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        /** @description Error overview. */
-                        message: string;
+                        error: {
+                            /** @enum {string} */
+                            code: "RATE_LIMITED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
                     };
                 };
             };
@@ -18320,7 +21735,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -18346,12 +21777,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown[];
+                        data: components["schemas"]["CustomerNoteResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `INVALID_STATE`: the profile of a deleted customer is read-only. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -18387,19 +21852,41 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
-            429: {
+            403: components["responses"]["AuthorizationException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `USE_LOOKUP_ENDPOINT`: a `phone` parameter: the manual-booking lookup is GET /admin/customers/lookup.
+             */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        /** @description Error overview. */
-                        message: string;
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "USE_LOOKUP_ENDPOINT";
+                            message: string;
+                            details: {
+                                path: string;
+                            };
+                        };
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.identity.customers.show": {
@@ -18426,7 +21913,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.identity.customers.block": {
@@ -18457,7 +21960,54 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `INVALID_STATE`: the customer is being deleted or is deleted.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -18489,7 +22039,54 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `INVALID_STATE`: the customer is being deleted or is deleted.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -18521,7 +22118,52 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `ALREADY_OPTED_OUT`
+             *
+             *     `INVALID_STATE`: the customer is deleted.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ALREADY_OPTED_OUT";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -18874,14 +22516,19 @@ export interface operations {
                                     staff: number;
                                     system: number;
                                 };
-                                /** @description Ratings arrive with Phase 5 (Quality); the A02 design shows no separate rating card. */
-                                rating: null;
+                                /** @description Phase 5 (quality §6.5, P5-Q36; A7): the rating quick stat, not a card (the A02 design has none). */
+                                rating: {
+                                    average: number;
+                                    count: number;
+                                    days: number;
+                                } | null;
                             };
                         };
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -18966,6 +22613,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -19040,6 +22688,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.fleet.drivers.options": {
@@ -19072,6 +22721,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.fleet.driver-reports.index": {
@@ -19107,6 +22757,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -19138,6 +22789,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -19167,8 +22819,65 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "driver.fleet.rounds.index": {
@@ -19226,7 +22935,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "driver.fleet.rounds.show": {
@@ -19340,8 +23051,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "driver.fleet.rounds.depart": {
@@ -19457,8 +23170,65 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "driver.fleet.rounds.undo": {
@@ -19574,8 +23344,65 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "driver.fleet.stops.navigation": {
@@ -19606,7 +23433,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "driver.fleet.stops.arrive": {
@@ -19722,8 +23551,65 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "driver.fleet.stops.dropoff": {
@@ -19839,8 +23725,65 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "driver.fleet.stops.pickup": {
@@ -19956,8 +23899,65 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "driver.fleet.stops.undo": {
@@ -20073,8 +24073,65 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.fleet.drivers.index": {
@@ -20111,6 +24168,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -20139,6 +24197,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -20166,6 +24225,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -20197,6 +24257,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -20220,6 +24281,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.identity.me.email-verification": {
@@ -20245,6 +24307,39 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description `EMAIL_ALREADY_VERIFIED` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "EMAIL_ALREADY_VERIFIED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `EMAIL_MISSING`: the profile has no e-mail address. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "EMAIL_MISSING";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.reporting.exports.index": {
@@ -20265,7 +24360,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown[];
+                        data: {
+                            id: number;
+                            report: string;
+                            report_label: {
+                                ar: string;
+                                en: string;
+                            };
+                            /** @enum {string} */
+                            format: "csv" | "xlsx" | "pdf";
+                            /** @enum {string} */
+                            status: "queued" | "running" | "ready" | "failed" | "expired";
+                            status_label: {
+                                ar: string;
+                                en: string;
+                            };
+                            row_count: number | null;
+                            file_name: string | null;
+                            size_bytes: number | null;
+                            filters: {
+                                [key: string]: string | number | boolean | string[] | null;
+                            };
+                            created_at: string | null;
+                            finished_at: string | null;
+                            expires_at: string | null;
+                            /** @enum {string|null} */
+                            failure_code: "too_large" | "internal_error" | "worker_lost" | null;
+                        }[];
                         meta: {
                             current_page: number;
                             per_page: number;
@@ -20276,6 +24397,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -20286,9 +24408,14 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["CreateExportRequest"];
+                "application/json": components["schemas"]["CreateExportRequest"] & {
+                    /** @description The report's own filters, an object keyed by filter name (dates, ids, codes, lists of codes; finance §5.4); validation errors are keyed `filters.{name}`. */
+                    filters?: {
+                        [key: string]: unknown;
+                    };
+                };
             };
         };
         responses: {
@@ -20305,8 +24432,10 @@ export interface operations {
                                 ar: string;
                                 en: string;
                             };
-                            format: components["schemas"]["ExportFormat"];
-                            status: components["schemas"]["ExportStatus"];
+                            /** @enum {string} */
+                            format: "csv" | "xlsx" | "pdf";
+                            /** @enum {string} */
+                            status: "queued" | "running" | "ready" | "failed" | "expired";
                             status_label: {
                                 ar: string;
                                 en: string;
@@ -20314,9 +24443,8 @@ export interface operations {
                             row_count: number | null;
                             file_name: string | null;
                             size_bytes: number | null;
-                            /** @description The validated filters, a phone by its last four digits ("…4567", P5-F148); an object, `{}` when none. */
                             filters: {
-                                [key: string]: unknown;
+                                [key: string]: string | number | boolean | string[] | null;
                             };
                             created_at: string | null;
                             finished_at: string | null;
@@ -20328,7 +24456,94 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `FORBIDDEN`: the route's permission is missing, or the report's own read permission. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "FORBIDDEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `EXPORT_REPORT_UNKNOWN`
+             *
+             *     `EXPORT_FORMAT_UNSUPPORTED`
+             *
+             *     `EXPORT_TOO_LARGE`: more rows than the format allows (an XLSX hints that the CSV fits).
+             *
+             *     `EXPORT_PERIOD_TOO_LONG`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "EXPORT_REPORT_UNKNOWN";
+                            message: string;
+                            details: {
+                                reports: string[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "EXPORT_FORMAT_UNSUPPORTED";
+                            message: string;
+                            details: {
+                                formats: string[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "EXPORT_TOO_LARGE";
+                            message: string;
+                            details: {
+                                rows: number;
+                                max_rows: number;
+                                /** @constant */
+                                format?: "xlsx";
+                                /** @constant */
+                                hint?: "csv";
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "EXPORT_PERIOD_TOO_LONG";
+                            message: string;
+                            details: {
+                                max_days: number;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.reporting.exports.show": {
@@ -20355,8 +24570,10 @@ export interface operations {
                                 ar: string;
                                 en: string;
                             };
-                            format: components["schemas"]["ExportFormat"];
-                            status: components["schemas"]["ExportStatus"];
+                            /** @enum {string} */
+                            format: "csv" | "xlsx" | "pdf";
+                            /** @enum {string} */
+                            status: "queued" | "running" | "ready" | "failed" | "expired";
                             status_label: {
                                 ar: string;
                                 en: string;
@@ -20364,9 +24581,8 @@ export interface operations {
                             row_count: number | null;
                             file_name: string | null;
                             size_bytes: number | null;
-                            /** @description The validated filters, a phone by its last four digits ("…4567", P5-F148); an object, `{}` when none. */
                             filters: {
-                                [key: string]: unknown;
+                                [key: string]: string | number | boolean | string[] | null;
                             };
                             created_at: string | null;
                             finished_at: string | null;
@@ -20378,6 +24594,38 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description `FORBIDDEN`: the requester may no longer read the report. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "FORBIDDEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.reporting.exports.url": {
@@ -20406,6 +24654,72 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description `FORBIDDEN`: the requester may no longer read the report. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "FORBIDDEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `EXPORT_NOT_READY`: queued, running or failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "EXPORT_NOT_READY";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description `EXPORT_EXPIRED`: the file is gone: export again. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "EXPORT_EXPIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "public.payment.fake-checkout.show": {
@@ -20427,6 +24741,7 @@ export interface operations {
                     "application/json": Record<string, never>;
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "public.payment.fake-checkout.submit": {
@@ -20460,6 +24775,7 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.settings.faq.index": {
@@ -20482,6 +24798,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.settings.faq.store": {
@@ -20503,12 +24820,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown[];
+                        data: components["schemas"]["AdminFaqItemResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `FAQ_LIMIT_REACHED`
+             *
+             *     `PLACEHOLDER_UNKNOWN`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "FAQ_LIMIT_REACHED";
+                            message: string;
+                            details: {
+                                max: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PLACEHOLDER_UNKNOWN";
+                            message: string;
+                            details: {
+                                placeholder: string;
+                                allowed: string[];
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.settings.faq.order": {
@@ -20535,7 +24897,41 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `ORDER_INCOMPLETE`: the ids must be every item, once.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ORDER_INCOMPLETE";
+                            message: string;
+                            details: {
+                                missing: number[];
+                                unknown: number[];
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.settings.faq.destroy": {
@@ -20557,7 +24953,41 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.settings.faq.update": {
@@ -20587,8 +25017,75 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `PLACEHOLDER_UNKNOWN`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PLACEHOLDER_UNKNOWN";
+                            message: string;
+                            details: {
+                                placeholder: string;
+                                allowed: string[];
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.reporting.finance.summary": {
@@ -20685,19 +25182,7 @@ export interface operations {
                                     };
                                     paid_from_balance_fils: number;
                                     credited_to_balance_fils: number;
-                                    outstanding_fils: unknown;
-                                    available: boolean;
-                                } | {
-                                    label: {
-                                        ar: string;
-                                        en: string;
-                                    };
-                                    /** @constant */
-                                    paid_from_balance_fils: 0;
-                                    /** @constant */
-                                    credited_to_balance_fils: 0;
-                                    /** @constant */
-                                    outstanding_fils: 0;
+                                    outstanding_fils: number;
                                     available: boolean;
                                 };
                             };
@@ -20706,6 +25191,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -20759,6 +25245,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -20787,7 +25274,75 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `AMOUNT_OUT_OF_RANGE`
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "AMOUNT_OUT_OF_RANGE";
+                            message: string;
+                            details: {
+                                min: number;
+                                max: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentives.adjustments.destroy": {
@@ -20810,7 +25365,42 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `INVALID_STATE`: a posted adjustment is not deleted. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                                to: string;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentive-postings.index": {
@@ -20843,6 +25433,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -20870,7 +25461,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentive-postings.file": {
@@ -20900,7 +25507,39 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `POSTING_FILE_UNAVAILABLE`: the file store did not sign a link: try again. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "POSTING_FILE_UNAVAILABLE";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentives.proposals.index": {
@@ -20909,6 +25548,8 @@ export interface operations {
                 period: string;
                 "status[]"?: components["schemas"]["IncentiveStatus"][];
                 zone_id?: number;
+                /** @description A7b (P5-W100, W4): one worker's proposal, without a text search. */
+                worker_id?: number;
                 search?: string;
                 sort?: "amount" | "employee_no";
                 page?: number;
@@ -20964,6 +25605,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -20991,7 +25633,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentives.compute": {
@@ -21022,7 +25680,85 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /**
+             * @description `NO_ACTIVE_RULE`
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NO_ACTIVE_RULE";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `PERIOD_NOT_CLOSED`: the month is not over, or its compute day has not come.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PERIOD_NOT_CLOSED";
+                            message: string;
+                            details: {
+                                period: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentives.approve": {
@@ -21052,7 +25788,89 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /**
+             * @description `INVALID_STATE`
+             *
+             *     `METRICS_STALE`
+             *
+             *     `TERMS_CHANGED`: the lines or the total are not the ones confirmed: `lines` and `total_fils` are the current ones.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                ids: number[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "METRICS_STALE";
+                            message: string;
+                            details: {
+                                ids: number[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TERMS_CHANGED";
+                            message: string;
+                            details: {
+                                expected_total_fils: number;
+                                total_fils: number;
+                                lines: {
+                                    kind: string;
+                                    id: number;
+                                    amount_fils: number;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `AMOUNT_OUT_OF_RANGE`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "AMOUNT_OUT_OF_RANGE";
+                            message: string;
+                            details: {
+                                min: number;
+                                max: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentives.reject": {
@@ -21081,6 +25899,25 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `INVALID_STATE` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                ids: number[];
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -21109,7 +25946,155 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `INVALID_STATE`
+             *
+             *     `METRICS_STALE`
+             *
+             *     `TERMS_CHANGED`
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                ids: number[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "METRICS_STALE";
+                            message: string;
+                            details: {
+                                ids: number[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TERMS_CHANGED";
+                            message: string;
+                            details: {
+                                expected_total_fils: number;
+                                total_fils: number;
+                                lines: {
+                                    kind: string;
+                                    id: number;
+                                    amount_fils: number;
+                                }[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `PERIOD_NOT_CLOSED`
+             *
+             *     `PERIOD_MISMATCH`
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PERIOD_NOT_CLOSED";
+                            message: string;
+                            details: {
+                                period: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PERIOD_MISMATCH";
+                            message: string;
+                            details: {
+                                ids: number[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `POSTING_BUSY`: another posting of the month is being written: try again in a moment. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "POSTING_BUSY";
+                            message: string;
+                            details: {
+                                period: string;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentives.proposals.recompute": {
@@ -21136,7 +26121,55 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `INVALID_STATE`
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                                to: string;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentives.proposals.approve": {
@@ -21167,8 +26200,111 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `INVALID_STATE`
+             *
+             *     `METRICS_STALE`: the month's figures changed since compute: recompute first.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                                to: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "METRICS_STALE";
+                            message: string;
+                            details: {
+                                ids: number[];
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `AMOUNT_OUT_OF_RANGE`
+             *
+             *     `REASON_REQUIRED`: an amount other than the proposed one needs adjust_reason.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "AMOUNT_OUT_OF_RANGE";
+                            message: string;
+                            details: {
+                                min: number;
+                                max: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "REASON_REQUIRED";
+                            message: string;
+                            details: {
+                                proposed_fils: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentives.proposals.reject": {
@@ -21199,7 +26335,55 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `INVALID_STATE`
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                                to: string;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -21231,7 +26415,55 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `INVALID_STATE`
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                                to: string;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -21263,8 +26495,172 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `INVALID_STATE`: the proposal is not approved.
+             *
+             *     `METRICS_STALE`
+             *
+             *     `TERMS_CHANGED`
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                                to: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "METRICS_STALE";
+                            message: string;
+                            details: {
+                                ids: number[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TERMS_CHANGED";
+                            message: string;
+                            details: {
+                                expected_total_fils: number;
+                                total_fils: number;
+                                lines: {
+                                    kind: string;
+                                    id: number;
+                                    amount_fils: number;
+                                }[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `PERIOD_NOT_CLOSED`
+             *
+             *     `PERIOD_MISMATCH`
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PERIOD_NOT_CLOSED";
+                            message: string;
+                            details: {
+                                period: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PERIOD_MISMATCH";
+                            message: string;
+                            details: {
+                                ids: number[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `POSTING_BUSY`: another posting of the month is being written: try again in a moment. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "POSTING_BUSY";
+                            message: string;
+                            details: {
+                                period: string;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentive-rules.index": {
@@ -21287,6 +26683,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.workforce.incentive-rules.store": {
@@ -21314,7 +26711,42 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `RULE_INVALID`: the weights, thresholds or tiers do not hold together.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RULE_INVALID";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentive-rules.show": {
@@ -21341,7 +26773,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentive-rules.destroy": {
@@ -21364,7 +26812,54 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `RULE_ACTIVE`: the active rule is not deleted: activate another first.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RULE_ACTIVE";
+                            message: string;
+                            details: {
+                                rule_id: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentive-rules.update": {
@@ -21395,8 +26890,76 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `RULE_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RULE_INVALID";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentive-rules.activate": {
@@ -21423,7 +26986,41 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentive-rules.deactivate": {
@@ -21450,7 +27047,41 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.incentive-rules.preview": {
@@ -21495,8 +27126,56 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `PERIOD_NOT_CLOSED`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PERIOD_NOT_CLOSED";
+                            message: string;
+                            details: {
+                                period: string;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "customer.billing.invoices.index": {
@@ -21582,6 +27261,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.billing.invoices.email": {
@@ -21611,6 +27291,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.billing.invoices.index": {
@@ -21652,6 +27333,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -21678,6 +27360,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.billing.invoices.pdf": {
@@ -21706,7 +27389,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.billing.invoices.email": {
@@ -21736,6 +27421,8 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.workforce.workers.leaves.index": {
@@ -21764,7 +27451,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string;
+                        data: components["schemas"]["LeaveResource"][];
                         meta: {
                             current_page: number;
                             per_page: number;
@@ -21775,6 +27462,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -21807,6 +27495,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -21834,7 +27523,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string;
+                        data: components["schemas"]["LeaveResource"][];
                         meta: {
                             current_page: number;
                             per_page: number;
@@ -21845,6 +27534,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -21872,6 +27562,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -22263,6 +27954,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.subscription.subscriptions.live-out-days.preview": {
@@ -22292,6 +27984,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -22345,7 +28038,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.catalog.live-out-plans.index": {
@@ -22383,6 +28132,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -22411,6 +28161,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -22438,6 +28189,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -22469,6 +28221,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -22567,6 +28320,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.notification.templates.index": {
@@ -22603,6 +28357,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -22629,6 +28384,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -22659,6 +28415,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -22700,6 +28457,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -22763,6 +28521,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.notification.notifications.read": {
@@ -22790,6 +28549,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "public.identity.otp.send": {
@@ -22844,13 +28604,122 @@ export interface operations {
                     "application/json": {
                         data: {
                             token: string;
-                            customer: unknown[];
+                            customer: components["schemas"]["CustomerResource"];
                             is_new: boolean;
                         };
                     };
                 };
             };
-            422: components["responses"]["ValidationException"];
+            /** @description `ACCOUNT_BLOCKED`: the account is blocked, is being deleted (`deletion_on`, Y-m-d Asia/Dubai), or the number was blocked before its account was deleted. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_BLOCKED";
+                            message: string;
+                            details: {
+                                /** @enum {string} */
+                                reason: "blocked" | "pending_deletion" | "deleted";
+                                support: {
+                                    phone: string | null;
+                                    whatsapp: string | null;
+                                    email: string | null;
+                                };
+                                deletion_on?: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `OTP_INVALID`
+             *
+             *     `OTP_EXPIRED`: no code waits for this number: send a new one.
+             *
+             *     `OTP_ATTEMPTS_EXCEEDED`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_INVALID";
+                            message: string;
+                            details: {
+                                attempts_left: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_EXPIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_ATTEMPTS_EXCEEDED";
+                            message: string;
+                            details: {
+                                attempts_left: number;
+                                retry_after_seconds?: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `RATE_LIMITED`: too many requests: try again after `details.retry_after_seconds` (also the Retry-After header).
+             *
+             *     `OTP_LOCKED`
+             */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "RATE_LIMITED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.catalog.packages.index": {
@@ -22888,6 +28757,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -22916,6 +28786,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -22943,6 +28814,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -22974,6 +28846,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -23028,6 +28901,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.payment.payment-methods.session.show": {
@@ -23053,6 +28927,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.payment.payment-methods.destroy": {
@@ -23077,6 +28952,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.payment.payment-methods.default": {
@@ -23102,6 +28978,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.payment.payments.show": {
@@ -23155,7 +29032,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.payment.payments.retry": {
@@ -23184,7 +29117,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.payment.payments.pay-with-method": {
@@ -23217,7 +29206,63 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.payment.payments.pay-with-wallet": {
@@ -23247,7 +29292,171 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `WALLET_DISABLED`: the wallet is off and the balance is empty.
+             *
+             *     `WALLET_NOT_ACCEPTED`: only a single booking's payment is paid from the balance.
+             *
+             *     `CARD_ATTEMPT_STARTED`: a card payment was already started for it: complete it by card.
+             *
+             *     `TERMS_CHANGED`: expected_amount_fils is not the payment's amount: show `details.amount_fils` and confirm again.
+             *
+             *     `PAYMENT_ALREADY_COMPLETED`
+             *
+             *     `PAYMENT_VERIFYING`
+             *
+             *     `PAYMENT_NOT_ALLOWED`
+             *
+             *     `USE_RENEWAL_RETRY`: a renewal's payment is retried from the subscription.
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "WALLET_DISABLED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "WALLET_NOT_ACCEPTED";
+                            message: string;
+                            details: {
+                                payable_type: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CARD_ATTEMPT_STARTED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TERMS_CHANGED";
+                            message: string;
+                            details: {
+                                amount_fils: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PAYMENT_ALREADY_COMPLETED";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PAYMENT_VERIFYING";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PAYMENT_NOT_ALLOWED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "USE_RENEWAL_RETRY";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `WALLET_BALANCE_INSUFFICIENT`
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "WALLET_BALANCE_INSUFFICIENT";
+                            message: string;
+                            details: {
+                                balance_fils: number;
+                                amount_fils: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.payment.payments.index": {
@@ -23290,6 +29499,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -23298,7 +29508,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                payment: number;
+                /** @description The payment's numeric id, or its ULID. */
+                payment: number | string;
             };
             cookie?: never;
         };
@@ -23316,6 +29527,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.payment.payments.refunds.store": {
@@ -23339,100 +29567,127 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: {
-                            id: number;
-                            ulid: string;
-                            amount_fils: number;
-                            currency: string;
-                            status: components["schemas"]["RefundStatus"];
-                            status_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            reason_code: string;
-                            reason_label: {
-                                ar: string;
-                                en: string;
-                            };
-                            reason_text: string | null;
-                            requested_by: {
-                                /** @enum {string} */
-                                type: "customer" | "staff" | "system";
-                                id: number | null;
-                                name: string | null;
-                            };
-                            gateway: string;
-                            /**
-                             * @description Phase 5 (P5-F35): where the money went, the refund row's gateway (wallet = the customer's
-                             *                          balance; card = back through the provider)
-                             * @enum {string}
-                             */
-                            destination: "card" | "wallet";
-                            /** @description Phase 5 (P5-F28): what the refund is for (a complaint's compensation); `link` opens the case for complaints.manage, null otherwise (P3-59). */
-                            context: {
-                                type: string;
-                                id: number;
-                                reference: string;
-                                link: {
-                                    list: string;
-                                    path: string;
-                                    params: Record<string, never>;
-                                } | null;
-                            } | null;
-                            gateway_refund_ref: string | null;
-                            failure_code: string | null;
-                            failure_message: string | null;
-                            credit_note_id: number | null;
-                            /** @description The tax credit note once Billing issued it (succeeded refunds of invoiced payments only). */
-                            credit_note: {
-                                id: number;
-                                number: string;
-                                issue_date: string;
-                                total_fils: number;
-                            } | null;
-                            estimated_arrival_text: {
-                                ar: string | null;
-                                en: string | null;
-                            };
-                            needs_review: boolean;
-                            /** @description Phase 5 (P5-F21): why it was flagged (kept after the flag is cleared) and who cleared it, when, why. */
-                            review: {
-                                reason: string | null;
-                                reason_label: {
-                                    ar: string;
-                                    en: string;
-                                } | null;
-                                cleared_at: string | null;
-                                cleared_by: number | null;
-                                note: string | null;
-                            };
-                            version: number;
-                            created_at: string | null;
-                            submitted_at: string | null;
-                            succeeded_at: string | null;
-                            failed_at: string | null;
-                            last_checked_at: string | null;
-                            payment: {
-                                id: number;
-                                ulid: string;
-                                status: components["schemas"]["PaymentStatus"];
-                                gateway_payment_ref: string | null;
-                                payable_type: string;
-                                payable_id: number;
-                            };
-                            customer: {
-                                id: number;
-                                ulid: string;
-                                name: string | null;
-                                phone: string;
-                            } | null;
-                        };
+                        data: components["schemas"]["AdminRefundResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `INVALID_STATE`: the payment is not captured.
+             *
+             *     `WALLET_DISABLED`: a refund to the balance while the wallet is off.
+             *
+             *     `ACCOUNT_CLOSING`: a refund to the balance of an account being deleted: refund to the card.
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "WALLET_DISABLED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_CLOSING";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `REFUND_AMOUNT_INVALID`
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "REFUND_AMOUNT_INVALID";
+                            message: string;
+                            details: {
+                                refundable_fils: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.payment.payments.review.clear": {
@@ -23462,8 +29717,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `NOT_FLAGGED`
+             *
+             *     `PAYMENT_VERIFYING`: the payment's result is still being verified with the provider.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FLAGGED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PAYMENT_VERIFYING";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.identity.permissions.index": {
@@ -23490,6 +29800,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "customer.identity.phone-change.request": {
@@ -23522,6 +29833,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.identity.phone-change.confirm": {
@@ -23550,6 +29862,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.catalog.policies.index": {
@@ -23587,6 +29900,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -23615,6 +29929,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -23642,6 +29957,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -23673,6 +29989,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -23699,6 +30016,7 @@ export interface operations {
                             id: string;
                             display_name: string;
                             photo_url: string | null;
+                            photo_url_expires_at: string | null;
                             avg_rating: number | null;
                             ratings_count: number;
                             visits_with_you: number;
@@ -23717,6 +30035,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.identity.privacy.requests": {
@@ -23750,7 +30069,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23761,6 +30080,85 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /**
+             * @description `PRIVACY_REQUEST_OPEN`: a data copy (or a deletion) is already open.
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "PRIVACY_REQUEST_OPEN";
+                            message: string;
+                            details: {
+                                request?: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    type: "export" | "delete";
+                                    status: string;
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `RATE_LIMITED`: within 24 hours of the last completed copy. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "RATE_LIMITED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "customer.identity.privacy.download": {
@@ -23788,6 +30186,57 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `EXPORT_NOT_READY` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "EXPORT_NOT_READY";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description `EXPORT_EXPIRED`: the copy's link has expired: ask for a new copy. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "EXPORT_EXPIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.identity.privacy.delete.preview": {
@@ -23810,21 +30259,66 @@ export interface operations {
                             grace_days: number;
                             executes_after: string;
                             phone_masked: string;
-                            bookings: unknown[];
-                            subscriptions: unknown[];
-                            refunds: unknown[];
-                            complaints: unknown[];
+                            bookings: {
+                                id: string;
+                                reference: string;
+                                service: {
+                                    code: string;
+                                    name: string;
+                                };
+                                date: string;
+                                start: string | null;
+                                workers_count: number;
+                                status: string;
+                                status_label: string;
+                                action: string;
+                                payment: string;
+                                paid_fils: number;
+                                fee_fils: number;
+                                refund_fils: number;
+                                explanation: string;
+                            }[];
+                            subscriptions: {
+                                id: string;
+                                reference: string;
+                                type: string;
+                                plan_label: string;
+                                status: string;
+                                status_label: string;
+                                action: string;
+                                fee_fils: number;
+                                clawback_fils: number;
+                                refund_fils: number;
+                                explanation: string;
+                            }[];
+                            refunds: {
+                                id: string;
+                                amount_fils: number;
+                                status: string;
+                                status_label: string;
+                                action: string;
+                            }[];
+                            complaints: {
+                                reference: string;
+                                status_label: string;
+                                action: string;
+                            }[];
                             waitlist: {
                                 count: number;
-                                /** @constant */
-                                action: "cancel";
+                                action: string;
                             };
-                            /** @description A0 review (P5-X54): the customer's blocking items carry the record's ULID, never its numeric id. */
-                            blocking: unknown[];
+                            blocking: {
+                                type: string;
+                                id: string | null;
+                                reference: string | null;
+                                reason: string;
+                                message: string;
+                            }[];
                             wallet: {
                                 balance_fils: number;
                                 projected_balance_fils: number;
                             } | null;
+                            phone_fingerprint_kept: boolean;
                             cancellations_are_final: boolean;
                             totals: {
                                 fee_fils: number;
@@ -23836,6 +30330,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description `PRIVACY_REQUEST_OPEN`: a deletion is already open. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "PRIVACY_REQUEST_OPEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.identity.privacy.delete.otp": {
@@ -23863,6 +30374,48 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /**
+             * @description `OTP_RESEND_TOO_SOON`
+             *
+             *     `OTP_LOCKED`
+             *
+             *     `RATE_LIMITED`: too many requests: try again after `details.retry_after_seconds` (also the Retry-After header).
+             */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_RESEND_TOO_SOON";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RATE_LIMITED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "customer.identity.privacy.delete": {
@@ -23878,7 +30431,7 @@ export interface operations {
             };
         };
         responses: {
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23890,7 +30443,8 @@ export interface operations {
                                 bookings: {
                                     id: string;
                                     reference: string;
-                                    payment: string;
+                                    /** @enum {string} */
+                                    payment: "void" | "refund" | "none";
                                     refund_fils: number;
                                 }[];
                                 subscriptions: {
@@ -23905,7 +30459,603 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /**
+             * @description `DELETION_BLOCKED`: something blocks the deletion (`items`; before anything is cancelled), a subscription's cancellation needs a review (`item`), or a booking or subscription appeared meanwhile; `cancelled` lists what this submit had already cancelled.
+             *
+             *     `TERMS_CHANGED`: before anything is cancelled: the bookings and subscriptions, or their fee and refund, are not the ones confirmed (`preview` the new DeletionPreview of GET …/delete/preview, `changed` the ULIDs that differ, no `item`); once cancelling: a booking's or a subscription's terms moved under its own cancellation (that cancellation's preview, `changed` the terms that differ, with `item` and `cancelled`).
+             *
+             *     `PRIVACY_REQUEST_OPEN`
+             *
+             *     `INVALID_STATE`: the account (`status`), or a booking or subscription being cancelled (`status` / `visit_status`, with `item`), is no longer in a state that allows it.
+             *
+             *     `CANCEL_NOT_ALLOWED`: a booking's visit has started meanwhile.
+             *
+             *     `CANCEL_REVIEW_PENDING`: a cancellation of this booking or subscription already waits for staff.
+             *
+             *     `VISIT_IN_PROGRESS`: a visit of the subscription is under way.
+             *
+             *     `PAYMENT_VERIFYING`: a payment of the booking or subscription is being verified: try again once its result is known.
+             *
+             *     `PAYMENT_VOID_FAILED`: the provider refused to void a subscription's authorization.
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "DELETION_BLOCKED";
+                            message: string;
+                            details: {
+                                items: {
+                                    type: string;
+                                    id: string | null;
+                                    reference: string | null;
+                                    reason: string;
+                                    message: string;
+                                }[];
+                                item?: {
+                                    /** @enum {string} */
+                                    type: "booking" | "subscription";
+                                    id: string;
+                                    reference: string;
+                                };
+                                cancelled?: {
+                                    bookings: {
+                                        id: string;
+                                        reference: string;
+                                        /** @enum {string} */
+                                        payment: "void" | "refund" | "none";
+                                        refund_fils: number;
+                                    }[];
+                                    subscriptions: {
+                                        id: string;
+                                        reference: string;
+                                        refund_fils: number;
+                                    }[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TERMS_CHANGED";
+                            message: string;
+                            details: {
+                                preview: {
+                                    can_submit: boolean;
+                                    grace_days: number;
+                                    executes_after: string;
+                                    phone_masked: string;
+                                    bookings: {
+                                        id: string;
+                                        reference: string;
+                                        service: {
+                                            code: string;
+                                            name: string;
+                                        };
+                                        date: string;
+                                        start: string | null;
+                                        workers_count: number;
+                                        status: string;
+                                        status_label: string;
+                                        action: string;
+                                        payment: string;
+                                        paid_fils: number;
+                                        fee_fils: number;
+                                        refund_fils: number;
+                                        explanation: string;
+                                    }[];
+                                    subscriptions: {
+                                        id: string;
+                                        reference: string;
+                                        type: string;
+                                        plan_label: string;
+                                        status: string;
+                                        status_label: string;
+                                        action: string;
+                                        fee_fils: number;
+                                        clawback_fils: number;
+                                        refund_fils: number;
+                                        explanation: string;
+                                    }[];
+                                    refunds: {
+                                        id: string;
+                                        amount_fils: number;
+                                        status: string;
+                                        status_label: string;
+                                        action: string;
+                                    }[];
+                                    complaints: {
+                                        reference: string;
+                                        status_label: string;
+                                        action: string;
+                                    }[];
+                                    waitlist: {
+                                        count: number;
+                                        action: string;
+                                    };
+                                    blocking: {
+                                        type: string;
+                                        id: string | null;
+                                        reference: string | null;
+                                        reason: string;
+                                        message: string;
+                                    }[];
+                                    wallet: {
+                                        balance_fils: number;
+                                        projected_balance_fils: number;
+                                    } | null;
+                                    phone_fingerprint_kept: boolean;
+                                    cancellations_are_final: boolean;
+                                    totals: {
+                                        fee_fils: number;
+                                        refund_fils: number;
+                                        currency: string;
+                                    };
+                                };
+                                changed: string[];
+                            } | {
+                                allowed: boolean;
+                                mode: string;
+                                fee_fils: number | null;
+                                kept_fees_fils: number;
+                                refund_fils: number | null;
+                                paid_fils: number;
+                                held_fils: number;
+                                requires_review: boolean;
+                                rule_applied: string;
+                                explanation: string;
+                                currency: string;
+                                changed: string[];
+                                item: {
+                                    /** @enum {string} */
+                                    type: "booking" | "subscription";
+                                    id: string;
+                                    reference: string;
+                                };
+                                cancelled: {
+                                    bookings: {
+                                        id: string;
+                                        reference: string;
+                                        /** @enum {string} */
+                                        payment: "void" | "refund" | "none";
+                                        refund_fils: number;
+                                    }[];
+                                    subscriptions: {
+                                        id: string;
+                                        reference: string;
+                                        refund_fils: number;
+                                    }[];
+                                };
+                            } | {
+                                preview: components["schemas"]["CancelPreview"];
+                                changed: string[];
+                                item: {
+                                    /** @enum {string} */
+                                    type: "booking" | "subscription";
+                                    id: string;
+                                    reference: string;
+                                };
+                                cancelled: {
+                                    bookings: {
+                                        id: string;
+                                        reference: string;
+                                        /** @enum {string} */
+                                        payment: "void" | "refund" | "none";
+                                        refund_fils: number;
+                                    }[];
+                                    subscriptions: {
+                                        id: string;
+                                        reference: string;
+                                        refund_fils: number;
+                                    }[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PRIVACY_REQUEST_OPEN";
+                            message: string;
+                            details: {
+                                cancelled?: {
+                                    bookings: {
+                                        id: string;
+                                        reference: string;
+                                        /** @enum {string} */
+                                        payment: "void" | "refund" | "none";
+                                        refund_fils: number;
+                                    }[];
+                                    subscriptions: {
+                                        id: string;
+                                        reference: string;
+                                        refund_fils: number;
+                                    }[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                                to?: string;
+                                item?: {
+                                    /** @enum {string} */
+                                    type: "booking" | "subscription";
+                                    id: string;
+                                    reference: string;
+                                };
+                                cancelled?: {
+                                    bookings: {
+                                        id: string;
+                                        reference: string;
+                                        /** @enum {string} */
+                                        payment: "void" | "refund" | "none";
+                                        refund_fils: number;
+                                    }[];
+                                    subscriptions: {
+                                        id: string;
+                                        reference: string;
+                                        refund_fils: number;
+                                    }[];
+                                };
+                            } | {
+                                visit_status: string;
+                                item: {
+                                    /** @enum {string} */
+                                    type: "booking" | "subscription";
+                                    id: string;
+                                    reference: string;
+                                };
+                                cancelled: {
+                                    bookings: {
+                                        id: string;
+                                        reference: string;
+                                        /** @enum {string} */
+                                        payment: "void" | "refund" | "none";
+                                        refund_fils: number;
+                                    }[];
+                                    subscriptions: {
+                                        id: string;
+                                        reference: string;
+                                        refund_fils: number;
+                                    }[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CANCEL_NOT_ALLOWED";
+                            message: string;
+                            details: {
+                                rule_applied: string;
+                                explanation: string;
+                                item: {
+                                    /** @enum {string} */
+                                    type: "booking" | "subscription";
+                                    id: string;
+                                    reference: string;
+                                };
+                                cancelled: {
+                                    bookings: {
+                                        id: string;
+                                        reference: string;
+                                        /** @enum {string} */
+                                        payment: "void" | "refund" | "none";
+                                        refund_fils: number;
+                                    }[];
+                                    subscriptions: {
+                                        id: string;
+                                        reference: string;
+                                        refund_fils: number;
+                                    }[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CANCEL_REVIEW_PENDING";
+                            message: string;
+                            details: {
+                                item: {
+                                    /** @enum {string} */
+                                    type: "booking" | "subscription";
+                                    id: string;
+                                    reference: string;
+                                };
+                                cancelled: {
+                                    bookings: {
+                                        id: string;
+                                        reference: string;
+                                        /** @enum {string} */
+                                        payment: "void" | "refund" | "none";
+                                        refund_fils: number;
+                                    }[];
+                                    subscriptions: {
+                                        id: string;
+                                        reference: string;
+                                        refund_fils: number;
+                                    }[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "VISIT_IN_PROGRESS";
+                            message: string;
+                            details: {
+                                item: {
+                                    /** @enum {string} */
+                                    type: "booking" | "subscription";
+                                    id: string;
+                                    reference: string;
+                                };
+                                cancelled: {
+                                    bookings: {
+                                        id: string;
+                                        reference: string;
+                                        /** @enum {string} */
+                                        payment: "void" | "refund" | "none";
+                                        refund_fils: number;
+                                    }[];
+                                    subscriptions: {
+                                        id: string;
+                                        reference: string;
+                                        refund_fils: number;
+                                    }[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PAYMENT_VERIFYING";
+                            message: string;
+                            details: {
+                                item: {
+                                    /** @enum {string} */
+                                    type: "booking" | "subscription";
+                                    id: string;
+                                    reference: string;
+                                };
+                                cancelled: {
+                                    bookings: {
+                                        id: string;
+                                        reference: string;
+                                        /** @enum {string} */
+                                        payment: "void" | "refund" | "none";
+                                        refund_fils: number;
+                                    }[];
+                                    subscriptions: {
+                                        id: string;
+                                        reference: string;
+                                        refund_fils: number;
+                                    }[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PAYMENT_VOID_FAILED";
+                            message: string;
+                            details: {
+                                failure_code: string | null;
+                                item: {
+                                    /** @enum {string} */
+                                    type: "booking" | "subscription";
+                                    id: string;
+                                    reference: string;
+                                };
+                                cancelled: {
+                                    bookings: {
+                                        id: string;
+                                        reference: string;
+                                        /** @enum {string} */
+                                        payment: "void" | "refund" | "none";
+                                        refund_fils: number;
+                                    }[];
+                                    subscriptions: {
+                                        id: string;
+                                        reference: string;
+                                        refund_fils: number;
+                                    }[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `OTP_INVALID`
+             *
+             *     `OTP_EXPIRED`
+             *
+             *     `OTP_ATTEMPTS_EXCEEDED`
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_INVALID";
+                            message: string;
+                            details: {
+                                attempts_left: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_EXPIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_ATTEMPTS_EXCEEDED";
+                            message: string;
+                            details: {
+                                attempts_left: number;
+                                retry_after_seconds?: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `RATE_LIMITED`: too many requests: try again after `details.retry_after_seconds` (also the Retry-After header).
+             *
+             *     `OTP_LOCKED`
+             */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "RATE_LIMITED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `PAYMENT_RESULT_UNKNOWN`: the provider's answer to a capture or void was lost: send the same request again (what was cancelled stays cancelled).
+             *
+             *     `PAYMENT_GATEWAY_UNAVAILABLE`: the payment provider could not be reached: send the same request again.
+             */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "PAYMENT_RESULT_UNKNOWN";
+                            message: string;
+                            details: {
+                                item: {
+                                    /** @enum {string} */
+                                    type: "booking" | "subscription";
+                                    id: string;
+                                    reference: string;
+                                };
+                                cancelled: {
+                                    bookings: {
+                                        id: string;
+                                        reference: string;
+                                        /** @enum {string} */
+                                        payment: "void" | "refund" | "none";
+                                        refund_fils: number;
+                                    }[];
+                                    subscriptions: {
+                                        id: string;
+                                        reference: string;
+                                        refund_fils: number;
+                                    }[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PAYMENT_GATEWAY_UNAVAILABLE";
+                            message: string;
+                            details: {
+                                item: {
+                                    /** @enum {string} */
+                                    type: "booking" | "subscription";
+                                    id: string;
+                                    reference: string;
+                                };
+                                cancelled: {
+                                    bookings: {
+                                        id: string;
+                                        reference: string;
+                                        /** @enum {string} */
+                                        payment: "void" | "refund" | "none";
+                                        refund_fils: number;
+                                    }[];
+                                    subscriptions: {
+                                        id: string;
+                                        reference: string;
+                                        refund_fils: number;
+                                    }[];
+                                };
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "public.identity.privacy-exports.show": {
@@ -23926,6 +31076,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "public.identity.privacy-exports.otp": {
@@ -23949,6 +31100,98 @@ export interface operations {
                             phone_masked: string;
                             expires_in: number;
                             resend_in: number;
+                        };
+                    };
+                };
+            };
+            /** @description `PRIVACY_LINK_INVALID`: the link's signature is wrong or expired, or it names no data copy of a customer. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "PRIVACY_LINK_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `EXPORT_NOT_READY` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "EXPORT_NOT_READY";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description `EXPORT_EXPIRED` */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "EXPORT_EXPIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `OTP_RESEND_TOO_SOON`
+             *
+             *     `OTP_LOCKED`
+             *
+             *     `RATE_LIMITED`: too many requests: try again after `details.retry_after_seconds` (also the Retry-After header).
+             */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_RESEND_TOO_SOON";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RATE_LIMITED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
                         };
                     };
                 };
@@ -23983,7 +31226,141 @@ export interface operations {
                     };
                 };
             };
-            422: components["responses"]["ValidationException"];
+            /** @description `PRIVACY_LINK_INVALID`: the link's signature is wrong or expired, or it names no data copy of a customer. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "PRIVACY_LINK_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `EXPORT_NOT_READY` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "EXPORT_NOT_READY";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description `EXPORT_EXPIRED` */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "EXPORT_EXPIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `OTP_INVALID`
+             *
+             *     `OTP_EXPIRED`
+             *
+             *     `OTP_ATTEMPTS_EXCEEDED`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_INVALID";
+                            message: string;
+                            details: {
+                                attempts_left: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_EXPIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_ATTEMPTS_EXCEEDED";
+                            message: string;
+                            details: {
+                                attempts_left: number;
+                                retry_after_seconds?: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `RATE_LIMITED`: too many requests: try again after `details.retry_after_seconds` (also the Retry-After header).
+             *
+             *     `OTP_LOCKED`
+             */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "RATE_LIMITED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.identity.customers.deletion-impact": {
@@ -24005,24 +31382,106 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            can_request: string;
+                            can_request: boolean;
                             grace_days: number;
                             executes_after: string;
                             phone_masked: string;
-                            bookings: unknown[];
-                            subscriptions: unknown[];
-                            refunds: unknown[];
-                            complaints: unknown[];
+                            bookings: {
+                                id: number;
+                                ulid: string;
+                                reference: string;
+                                service: {
+                                    code: string;
+                                    name: {
+                                        ar: string;
+                                        en: string;
+                                    };
+                                };
+                                date: string;
+                                start: string | null;
+                                workers_count: number;
+                                status: string;
+                                status_label: {
+                                    ar: string;
+                                    en: string;
+                                };
+                                action: string;
+                                payment: string;
+                                paid_fils: number;
+                                fee_fils: number;
+                                refund_fils: number;
+                                explanation: {
+                                    ar: string;
+                                    en: string;
+                                };
+                                link: {
+                                    path: string;
+                                };
+                            }[];
+                            subscriptions: {
+                                id: number;
+                                ulid: string;
+                                reference: string;
+                                type: string;
+                                plan_label: {
+                                    ar: string;
+                                    en: string;
+                                };
+                                status: string;
+                                status_label: {
+                                    ar: string;
+                                    en: string;
+                                };
+                                action: string;
+                                fee_fils: number;
+                                clawback_fils: number;
+                                refund_fils: number;
+                                explanation: {
+                                    ar: string;
+                                    en: string;
+                                };
+                                link: {
+                                    path: string;
+                                };
+                            }[];
+                            refunds: {
+                                id: number;
+                                ulid: string;
+                                amount_fils: number;
+                                status: string;
+                                status_label: {
+                                    ar: string;
+                                    en: string;
+                                };
+                                action: string;
+                            }[];
+                            complaints: {
+                                reference: string;
+                                status_label: {
+                                    ar: string;
+                                    en: string;
+                                };
+                                action: string;
+                            }[];
                             waitlist: {
                                 count: number;
-                                /** @constant */
-                                action: "cancel";
+                                action: string;
                             };
-                            blocking: unknown[];
+                            blocking: {
+                                code: string;
+                                type: string;
+                                id: number | null;
+                                reference: string | null;
+                                message: {
+                                    ar: string;
+                                    en: string;
+                                };
+                            }[];
                             wallet: {
                                 balance_fils: number;
                                 projected_balance_fils: number;
                             } | null;
+                            phone_fingerprint_kept: boolean;
                             cancellations_are_final: boolean;
                             totals: {
                                 fee_fils: number;
@@ -24034,7 +31493,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.identity.customers.privacy-requests.otp": {
@@ -24071,8 +31546,84 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `INVALID_STATE`: the customer is deleted. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
+            /**
+             * @description `OTP_RESEND_TOO_SOON`
+             *
+             *     `OTP_LOCKED`
+             *
+             *     `RATE_LIMITED`: too many requests: try again after `details.retry_after_seconds` (also the Retry-After header).
+             */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_RESEND_TOO_SOON";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RATE_LIMITED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.identity.customers.privacy-requests.store": {
@@ -24091,7 +31642,7 @@ export interface operations {
             };
         };
         responses: {
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24102,8 +31653,176 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `INVALID_STATE`: the customer is not active or blocked.
+             *
+             *     `PRIVACY_REQUEST_OPEN`: a request of this kind is already open.
+             *
+             *     `ERASURE_STARTED`: the account deletion run has started: no data copy is built.
+             *
+             *     `DELETION_BLOCKED`: open bookings or subscriptions (cancel them first in A03 / A08: `link.path`), or a balance held.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PRIVACY_REQUEST_OPEN";
+                            message: string;
+                            details: {
+                                request?: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    type: "export" | "delete";
+                                    status: string;
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ERASURE_STARTED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "DELETION_BLOCKED";
+                            message: string;
+                            details: {
+                                items: {
+                                    code: string;
+                                    type: string;
+                                    id: number | null;
+                                    reference: string | null;
+                                    message: {
+                                        ar: string;
+                                        en: string;
+                                    };
+                                    link: {
+                                        path: string;
+                                    } | null;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `VERIFICATION_REQUIRED`
+             *
+             *     `OTP_INVALID`
+             *
+             *     `OTP_EXPIRED`: no unconsumed code of the purpose of this request type (privacy_export or delete_account).
+             *
+             *     `OTP_ATTEMPTS_EXCEEDED`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "VERIFICATION_REQUIRED";
+                            message: string;
+                            details: {
+                                verification: string;
+                                /** @enum {string} */
+                                required: "otp_code" | "verification_note";
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_INVALID";
+                            message: string;
+                            details: {
+                                attempts_left: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_EXPIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_ATTEMPTS_EXCEEDED";
+                            message: string;
+                            details: {
+                                attempts_left: number;
+                                retry_after_seconds?: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description `OTP_LOCKED` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "OTP_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.identity.privacy-requests.index": {
@@ -24141,6 +31860,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -24168,7 +31888,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.identity.privacy-requests.cancel": {
@@ -24199,7 +31935,65 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `INVALID_STATE`: not received, scheduled or failed.
+             *
+             *     `ERASURE_STARTED`: the erasure has begun: the request can no longer be cancelled.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ERASURE_STARTED";
+                            message: string;
+                            details: {
+                                processing_started_at: string | null;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -24227,7 +32021,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `INVALID_STATE`: not failed.
+             *
+             *     `ERASURE_STARTED`: a data copy of an account whose erasure began is not built again.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ERASURE_STARTED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "customer.identity.me.show": {
@@ -24279,6 +32129,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.identity.me.locale": {
@@ -24375,6 +32226,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.quality.ratings.show": {
@@ -24400,6 +32252,33 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /**
+             * @description `NOT_FOUND`: not one of the customer's bookings.
+             *
+             *     `RATING_NOT_FOUND`: the booking is not rated yet.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RATING_NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "customer.quality.ratings.store": {
@@ -24423,15 +32302,127 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown[];
+                        data: components["schemas"]["RatingResource"];
                         meta: {
-                            suggest_complaint: string;
+                            suggest_complaint: boolean;
                         };
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `NOT_FOUND`: not one of the customer's bookings. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `ALREADY_RATED`
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ALREADY_RATED";
+                            message: string;
+                            details: {
+                                rating: {
+                                    ulid: string;
+                                    overall: number;
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `RATING_NOT_ALLOWED`
+             *
+             *     `ATTACHMENT_INVALID`: an unknown, used or expired upload, or more than `max`.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RATING_NOT_ALLOWED";
+                            message: string;
+                            details: {
+                                /** @enum {string} */
+                                reason: "not_completed" | "window_closed";
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ATTACHMENT_INVALID";
+                            message: string;
+                            details: {
+                                ids: string[];
+                                max: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.quality.ratings.index": {
@@ -24462,7 +32453,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown[];
+                        data: components["schemas"]["AdminRatingResource"][];
                         meta: {
                             current_page: number;
                             per_page: number;
@@ -24475,6 +32466,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -24523,11 +32515,25 @@ export interface operations {
                             case: {
                                 id: number;
                                 reference: string;
-                                status: string;
+                                /** @enum {string} */
+                                status: "open" | "in_review" | "awaiting_customer" | "resolved" | "closed";
+                                status_label: {
+                                    ar: string;
+                                    en: string;
+                                };
                             } | null;
                             service_date: string;
                             created_at: string | null;
-                            photos: unknown[];
+                            photos: {
+                                id: string;
+                                /** @enum {string} */
+                                purpose: "rating" | "complaint";
+                                mime: string;
+                                size_bytes: number;
+                                url: string | null;
+                                url_expires_at: string;
+                                expires_at: string | null;
+                            }[];
                             exclusion: {
                                 at: string;
                                 by: {
@@ -24542,7 +32548,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.quality.ratings.exclude": {
@@ -24594,11 +32616,25 @@ export interface operations {
                             case: {
                                 id: number;
                                 reference: string;
-                                status: string;
+                                /** @enum {string} */
+                                status: "open" | "in_review" | "awaiting_customer" | "resolved" | "closed";
+                                status_label: {
+                                    ar: string;
+                                    en: string;
+                                };
                             } | null;
                             service_date: string;
                             created_at: string | null;
-                            photos: unknown[];
+                            photos: {
+                                id: string;
+                                /** @enum {string} */
+                                purpose: "rating" | "complaint";
+                                mime: string;
+                                size_bytes: number;
+                                url: string | null;
+                                url_expires_at: string;
+                                expires_at: string | null;
+                            }[];
                             exclusion: {
                                 at: string;
                                 by: {
@@ -24613,7 +32649,43 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.quality.ratings.include": {
@@ -24665,11 +32737,25 @@ export interface operations {
                             case: {
                                 id: number;
                                 reference: string;
-                                status: string;
+                                /** @enum {string} */
+                                status: "open" | "in_review" | "awaiting_customer" | "resolved" | "closed";
+                                status_label: {
+                                    ar: string;
+                                    en: string;
+                                };
                             } | null;
                             service_date: string;
                             created_at: string | null;
-                            photos: unknown[];
+                            photos: {
+                                id: string;
+                                /** @enum {string} */
+                                purpose: "rating" | "complaint";
+                                mime: string;
+                                size_bytes: number;
+                                url: string | null;
+                                url_expires_at: string;
+                                expires_at: string | null;
+                            }[];
                             exclusion: {
                                 at: string;
                                 by: {
@@ -24684,7 +32770,43 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.payment.reconciliation.formats.index": {
@@ -24719,6 +32841,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.payment.reconciliation.formats.template": {
@@ -24742,6 +32865,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -24768,7 +32892,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.payment.reconciliation.items.resolve": {
@@ -24792,18 +32932,254 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: {
-                            [key: string]: unknown;
-                        };
-                        refund: {
-                            [key: string]: unknown;
-                        } | null;
+                        data: components["schemas"]["ReconciliationItemResource"];
+                        refund: components["schemas"]["AdminRefundResource"] | null;
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /**
+             * @description `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+             *
+             *     `REFUND_PERMISSION_REQUIRED`: a resolution that moves money also takes refunds.create.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "FORBIDDEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "REFUND_PERMISSION_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `RECONCILIATION_RUN_NOT_ACTIVE`: the item's run was replaced (or is not completed).
+             *
+             *     `RECONCILIATION_ITEM_RESOLVED`
+             *
+             *     `TERMS_CHANGED`: expected_amount_fils is not the amount that would be booked: confirm `details.amount_fils`.
+             *
+             *     `OPEN_REFUND_EXISTS`: the payment has a refund still open: confirm that one instead.
+             *
+             *     `PROVIDER_REF_IN_USE`: another refund already holds the provider's refund reference.
+             *
+             *     `INVALID_STATE`
+             *
+             *     `REFUND_NOT_OPEN`
+             *
+             *     `REFUND_NOT_FAILED`
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RECONCILIATION_RUN_NOT_ACTIVE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RECONCILIATION_ITEM_RESOLVED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TERMS_CHANGED";
+                            message: string;
+                            details: {
+                                amount_fils: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OPEN_REFUND_EXISTS";
+                            message: string;
+                            details: {
+                                refund: {
+                                    id: number;
+                                    ulid: string;
+                                    amount_fils: number;
+                                    status: string;
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PROVIDER_REF_IN_USE";
+                            message: string;
+                            details: {
+                                refund: {
+                                    id: number;
+                                    ulid: string;
+                                    status: string;
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "REFUND_NOT_OPEN";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "REFUND_NOT_FAILED";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `RESOLUTION_NOT_ALLOWED`
+             *
+             *     `PAIRED_ITEM_INVALID`
+             *
+             *     `REFUND_AMOUNT_INVALID`: above what the payment can still give back (the limit in `refundable_fils`).
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RESOLUTION_NOT_ALLOWED";
+                            message: string;
+                            details: {
+                                allowed: string[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PAIRED_ITEM_INVALID";
+                            message: string;
+                            details: {
+                                /** @enum {string} */
+                                reason: "not_found" | "resolved" | "reference_differs" | "amount_differs" | "wrong_kind";
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "REFUND_AMOUNT_INVALID";
+                            message: string;
+                            details: {
+                                refundable_fils: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.payment.reconciliation.items.reopen": {
@@ -24833,8 +33209,76 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `RECONCILIATION_ITEM_NOT_RESOLVED`
+             *
+             *     `RESOLUTION_NOT_REOPENABLE`: a resolution that moved money (or a system one) is not reopened.
+             *
+             *     `RECONCILIATION_RUN_NOT_ACTIVE`
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RECONCILIATION_ITEM_NOT_RESOLVED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RESOLUTION_NOT_REOPENABLE";
+                            message: string;
+                            details: {
+                                resolution_code: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RECONCILIATION_RUN_NOT_ACTIVE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.payment.reconciliation.runs.index": {
@@ -24861,9 +33305,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: {
-                            [key: string]: unknown;
-                        }[];
+                        data: components["schemas"]["ReconciliationRunRowResource"][];
                         meta: {
                             current_page: number;
                             per_page: number;
@@ -24875,6 +33317,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -24885,9 +33328,18 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description multipart/form-data with `source=upload` and the CSV `file` (and `format`); application/json with `source=fetch` to fetch the provider's report. `reason` (3–500) is required with `replace`. */
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["CreateReconciliationRunRequest"];
+                "application/json": {
+                    /** @constant */
+                    source: "fetch";
+                    report_date: string;
+                    gateway?: string;
+                    replace?: boolean;
+                    reason?: string | null;
+                };
             };
         };
         responses: {
@@ -24897,13 +33349,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown[];
+                        data: components["schemas"]["ReconciliationRunResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /**
+             * @description `RECONCILIATION_RUN_EXISTS`: the date already has a completed run: send `replace` and a `reason` to replace it.
+             *
+             *     `RECONCILIATION_RUN_IN_PROGRESS`
+             *
+             *     `SETTLEMENT_FILE_DUPLICATE`: the same file was already imported.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "RECONCILIATION_RUN_EXISTS";
+                            message: string;
+                            details: {
+                                run_id: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RECONCILIATION_RUN_IN_PROGRESS";
+                            message: string;
+                            details: {
+                                run_id: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "SETTLEMENT_FILE_DUPLICATE";
+                            message: string;
+                            details: {
+                                run_id: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `SETTLEMENT_FORMAT_UNKNOWN`
+             *
+             *     `SETTLEMENT_FILE_TOO_LARGE`
+             *
+             *     `SETTLEMENT_DATE_MISMATCH`: the file's `# report_date=` line names another date.
+             *
+             *     `GATEWAY_UNKNOWN`: not a gateway this API reconciles (for a fetch: not one it can fetch from).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "SETTLEMENT_FORMAT_UNKNOWN";
+                            message: string;
+                            details: {
+                                formats: string[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "SETTLEMENT_FILE_TOO_LARGE";
+                            message: string;
+                            details: {
+                                max_bytes: number;
+                                max_lines: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "SETTLEMENT_DATE_MISMATCH";
+                            message: string;
+                            details: {
+                                file_date: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "GATEWAY_UNKNOWN";
+                            message: string;
+                            details: {
+                                gateways: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.payment.reconciliation.runs.show": {
@@ -24929,7 +33491,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.payment.reconciliation.runs.items": {
@@ -24959,9 +33537,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: {
-                            [key: string]: unknown;
-                        }[];
+                        data: components["schemas"]["ReconciliationItemRowResource"][];
                         meta: {
                             current_page: number;
                             per_page: number;
@@ -24981,7 +33557,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -25002,16 +33594,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: {
-                            [key: string]: unknown;
-                        };
+                        data: components["schemas"]["ReconciliationRunResource"];
                         rechecked: number;
                         auto_resolved: number;
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `RECONCILIATION_RUN_NOT_ACTIVE`: only a completed run is checked again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "RECONCILIATION_RUN_NOT_ACTIVE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.payment.refund-reasons.index": {
@@ -25042,6 +33667,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.payment.refunds.index": {
@@ -25084,6 +33710,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -25108,15 +33735,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: {
-                            [key: string]: unknown;
-                        };
+                        data: components["schemas"]["AdminRefundResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `NOT_FLAGGED`
+             *
+             *     `REFUND_OPEN`: a flag is cleared once the refund is final: record the provider answer first.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FLAGGED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "REFUND_OPEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.payment.refunds.outcome": {
@@ -25140,15 +33820,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: {
-                            [key: string]: unknown;
-                        };
+                        data: components["schemas"]["AdminRefundResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `REFUND_NOT_OPEN`
+             *
+             *     `NOT_FLAGGED`
+             *
+             *     `PROVIDER_REF_IN_USE`
+             *
+             *     `WALLET_REFUND_AUTOMATIC`: a refund to the balance is settled by the ledger, never by hand.
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "REFUND_NOT_OPEN";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FLAGGED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PROVIDER_REF_IN_USE";
+                            message: string;
+                            details: {
+                                refund: {
+                                    id: number;
+                                    ulid: string;
+                                    status: string;
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "WALLET_REFUND_AUTOMATIC";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.payment.refunds.reinstate": {
@@ -25172,15 +33979,153 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: {
-                            [key: string]: unknown;
-                        };
+                        data: components["schemas"]["AdminRefundResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `REFUND_NOT_FAILED`
+             *
+             *     `NOT_FLAGGED`: the refund is not flagged refund_succeeded_reported_after_failed.
+             *
+             *     `TERMS_CHANGED`: expected_amount_fils is not the refund amount: confirm `details.amount_fils`.
+             *
+             *     `PROVIDER_REF_IN_USE`
+             *
+             *     `WALLET_REFUND_AUTOMATIC`: a refund to the balance is settled by the ledger, never by hand.
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "REFUND_NOT_FAILED";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FLAGGED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TERMS_CHANGED";
+                            message: string;
+                            details: {
+                                amount_fils: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PROVIDER_REF_IN_USE";
+                            message: string;
+                            details: {
+                                refund: {
+                                    id: number;
+                                    ulid: string;
+                                    status: string;
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "WALLET_REFUND_AUTOMATIC";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.booking.reschedule-requests.index": {
@@ -25211,6 +34156,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.booking.reschedule-requests.approve": {
@@ -25240,7 +34186,62 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.booking.reschedule-requests.reject": {
@@ -25294,6 +34295,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.identity.roles.permissions": {
@@ -25323,6 +34325,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -25542,6 +34545,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -25762,6 +34766,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -25979,6 +34984,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -26203,6 +35209,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -26419,6 +35426,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -26634,6 +35642,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -26853,6 +35862,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -27094,6 +36104,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -27530,6 +36541,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -27749,6 +36761,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -27968,6 +36981,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -28169,6 +37183,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -28197,6 +37212,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -28224,6 +37240,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -28255,6 +37272,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -28288,6 +37306,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.catalog.service-prices.index": {
@@ -28325,6 +37344,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -28353,6 +37373,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -28380,6 +37401,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -28406,6 +37428,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -28438,6 +37461,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -28478,6 +37502,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.settings.update": {
@@ -28514,7 +37539,107 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `UNKNOWN_SETTING` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "UNKNOWN_SETTING";
+                            message: string;
+                            details: {
+                                key: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `CAPACITY_SHORTFALL`: a capacity setting change would leave reserved pools short (spec §8.5).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CAPACITY_SHORTFALL";
+                            message: string;
+                            details: {
+                                shortfalls: {
+                                    date: string;
+                                    zone_id: number;
+                                    slot_template_id: number;
+                                    slot: string | null;
+                                    /** @enum {string} */
+                                    kind: "workers" | "seats" | "assignment";
+                                    reserved: number;
+                                    available: number;
+                                    service_id?: number | null;
+                                    vehicle_id?: number;
+                                    visit_id?: number;
+                                    booking_id?: number;
+                                    worker_id?: number;
+                                    reason?: string;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `INVALID_SETTING_VALUE`: the value is not of the key's type or range; for incentives.compute_day_of_month and rating.window_days (R-49) `min` / `max` name the days allowed now.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_SETTING_VALUE";
+                            message: string;
+                            details: {
+                                key: string;
+                                type: string;
+                                min?: number;
+                                max?: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.skills.index": {
@@ -28538,6 +37663,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.workforce.skills.store": {
@@ -28565,6 +37691,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -28596,6 +37723,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -28637,6 +37765,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -28665,6 +37794,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -28692,6 +37822,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -28751,6 +37882,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -28787,6 +37919,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.scheduling.slot-templates.index": {
@@ -28826,6 +37959,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -28854,6 +37988,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -28881,6 +38016,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -28912,6 +38048,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -28948,6 +38085,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -28976,6 +38114,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -29003,6 +38142,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -29034,6 +38174,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -29066,6 +38207,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -29098,6 +38240,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -29130,6 +38273,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -29162,6 +38306,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -29194,6 +38339,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -29245,6 +38391,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.subscription.subscriptions.visits.skip.preview": {
@@ -29270,6 +38417,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.subscription.subscriptions.visits.reschedule.preview": {
@@ -29300,6 +38448,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.subscription.subscriptions.freeze.preview": {
@@ -29329,6 +38478,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.subscription.subscriptions.visits.skip": {
@@ -29358,7 +38508,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.subscription.subscriptions.visits.reschedule": {
@@ -29394,7 +38600,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.subscription.subscriptions.freeze": {
@@ -29423,7 +38685,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.subscription.subscriptions.unfreeze": {
@@ -29455,6 +38773,50 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.subscription.subscriptions.calendar": {
@@ -29512,6 +38874,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -29558,6 +38921,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -29620,6 +38984,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -29649,6 +39014,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -29688,7 +39054,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.subscription.subscriptions.visits.reschedule-request": {
@@ -29718,7 +39140,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.subscription.subscriptions.skip": {
@@ -29747,7 +39225,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.subscription.subscriptions.skip.undo": {
@@ -29776,7 +39310,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.subscription.subscriptions.freeze": {
@@ -29805,7 +39395,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.subscription.subscriptions.unfreeze": {
@@ -29837,6 +39483,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.subscription.subscriptions.assign-primary": {
@@ -29871,6 +39518,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -29906,6 +39554,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -29975,7 +39624,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.subscription.subscriptions.show": {
@@ -30290,6 +39995,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.subscription.subscriptions.cancel.preview": {
@@ -30319,6 +40025,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.subscription.subscriptions.auto-renew": {
@@ -30352,7 +40059,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.subscription.subscriptions.payment-method": {
@@ -30381,7 +40144,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.subscription.subscriptions.renewal.retry": {
@@ -30414,7 +40233,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.subscription.subscriptions.cancel": {
@@ -30449,7 +40324,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.subscription.subscriptions.index": {
@@ -30496,6 +40427,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -30522,6 +40454,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.subscription.subscriptions.visits": {
@@ -30559,6 +40492,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -30593,6 +40527,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -30648,6 +40583,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -30681,6 +40617,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.subscription.subscriptions.cancel.preview": {
@@ -30709,6 +40646,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -30739,8 +40677,64 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.subscription.subscriptions.reject": {
@@ -30770,8 +40764,64 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.subscription.subscriptions.auto-renew": {
@@ -30801,6 +40851,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -30834,7 +40885,89 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /**
+             * @description `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+             *
+             *     `ACCOUNT_BLOCKED`: the customer is blocked.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "FORBIDDEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_BLOCKED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.subscription.subscriptions.cancel": {
@@ -30869,7 +41002,89 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            /**
+             * @description `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+             *
+             *     `REFUND_PERMISSION_REQUIRED`: a custom refund_fils needs refunds.create.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "FORBIDDEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "REFUND_PERMISSION_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.subscription.subscriptions.cancel-review.decline": {
@@ -30899,6 +41114,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -30933,7 +41149,63 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.identity.two-factor.start": {
@@ -30964,6 +41236,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.identity.two-factor.disable": {
@@ -30991,6 +41264,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.identity.two-factor.confirm": {
@@ -31019,6 +41293,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.fleet.vehicles.options": {
@@ -31061,6 +41336,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.fleet.vehicles.index": {
@@ -31097,6 +41373,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -31125,6 +41402,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -31152,6 +41430,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -31264,7 +41543,7 @@ export interface operations {
                                     };
                                     home_zone_id: number;
                                 };
-                                available: string;
+                                available: boolean;
                                 listed: boolean;
                                 reason: {
                                     /** @constant */
@@ -31310,6 +41589,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -31612,6 +41892,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -31636,6 +41917,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.scheduling.waitlist.store": {
@@ -31663,8 +41945,148 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `NOT_FOUND`: another customer's or a deleted address, or a slot the service does not use. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `ALREADY_WAITLISTED`: an open entry for this date and slot already exists.
+             *
+             *     `WAITLIST_LIMIT_REACHED`
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ALREADY_WAITLISTED";
+                            message: string;
+                            details: {
+                                id?: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "WAITLIST_LIMIT_REACHED";
+                            message: string;
+                            details: {
+                                max: number;
+                                open: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `SERVICE_NOT_WAITLISTABLE`
+             *
+             *     `SLOT_NOT_FULL`: the slot can be booked now (or is closed: status closed).
+             *
+             *     `SERVICE_UNAVAILABLE`
+             *
+             *     `ADDRESS_BLOCKED`
+             *
+             *     `ADDRESS_OUT_OF_SERVICE_AREA`
+             *
+             *     `WORKERS_OUT_OF_RANGE`
+             *
+             *     `DATE_OUT_OF_RANGE`: before today or after the last bookable date.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "SERVICE_NOT_WAITLISTABLE";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "SLOT_NOT_FULL";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "SERVICE_UNAVAILABLE";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ADDRESS_BLOCKED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ADDRESS_OUT_OF_SERVICE_AREA";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "WORKERS_OUT_OF_RANGE";
+                            message: string;
+                            details: {
+                                min_workers: number;
+                                max_workers: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "DATE_OUT_OF_RANGE";
+                            message: string;
+                            details: {
+                                min_date: string;
+                                max_date: string;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.scheduling.waitlist.show": {
@@ -31690,6 +42112,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description `NOT_FOUND`: unknown, or another customer's entry. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.scheduling.waitlist.destroy": {
@@ -31715,6 +42154,41 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description `NOT_FOUND`: unknown, or another customer's entry. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `INVALID_STATE`: the entry is no longer open. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.scheduling.waitlist.index": {
@@ -31762,6 +42236,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -31791,7 +42266,166 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `INVALID_STATE`
+             *
+             *     `WAITLIST_SLOT_UNAVAILABLE`: past the cut-off, the slot or the service is closed, or the slot is full for the team.
+             *
+             *     `CUSTOMER_NOT_ACTIVE`
+             *
+             *     `ADDRESS_UNAVAILABLE`
+             *
+             *     `OFFER_LIMIT_REACHED`
+             *
+             *     `OFFER_LIVE`: an offer is still live: send force to offer again.
+             *
+             *     `WAITLIST_NOTICE_DISABLED`: the waitlist.slot_available template is switched off.
+             *
+             *     `WAITLIST_BUSY`: another run is offering this slot: try again in a moment.
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_STATE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "WAITLIST_SLOT_UNAVAILABLE";
+                            message: string;
+                            details: {
+                                /** @enum {string} */
+                                status: "closed" | "full";
+                                remaining_workers?: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CUSTOMER_NOT_ACTIVE";
+                            message: string;
+                            details: {
+                                status: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ADDRESS_UNAVAILABLE";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OFFER_LIMIT_REACHED";
+                            message: string;
+                            details: {
+                                max: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "OFFER_LIVE";
+                            message: string;
+                            details: {
+                                expires_at: string | null;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "WAITLIST_NOTICE_DISABLED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "WAITLIST_BUSY";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "customer.payment.wallet.show": {
@@ -31822,8 +42456,10 @@ export interface operations {
                             } | null;
                             transactions: {
                                 id: string;
-                                type: string;
-                                source: string;
+                                /** @enum {string} */
+                                type: "credit" | "debit";
+                                /** @enum {string} */
+                                source: "refund" | "compensation" | "goodwill" | "promo" | "payment" | "expiry" | "correction";
                                 label: string;
                                 amount_fils: number;
                                 balance_after_fils: number;
@@ -31873,9 +42509,44 @@ export interface operations {
                             currency: string;
                             enabled: boolean;
                             balance_fils: number;
-                            /** @description P5-F146 */
                             expiring_30d_fils: number;
-                            transactions: unknown[];
+                            transactions: {
+                                id: string;
+                                /** @enum {string} */
+                                type: "credit" | "debit";
+                                /** @enum {string} */
+                                source: "refund" | "compensation" | "goodwill" | "promo" | "payment" | "expiry" | "correction";
+                                source_label: {
+                                    ar: string;
+                                    en: string;
+                                };
+                                amount_fils: number;
+                                balance_after_fils: number;
+                                remaining_fils: number | null;
+                                expires_at: string | null;
+                                payment: {
+                                    id: number;
+                                    ulid: string;
+                                } | null;
+                                refund: {
+                                    id: number;
+                                    ulid: string;
+                                } | null;
+                                context: {
+                                    type: string;
+                                    id: number;
+                                    reference: string;
+                                } | null;
+                                reason_code: string | null;
+                                note: string | null;
+                                created_by: {
+                                    /** @enum {string} */
+                                    type: "staff" | "customer" | "system";
+                                    id: number | null;
+                                    name: string | null;
+                                };
+                                created_at: string | null;
+                            }[];
                         };
                         meta: {
                             current_page: number;
@@ -31887,6 +42558,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -31913,8 +42601,10 @@ export interface operations {
                     "application/json": {
                         data: {
                             id: string;
-                            type: components["schemas"]["WalletTransactionType"];
-                            source: components["schemas"]["WalletSource"];
+                            /** @enum {string} */
+                            type: "credit" | "debit";
+                            /** @enum {string} */
+                            source: "refund" | "compensation" | "goodwill" | "promo" | "payment" | "expiry" | "correction";
                             source_label: {
                                 ar: string;
                                 en: string;
@@ -31932,9 +42622,9 @@ export interface operations {
                                 ulid: string;
                             } | null;
                             context: {
-                                type: string | null;
-                                id: number | null;
-                                reference: string | null;
+                                type: string;
+                                id: number;
+                                reference: string;
                             } | null;
                             reason_code: string | null;
                             note: string | null;
@@ -31946,12 +42636,128 @@ export interface operations {
                             };
                             created_at: string | null;
                         };
-                        balance_fils: string;
+                        balance_fils: number;
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `WALLET_DISABLED`: a goodwill credit while the wallet is off.
+             *
+             *     `ACCOUNT_CLOSING`: a credit to an account being deleted.
+             *
+             *     `TERMS_CHANGED`: expected_balance_fils is not the balance now: show `details.balance_fils` and confirm again.
+             *
+             *     `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "WALLET_DISABLED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_CLOSING";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TERMS_CHANGED";
+                            message: string;
+                            details: {
+                                balance_fils: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_IN_PROGRESS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `WALLET_BALANCE_INSUFFICIENT`: a debit above the balance.
+             *
+             *     `IDEMPOTENCY_KEY_REQUIRED`: the Idempotency-Key header is missing or not a UUID.
+             *
+             *     `IDEMPOTENCY_KEY_REUSED`: this Idempotency-Key was used for another request: send a new key for a changed body.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "WALLET_BALANCE_INSUFFICIENT";
+                            message: string;
+                            details: {
+                                balance_fils: number;
+                                amount_fils: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "IDEMPOTENCY_KEY_REUSED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "webhooks.payments": {
@@ -31979,18 +42785,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFoundHttpException"];
-            /** @description Too many requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
-            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.workforce.workers.documents.index": {
@@ -32018,7 +42813,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -32050,8 +42861,57 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `SUPERSEDES_INVALID`: supersedes_id is not a current document of this worker.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "SUPERSEDES_INVALID";
+                            message: string;
+                            details: {
+                                supersedes_id: number;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.workforce.documents.show": {
@@ -32078,7 +42938,23 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.documents.destroy": {
@@ -32101,7 +42977,41 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.documents.update": {
@@ -32132,7 +43042,54 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `DOCUMENT_ARCHIVED`
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "DOCUMENT_ARCHIVED";
+                            message: string;
+                            details: {
+                                document_id: number;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -32163,7 +43120,52 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /**
+             * @description `NOT_FOUND`: no such record, or not one this account may see.
+             *
+             *     `DOCUMENT_FILE_MISSING`
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "DOCUMENT_FILE_MISSING";
+                            message: string;
+                            details: {
+                                document_id: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description `DOCUMENT_URL_UNAVAILABLE`: the file store did not sign a link: try again. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "DOCUMENT_URL_UNAVAILABLE";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.documents.file.replace": {
@@ -32194,8 +43196,56 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `DOCUMENT_ARCHIVED`
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "DOCUMENT_ARCHIVED";
+                            message: string;
+                            details: {
+                                document_id: number;
+                            };
+                        };
+                    };
+                };
+            };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.workforce.workers.photo.store": {
@@ -32226,8 +43276,73 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `PHOTO_INVALID`: the image cannot be decoded.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PHOTO_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.workforce.workers.photo.destroy": {
@@ -32254,7 +43369,54 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `NO_PHOTO`
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "NO_PHOTO";
+                            message: string;
+                            details: {
+                                worker_id: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.workers.stats": {
@@ -32336,13 +43498,69 @@ export interface operations {
                                 proposed_fils: number;
                                 approved_fils: number | null;
                             } | null;
+                            incentive_pending: {
+                                proposal_id: number;
+                                period_start: string;
+                                /** @enum {string} */
+                                status: "proposed" | "approved" | "rejected" | "posted";
+                                proposed_fils: number;
+                                approved_fils: number | null;
+                            } | null;
                         };
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `PERIOD_INVALID`: the period ends after today, is empty, or is longer than `max_days`.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PERIOD_INVALID";
+                            message: string;
+                            details: {
+                                max_days: number;
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     "admin.workforce.workers.index": {
@@ -32369,7 +43587,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string;
+                        data: components["schemas"]["WorkerResource"][];
                         meta: {
                             current_page: number;
                             per_page: number;
@@ -32409,6 +43627,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -32436,6 +43655,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -32566,6 +43786,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -32600,6 +43821,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
         };
     };
     "admin.zones.options": {
@@ -32630,6 +43852,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
         };
     };
     "admin.zones.index": {
@@ -32682,6 +43905,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -32710,6 +43934,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -32737,6 +43962,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
         };
     };
@@ -32768,6 +43994,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
@@ -32800,6 +44027,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };

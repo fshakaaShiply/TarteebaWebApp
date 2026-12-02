@@ -150,6 +150,8 @@ export const adminKeys = {
   exportList: (page: number) => ["admin", "finance", "exports", "list", page] as const,
   /** The customer's balance (ULID): the A07 panel, and the refund dialog's "is the balance on" reads the public config. */
   customerWallet: (customerUlid: string, page: number) => ["admin", "finance", "wallet", customerUlid, page] as const,
+  /** Every page of one customer's ledger (a prefix of customerWallet). */
+  customerWalletAll: (customerUlid: string) => ["admin", "finance", "wallet", customerUlid] as const,
   walletEnabled: () => ["admin", "finance", "wallet-enabled"] as const,
 
   // A11 notification templates (settings.manage).

@@ -70,9 +70,9 @@ describe("A08 endpoints", () => {
 
   it("sends the visit dry runs and writes to the occurrence's ULID", async () => {
     await previewVisitMove(31, "01jocc", { scope: "this", date: "2026-11-02", slot_template_id: 2 });
-    expect(last()).toMatchObject({ path: "/v1/admin/subscriptions/{subscription}/visits/{visit}/preview", options: { params: { path: { subscription: 31, visit: "01jocc" } }, body: { scope: "this", date: "2026-11-02", slot_template_id: 2 } } });
+    expect(last()).toMatchObject({ path: "/v1/admin/subscriptions/{subscription}/visits/{visit}/preview", options: { params: { path: { subscription: 31, visit: "01jocc" } }, body: { scope: "this", date: "2026-11-02", slot_template_id: 2, action: "move" } } });
     await previewFollowing(31, "01jocc", { scope: "following", days_of_week: [1, 4] });
-    expect(last().options.body).toEqual({ scope: "following", days_of_week: [1, 4] });
+    expect(last().options.body).toEqual({ scope: "following", days_of_week: [1, 4], action: "edit" });
     await writeVisit(31, "01jocc", { scope: "following", action: "edit", days_of_week: [1, 4], expected_term_end_date: "2026-11-28" }, 7, "key-3");
     expect(last()).toMatchObject({
       path: "/v1/admin/subscriptions/{subscription}/visits/{visit}",

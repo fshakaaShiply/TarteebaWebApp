@@ -119,7 +119,9 @@ export function describeAdminError(error: unknown, t: Translate): string {
   const key = CODE_MESSAGES[error.code];
   if (key) return t(key);
   if (error.status >= 500) return t("server");
-  return error.message || t("generic");
+  // The API's sentence is in the request language; an answer without one (the error carries its code as its message) never shows the code.
+  if (error.message && error.message !== error.code) return error.message;
+  return error.code === "INVALID_STATE" ? t("invalidState") : t("generic");
 }
 
 /** `(error) => localized message`, for toasts and inline notices. */

@@ -87,7 +87,8 @@ export function describeFinanceError(error: unknown, t: Translate, money: Money,
       return reason ? t(`PAIRED_ITEM_INVALID_${reason}`) : t("PAIRED_ITEM_INVALID");
     }
     case "REFUND_AMOUNT_INVALID": {
-      const left = num(d.refundable_fils);
+      // `limit_fils` is the limit the refund was held to when the API names it (P5-F158: a chargeback counted); `refundable_fils` is the key the contract documents.
+      const left = num(d.limit_fils) ?? num(d.refundable_fils);
       return left !== null ? t("REFUND_AMOUNT_INVALID", { max: money(left) }) : t("REFUND_AMOUNT_INVALID_plain");
     }
     case "WALLET_BALANCE_INSUFFICIENT": {

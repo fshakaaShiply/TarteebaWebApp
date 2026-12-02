@@ -21,13 +21,11 @@ function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
 }
 
 /**
- * A09 for the case's payment. The API's `link` (payments.view only) is `/admin/finance/payments/{ulid}`, but the payment
- * page is addressed by number, so the payments list is opened on that one payment: its `reference` filter matches the
- * payment's own ULID or the provider's reference (PaymentFilters), never the booking's or the series' reference.
+ * A09's page of the case's payment, by the payment's own numeric `id` (P5-F161, P5-Q129). The API gives the case a `link`
+ * only to staff who may read payments (payments.view), so without one there is nothing to open.
  */
-function casePaymentHref(link: string | null): string | null {
-  const ulid = link?.match(/\/payments\/([0-9a-z]{26})\/?$/i)?.[1];
-  return ulid ? `${PAYMENTS_PATH}?reference=${encodeURIComponent(ulid)}` : null;
+function casePaymentHref(payment: { id: number; link: string | null }): string | null {
+  return payment.link ? `${PAYMENTS_PATH}/${payment.id}` : null;
 }
 
 /** What the case is about: the customer, the booking and its visit, the series, the money and the workers named. */
@@ -37,7 +35,7 @@ export function CaseFacts({ c }: { c: AdminCaseDetail }) {
   const { can, canAny } = useAdminSession();
   const b = c.booking;
   const p = c.payment;
-  const paymentHref = p ? casePaymentHref(p.link) : null;
+  const paymentHref = p ? casePaymentHref(p) : null;
   return (
     <Card title={t("title")}>
       <dl className="flex flex-col gap-2 text-sm">
@@ -185,8 +183,8 @@ export function CompensationSummary({ compensation: k, showCase = false }: { com
       )}
       {k.note && <p className="text-ink-900">“{k.note}”</p>}
       <p className="text-xs text-ink-600">
-        {k.proposed_by ? t("proposedBy", { name: k.proposed_by.name, time: text.dateTime(k.proposed_at) }) : text.dateTime(k.proposed_at)}
-        {k.decided_by && k.decided_at ? ` · ${t("decidedBy", { name: k.decided_by.name, time: text.dateTime(k.decided_at) })}` : ""}
+        {k.proposed_by ? t("proposedBy", { name: k.proposed_by.name ?? "", time: text.dateTime(k.proposed_at) }) : text.dateTime(k.proposed_at)}
+        {k.decided_by && k.decided_at ? ` · ${t("decidedBy", { name: k.decided_by.name ?? "", time: text.dateTime(k.decided_at) })}` : ""}
       </p>
       {k.decision_note && <p className="text-xs text-ink-600">{t("decisionNote", { note: k.decision_note })}</p>}
       {k.refund && (

@@ -1,8 +1,8 @@
 import { adminApi, adminUpload, backgroundPoll, unwrap, type ReadOptions } from "../client";
-import type { AdminPaymentDetail, AdminRefund, DataEnvelope, Paginated } from "../types";
+import type { AdminPaymentDetail, AdminRefundRow, DataEnvelope, Paginated } from "../types";
 import type { ExportRecord, ExportUrl } from "../exports";
 import type { ItemDetail, ItemsPage, ResolveBody, RunDetail, RunsPage, SettlementFormat } from "./reconciliation";
-import type { WalletAdjustBody, WalletPage, WalletTransaction } from "./wallet";
+import type { WalletAdjustBody, WalletAdjustResult, WalletPage } from "./wallet";
 
 /*
  * Phase 5 A09 endpoints (slice W1): reconciliation runs and items, review flags, the provider's answer on a refund,
@@ -31,7 +31,7 @@ export type RunListQuery = { page?: number; perPage?: number; from?: string; to?
 
 /** Newest report date first; superseded runs are hidden unless asked for (or filtered by status). */
 export async function fetchReconciliationRuns(q: RunListQuery, opts: ReadOptions = {}): Promise<RunsPage> {
-  return unwrap<RunsPage>(
+  return unwrap(
     adminApi.GET("/v1/admin/reconciliation/runs", {
       params: {
         query: compact({
@@ -50,7 +50,7 @@ export async function fetchReconciliationRuns(q: RunListQuery, opts: ReadOptions
 }
 
 export async function fetchReconciliationRun(id: number, opts: ReadOptions = {}): Promise<RunDetail> {
-  const body = await unwrap<DataEnvelope<RunDetail>>(
+  const body = await unwrap(
     adminApi.GET("/v1/admin/reconciliation/runs/{run}", { params: { path: { run: id } }, headers: backgroundPoll(opts.background) }),
   );
   return body.data;
@@ -59,7 +59,7 @@ export async function fetchReconciliationRun(id: number, opts: ReadOptions = {})
 export type ItemListQuery = { page?: number; perPage?: number; view?: string; status?: string; lineType?: string; q?: string };
 
 export async function fetchReconciliationItems(runId: number, q: ItemListQuery): Promise<ItemsPage> {
-  return unwrap<ItemsPage>(
+  return unwrap(
     adminApi.GET("/v1/admin/reconciliation/runs/{run}/items", {
       params: {
         path: { run: runId },
@@ -71,12 +71,12 @@ export async function fetchReconciliationItems(runId: number, q: ItemListQuery):
 }
 
 export async function fetchReconciliationItem(id: number): Promise<ItemDetail> {
-  const body = await unwrap<DataEnvelope<ItemDetail>>(adminApi.GET("/v1/admin/reconciliation/items/{item}", { params: { path: { item: id } } }));
+  const body = await unwrap(adminApi.GET("/v1/admin/reconciliation/items/{item}", { params: { path: { item: id } } }));
   return body.data;
 }
 
 export async function fetchSettlementFormats(): Promise<SettlementFormat[]> {
-  const body = await unwrap<DataEnvelope<SettlementFormat[]>>(adminApi.GET("/v1/admin/reconciliation/formats"));
+  const body = await unwrap(adminApi.GET("/v1/admin/reconciliation/formats"));
   return body.data;
 }
 
@@ -89,7 +89,7 @@ export type CreateFetchRun = { report_date: string; gateway?: string; replace?: 
 
 /** 202 with the run `pending`: the report is read in the background (reconciliation.run). 409 RECONCILIATION_RUN_EXISTS {run_id} asks for a replace. */
 export async function createFetchRun(input: CreateFetchRun): Promise<RunDetail> {
-  const body = await unwrap<DataEnvelope<RunDetail>>(
+  const body = await unwrap(
     adminApi.POST("/v1/admin/reconciliation/runs", { body: { source: "fetch", ...input } as never }),
   );
   return body.data;
@@ -111,14 +111,14 @@ export async function uploadSettlementRun(input: UploadRun): Promise<RunDetail> 
   return body.data;
 }
 
-export type ResolveResult = { data: ItemDetail; refund: AdminRefund | null };
+export type ResolveResult = { data: ItemDetail; refund: AdminRefundRow | null };
 
 /**
  * Resolves one item (reconciliation.run; the three money codes also need refunds.create, 403 REFUND_PERMISSION_REQUIRED).
  * Idempotency-Key per intent, the item's version as If-Match.
  */
 export async function resolveItem(id: number, input: ResolveBody, version: number, key: string): Promise<ResolveResult> {
-  return unwrap<ResolveResult>(
+  return unwrap(
     adminApi.POST("/v1/admin/reconciliation/items/{item}/resolve", {
       params: { path: { item: id } },
       body: input as never,
@@ -128,7 +128,7 @@ export async function resolveItem(id: number, input: ResolveBody, version: numbe
 }
 
 export async function reopenItem(id: number, note: string, version: number): Promise<ItemDetail> {
-  const body = await unwrap<DataEnvelope<ItemDetail>>(
+  const body = await unwrap(
     adminApi.POST("/v1/admin/reconciliation/items/{item}/reopen", { params: { path: { item: id } }, body: { note } as never, headers: ifMatch(version) }),
   );
   return body.data;
@@ -137,20 +137,20 @@ export async function reopenItem(id: number, note: string, version: number): Pro
 export type RecheckResult = { data: RunDetail; rechecked: number; auto_resolved: number };
 
 export async function recheckRun(id: number): Promise<RecheckResult> {
-  return unwrap<RecheckResult>(adminApi.POST("/v1/admin/reconciliation/runs/{run}/recheck", { params: { path: { run: id } } }));
+  return unwrap(adminApi.POST("/v1/admin/reconciliation/runs/{run}/recheck", { params: { path: { run: id } } }));
 }
 
 // ---- review flags and the provider's answer (reconciliation.run / refunds.create) ----------------------------------------
 
 export async function clearPaymentReview(id: number, note: string, version: number): Promise<AdminPaymentDetail> {
-  const body = await unwrap<DataEnvelope<AdminPaymentDetail>>(
+  const body = await unwrap(
     adminApi.POST("/v1/admin/payments/{payment}/review/clear", { params: { path: { payment: id } }, body: { note } as never, headers: ifMatch(version) }),
   );
   return body.data;
 }
 
-export async function clearRefundReview(id: number, note: string, version: number): Promise<AdminRefund> {
-  const body = await unwrap<DataEnvelope<AdminRefund>>(
+export async function clearRefundReview(id: number, note: string, version: number): Promise<AdminRefundRow> {
+  const body = await unwrap(
     adminApi.POST("/v1/admin/refunds/{refund}/review/clear", { params: { path: { refund: id } }, body: { note } as never, headers: ifMatch(version) }),
   );
   return body.data;
@@ -161,8 +161,8 @@ export type RefundOutcomeBody =
   | { status: "failed"; failure_code: string; note: string };
 
 /** Records what the provider answered for a flagged open refund (refunds.create). */
-export async function recordRefundOutcome(id: number, input: RefundOutcomeBody, version: number, key: string): Promise<AdminRefund> {
-  const body = await unwrap<DataEnvelope<AdminRefund>>(
+export async function recordRefundOutcome(id: number, input: RefundOutcomeBody, version: number, key: string): Promise<AdminRefundRow> {
+  const body = await unwrap(
     adminApi.POST("/v1/admin/refunds/{refund}/outcome", {
       params: { path: { refund: id } },
       body: input as never,
@@ -175,8 +175,8 @@ export async function recordRefundOutcome(id: number, input: RefundOutcomeBody, 
 export type ReinstateBody = { expected_amount_fils: number; provider_refund_ref?: string; note: string };
 
 /** "Provider paid after all": a failed refund the provider later reported paid (refunds.create). */
-export async function reinstateRefund(id: number, input: ReinstateBody, version: number, key: string): Promise<AdminRefund> {
-  const body = await unwrap<DataEnvelope<AdminRefund>>(
+export async function reinstateRefund(id: number, input: ReinstateBody, version: number, key: string): Promise<AdminRefundRow> {
+  const body = await unwrap(
     adminApi.POST("/v1/admin/refunds/{refund}/reinstate", {
       params: { path: { refund: id } },
       body: input as never,
@@ -190,7 +190,7 @@ export type CreditNoteEmailResult = { status: "queued"; email: string; message: 
 
 /** Queues the credit note e-mail to the customer's own address (invoices.manage; 422 EMAIL_MISSING, 429). */
 export async function emailCreditNote(id: number): Promise<CreditNoteEmailResult> {
-  const body = await unwrap<DataEnvelope<CreditNoteEmailResult>>(
+  const body = await unwrap(
     adminApi.POST("/v1/admin/credit-notes/{creditNote}/email", { params: { path: { creditNote: id } } }),
   );
   return body.data;
@@ -199,49 +199,48 @@ export async function emailCreditNote(id: number): Promise<CreditNoteEmailResult
 // ---- exports (reports.export) --------------------------------------------------------------------------------------------
 
 export async function createExport(input: { report: string; format: string; filters: Record<string, unknown> }): Promise<ExportRecord> {
-  const body = await unwrap<DataEnvelope<ExportRecord>>(adminApi.POST("/v1/admin/exports", { body: input as never }));
+  const body = await unwrap(adminApi.POST("/v1/admin/exports", { body: input as never }));
   return body.data;
 }
 
 export async function fetchExport(id: number, opts: ReadOptions = {}): Promise<ExportRecord> {
-  const body = await unwrap<DataEnvelope<ExportRecord>>(
+  const body = await unwrap(
     adminApi.GET("/v1/admin/exports/{export}", { params: { path: { export: id } }, headers: backgroundPoll(opts.background) }),
   );
   return body.data;
 }
 
 export async function fetchExports(q: { page?: number; perPage?: number } = {}, opts: ReadOptions = {}): Promise<Paginated<ExportRecord>> {
-  return unwrap<Paginated<ExportRecord>>(
+  return unwrap(
     adminApi.GET("/v1/admin/exports", { params: { query: compact({ page: q.page, per_page: q.perPage }) as never }, headers: backgroundPoll(opts.background) }),
   );
 }
 
 /** A fresh 15-minute signed link to a ready export (409 EXPORT_NOT_READY, 410 EXPORT_EXPIRED). */
 export async function fetchExportUrl(id: number): Promise<ExportUrl> {
-  const body = await unwrap<DataEnvelope<ExportUrl>>(adminApi.GET("/v1/admin/exports/{export}/url", { params: { path: { export: id } } }));
+  const body = await unwrap(adminApi.GET("/v1/admin/exports/{export}/url", { params: { path: { export: id } } }));
   return body.data;
 }
 
 // ---- the customer's balance (customers.view or payments.view to read; refunds.create to adjust) ------------------------------
 
 export async function fetchCustomerWallet(customerUlid: string, q: { page?: number; perPage?: number } = {}): Promise<WalletPage> {
-  return unwrap<WalletPage>(
+  return unwrap(
     adminApi.GET("/v1/admin/customers/{customer}/wallet", {
       params: { path: { customer: customerUlid }, query: compact({ page: q.page, per_page: q.perPage }) as never },
     }),
   );
 }
 
-/** Goodwill credit or correction debit; Idempotency-Key per intent (422 IDEMPOTENCY_KEY_REUSED for another body). */
-export async function adjustCustomerWallet(
-  customerUlid: string,
-  input: WalletAdjustBody,
-  key: string,
-): Promise<{ data: WalletTransaction; balance_fils: number }> {
-  return unwrap<{ data: WalletTransaction; balance_fils: number }>(
+/**
+ * Goodwill credit or correction debit with the balance the panel showed (`expected_balance_fils`: another balance now is
+ * 409 TERMS_CHANGED {balance_fils}, P5-F162). Idempotency-Key per intent (422 IDEMPOTENCY_KEY_REUSED for another body).
+ */
+export async function adjustCustomerWallet(customerUlid: string, input: WalletAdjustBody, key: string): Promise<WalletAdjustResult> {
+  return unwrap(
     adminApi.POST("/v1/admin/customers/{customer}/wallet/transactions", {
       params: { path: { customer: customerUlid } },
-      body: input as never,
+      body: input,
       headers: idempotency(key),
     }),
   );
@@ -249,6 +248,6 @@ export async function adjustCustomerWallet(
 
 /** Whether the customer balance is switched on (the public config, readable by every staff session). */
 export async function fetchWalletEnabled(): Promise<boolean> {
-  const body = await unwrap<{ data: { wallet?: { enabled?: boolean } } }>(adminApi.GET("/v1/public/config"));
+  const body = await unwrap(adminApi.GET("/v1/public/config"));
   return body.data.wallet?.enabled === true;
 }

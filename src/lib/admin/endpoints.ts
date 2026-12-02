@@ -13,7 +13,7 @@ import type {
   AdminInvoiceDetail,
   AdminPayment,
   AdminPaymentDetail,
-  AdminRefund,
+  AdminRefundRow,
   AlertsPage,
   BillingDocument,
   BillingRefusal,
@@ -1147,7 +1147,7 @@ export type DashboardQuery = { date?: string; zoneId?: number | null };
 
 /** `background`: the overview's timed refresh (X-Background-Poll, not staff activity). */
 export async function fetchDashboardSummary(q: DashboardQuery, opts: ReadOptions = {}): Promise<DashboardSummary> {
-  const body = await unwrap<DataEnvelope<DashboardSummary>>(
+  const body = await unwrap(
     adminApi.GET("/v1/admin/dashboard/summary", {
       params: { query: compact({ date: q.date, zone_id: q.zoneId ?? undefined }) as never },
       headers: backgroundPoll(opts.background),
@@ -1157,7 +1157,7 @@ export async function fetchDashboardSummary(q: DashboardQuery, opts: ReadOptions
 }
 
 export async function fetchDashboardAlerts(q: { zoneId?: number | null }, opts: ReadOptions = {}): Promise<DashboardAlerts> {
-  return unwrap<DashboardAlerts>(
+  return unwrap(
     adminApi.GET("/v1/admin/dashboard/alerts", {
       params: { query: compact({ zone_id: q.zoneId ?? undefined }) as never },
       headers: backgroundPoll(opts.background),
@@ -1625,8 +1625,8 @@ export async function fetchBookingNotifications(id: number, page: number): Promi
  * its own payments (matched by the payment's ULID or payable id) to show each one's provider status. `background`: a read
  * a background poll set off (lib/admin/backgroundRefresh.ts isPollDriven).
  */
-export async function fetchRefundsByPhone(phone: string, opts: ReadOptions = {}): Promise<AdminRefund[]> {
-  const body = await unwrap<Paginated<AdminRefund>>(
+export async function fetchRefundsByPhone(phone: string, opts: ReadOptions = {}): Promise<AdminRefundRow[]> {
+  const body = await unwrap(
     adminApi.GET("/v1/admin/refunds", { params: { query: compact({ phone, per_page: 50 }) as never }, headers: backgroundPoll(opts.background) }),
   );
   return body.data;
@@ -1838,7 +1838,7 @@ export type PaymentListQuery = {
 };
 
 export async function fetchPayments(q: PaymentListQuery): Promise<Paginated<AdminPayment>> {
-  return unwrap<Paginated<AdminPayment>>(
+  return unwrap(
     adminApi.GET("/v1/admin/payments", {
       params: {
         query: compact({
@@ -1859,7 +1859,7 @@ export async function fetchPayments(q: PaymentListQuery): Promise<Paginated<Admi
 }
 
 export async function fetchPayment(id: number): Promise<AdminPaymentDetail> {
-  const body = await unwrap<DataEnvelope<AdminPaymentDetail>>(adminApi.GET("/v1/admin/payments/{payment}", { params: { path: { payment: id } } }));
+  const body = await unwrap(adminApi.GET("/v1/admin/payments/{payment}", { params: { path: { payment: id } } }));
   return body.data;
 }
 
@@ -1868,8 +1868,8 @@ export async function fetchPayment(id: number): Promise<AdminPaymentDetail> {
  * same body answers with the refund already recorded, with another body 422 IDEMPOTENCY_KEY_REUSED. 201 with the
  * refund and the provider's status (often still processing).
  */
-export async function createRefund(paymentId: number, input: CreateRefundPayload, key: string): Promise<AdminRefund> {
-  const body = await unwrap<DataEnvelope<AdminRefund>>(
+export async function createRefund(paymentId: number, input: CreateRefundPayload, key: string): Promise<AdminRefundRow> {
+  const body = await unwrap(
     adminApi.POST("/v1/admin/payments/{payment}/refunds", {
       params: { path: { payment: paymentId } },
       // reason_code is a code GET /admin/refund-reasons offered at run time, not the generated enum.
@@ -1915,8 +1915,8 @@ export type RefundListQuery = {
 };
 
 /** Newest first (refunds.create or payments.view). */
-export async function fetchRefunds(q: RefundListQuery): Promise<Paginated<AdminRefund>> {
-  return unwrap<Paginated<AdminRefund>>(
+export async function fetchRefunds(q: RefundListQuery): Promise<Paginated<AdminRefundRow>> {
+  return unwrap(
     adminApi.GET("/v1/admin/refunds", {
       params: {
         query: compact({
@@ -1952,7 +1952,7 @@ export type InvoiceListQuery = {
 };
 
 export async function fetchInvoices(q: InvoiceListQuery): Promise<Paginated<AdminInvoice>> {
-  return unwrap<Paginated<AdminInvoice>>(
+  return unwrap(
     adminApi.GET("/v1/admin/invoices", {
       params: {
         query: compact({
@@ -1971,7 +1971,7 @@ export async function fetchInvoices(q: InvoiceListQuery): Promise<Paginated<Admi
 }
 
 export async function fetchInvoice(id: number): Promise<AdminInvoiceDetail> {
-  const body = await unwrap<DataEnvelope<AdminInvoiceDetail>>(adminApi.GET("/v1/admin/invoices/{invoice}", { params: { path: { invoice: id } } }));
+  const body = await unwrap(adminApi.GET("/v1/admin/invoices/{invoice}", { params: { path: { invoice: id } } }));
   return body.data;
 }
 
@@ -1992,7 +1992,7 @@ export async function emailInvoice(id: number): Promise<InvoiceEmailResult> {
 export type CreditNoteListQuery = { page?: number; perPage?: number; from?: string; to?: string; invoiceId?: number; customerId?: number; search?: string };
 
 export async function fetchCreditNotes(q: CreditNoteListQuery): Promise<Paginated<AdminCreditNote>> {
-  return unwrap<Paginated<AdminCreditNote>>(
+  return unwrap(
     adminApi.GET("/v1/admin/credit-notes", {
       params: {
         query: compact({
@@ -2010,7 +2010,7 @@ export async function fetchCreditNotes(q: CreditNoteListQuery): Promise<Paginate
 }
 
 export async function fetchCreditNote(id: number): Promise<AdminCreditNoteDetail> {
-  const body = await unwrap<DataEnvelope<AdminCreditNoteDetail>>(
+  const body = await unwrap(
     adminApi.GET("/v1/admin/credit-notes/{creditNote}", { params: { path: { creditNote: id } } }),
   );
   return body.data;

@@ -107,9 +107,11 @@ function PaymentsTable() {
             <span className="text-ink-900">
               <CustomerLink customer={{ id: p.customer.ulid, name: p.customer.name }}>{p.customer.name || t("noName")}</CustomerLink>
             </span>
-            <span className="text-xs text-ink-600">
-              <Code>{p.customer.phone}</Code>
-            </span>
+            {p.customer.phone && (
+              <span className="text-xs text-ink-600">
+                <Code>{p.customer.phone}</Code>
+              </span>
+            )}
           </span>
         ) : (
           "—"
@@ -202,7 +204,7 @@ function PaymentsTable() {
           value={filters.reference}
           onChange={(v) => set({ reference: v })}
         />
-        <SearchField label={f("phone")} placeholder={f("phonePlaceholder")} value={filters.phone} onChange={(v) => set({ phone: v })} className="max-w-[240px]" />
+        <SearchField label={f("phone")} placeholder={f("phonePlaceholder")} hint={f("phoneHint")} value={filters.phone} onChange={(v) => set({ phone: v })} className="max-w-[300px]" />
         <Select
           label={f("status")}
           placeholder={f("allStatuses")}

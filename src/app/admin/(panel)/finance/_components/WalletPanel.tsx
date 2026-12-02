@@ -1,6 +1,6 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MinusCircle, PlusCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
@@ -8,7 +8,7 @@ import { Button, Card, DataTable, EmptyState, Notice, StatusBadge, type Column }
 import { ExportButton } from "@/components/admin/ExportButton";
 import { exportFilters } from "@/lib/admin/exports";
 import { fetchCustomerWallet } from "@/lib/admin/finance/endpoints";
-import type { WalletTransaction } from "@/lib/admin/finance/wallet";
+import type { WalletPage, WalletTransaction } from "@/lib/admin/finance/wallet";
 import { walletKeysFor } from "@/lib/admin/finance/walletKeys";
 import { adminKeys } from "@/lib/admin/keys";
 import { useAdminSession } from "@/lib/admin/session";
@@ -29,6 +29,7 @@ export function WalletPanel({ customerUlid }: { customerUlid: string }) {
   const t = useTranslations("admin.finance.wallet");
   const text = useFinanceText();
   const { can } = useAdminSession();
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [adjusting, setAdjusting] = useState<"credit" | "debit" | null>(null);
   const wallet = useQuery({
@@ -40,10 +41,21 @@ export function WalletPanel({ customerUlid }: { customerUlid: string }) {
   const mayAdjust = can("refunds.create");
   /*
    * The adjustments' Idempotency-Keys belong to the panel, not to the dialog: one store per movement type, kept in this
-   * tab (walletKeysFor). The route has no If-Match and no expected balance, so a credit whose answer was lost, sent again
-   * from a dialog closed and opened again, must carry the same key for the API to replay it instead of booking it twice.
+   * tab (walletKeysFor). A credit whose answer was lost, sent again from a dialog closed and opened again, must carry
+   * the same key for the API to replay it instead of booking it twice. The balance shown is the next movement's
+   * `expected_balance_fils` (P5-F162).
    */
   const adjustKeys = useMemo(() => ({ credit: walletKeysFor(customerUlid, "credit"), debit: walletKeysFor(customerUlid, "debit") }), [customerUlid]);
+
+  /**
+   * The balance the API says is the customer's now (a booked movement's 201, or a 409 TERMS_CHANGED naming it) replaces the
+   * shown one at once, on every page of the ledger, so the next adjustment expects it; the refetch that follows brings the
+   * ledger rows (P5-F166).
+   */
+  const showBalance = (balanceFils: number) =>
+    queryClient.setQueriesData<WalletPage>({ queryKey: adminKeys.customerWalletAll(customerUlid) }, (current) =>
+      current ? { ...current, data: { ...current.data, balance_fils: balanceFils } } : current,
+    );
 
   const columns: Column<WalletTransaction>[] = [
     { id: "created", header: t("columns.created"), cell: (r) => <span className="whitespace-nowrap">{text.dateTime(r.created_at)}</span> },
@@ -144,7 +156,7 @@ export function WalletPanel({ customerUlid }: { customerUlid: string }) {
         minWidth={820}
       />
       {adjusting && info && (
-        <WalletAdjustDialog customerUlid={customerUlid} type={adjusting} balanceFils={info.balance_fils} keys={adjustKeys[adjusting]} onClose={() => setAdjusting(null)} />
+        <WalletAdjustDialog customerUlid={customerUlid} type={adjusting} balanceFils={info.balance_fils} keys={adjustKeys[adjusting]} onBalance={showBalance} onClose={() => setAdjusting(null)} />
       )}
     </Card>
   );

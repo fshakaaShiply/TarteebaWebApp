@@ -1,0 +1,80 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import ar from "@/messages/ar.json";
+import en from "@/messages/en.json";
+import { CODE_MESSAGES } from "./errors";
+import { FINANCE_ERROR_CODES } from "./finance/errors";
+import { QUALITY_ERROR_CODES } from "./quality/errors";
+
+/*
+ * A7b §1.1 documents the error codes of every Phase 5 route in openapi.json. This walks the generated schema (the copy of
+ * that document the app builds on) for the routes the finance, quality, settings and booking screens call, and checks that
+ * every documented code has a clear message of ours in Arabic and English: a code never reaches staff raw. A code answered
+ * by a middleware for every route (VALIDATION_FAILED, UNAUTHENTICATED …) is worded in admin.errors too.
+ */
+
+const schema = readFileSync(join(process.cwd(), "src", "lib", "api", "schema.d.ts"), "utf8");
+
+/** The codes an operation documents: `code: "X"` inside its own block of `operations`. */
+function documentedCodes(operationId: string): string[] {
+  const start = schema.indexOf(`\n    "${operationId}": {`);
+  if (start < 0) throw new Error(`No operation ${operationId} in the schema`);
+  const next = schema.indexOf('\n    "', start + 10);
+  const block = schema.slice(start, next < 0 ? undefined : next);
+  return [...new Set([...block.matchAll(/code: "([A-Z][A-Z0-9_]+)";/g)].map((m) => m[1]))];
+}
+
+/** Every operation id of the schema that starts with one of the prefixes. */
+function operationIds(prefixes: readonly string[]): string[] {
+  const ids = [...schema.slice(schema.indexOf("export interface operations")).matchAll(/\n    "([a-z][a-z0-9.-]+)": \{/g)].map((m) => m[1]);
+  return ids.filter((id) => prefixes.some((p) => id.startsWith(p)));
+}
+
+function get(messages: unknown, path: string): unknown {
+  return path.split(".").reduce<unknown>((o, p) => (o && typeof o === "object" ? (o as Record<string, unknown>)[p] : undefined), messages);
+}
+
+const SCREENS: { name: string; prefixes: string[]; own: readonly string[]; ownNamespace: string }[] = [
+  { name: "A09 finance", prefixes: ["admin.payment.", "admin.billing.", "admin.reporting.exports."], own: FINANCE_ERROR_CODES, ownNamespace: "admin.finance.errors" },
+  { name: "A10 quality", prefixes: ["admin.quality."], own: QUALITY_ERROR_CODES, ownNamespace: "admin.quality.errors" },
+  { name: "A11 settings", prefixes: ["admin.settings.update"], own: [], ownNamespace: "admin.errors" },
+  { name: "A03 reschedule", prefixes: ["admin.booking.bookings.reschedule"], own: [], ownNamespace: "admin.errors" },
+];
+
+/**
+ * Codes a screen words by its own component, with the details the API sends (so they have no entry in the shared list):
+ *  - RECOVERY_VISIT_LOCKED: the reschedule dialog's notice and its link to the case (admin.bookings.reschedule.recoveryLocked*);
+ *  - INVALID_SETTING_VALUE and CAPACITY_SHORTFALL: the settings dialog (the range sentences, the shortfall list);
+ *  - INVALID_STATE: the API's own sentence names the status or the transition, in the request language.
+ */
+const OWN_COMPONENT: Record<string, string> = {
+  RECOVERY_VISIT_LOCKED: "admin.bookings.reschedule.recoveryLockedBody",
+  INVALID_STATE: "admin.errors.invalidState",
+  RATE_LIMITED: "admin.errors.rateLimited",
+};
+
+describe("every documented error code of the Phase 5 routes has a message in both languages (A7b §1.1)", () => {
+  for (const screen of SCREENS) {
+    describe(screen.name, () => {
+      const ids = operationIds(screen.prefixes);
+      const codes = [...new Set(ids.flatMap(documentedCodes))].sort();
+
+      it("walks routes and codes", () => {
+        expect(ids.length).toBeGreaterThan(0);
+        expect(codes.length).toBeGreaterThan(0);
+      });
+
+      it.each(["ar", "en"] as const)("words each code (%s)", (locale) => {
+        const messages = locale === "ar" ? ar : en;
+        const missing: string[] = [];
+        for (const code of codes) {
+          const shared = CODE_MESSAGES[code];
+          const keys = [shared ? `admin.errors.${shared}` : null, (screen.own as readonly string[]).includes(code) ? `${screen.ownNamespace}.${code}` : null, OWN_COMPONENT[code] ?? null].filter(Boolean) as string[];
+          if (!keys.some((key) => typeof get(messages, key) === "string" && (get(messages, key) as string).length > 3)) missing.push(code);
+        }
+        expect(missing, `codes of ${screen.name} without a ${locale} message`).toEqual([]);
+      });
+    });
+  }
+});

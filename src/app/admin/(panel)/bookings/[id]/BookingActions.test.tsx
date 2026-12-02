@@ -6,6 +6,7 @@ import { AdminApiError } from "@/lib/admin/client";
 import type { AlternativesPreview, CancelPreview, ReschedulePreview } from "@/lib/admin/types";
 import { bookingDetail, serviceOptions, slotTemplateOptions, visitCandidates, zoneOptions } from "@/test/bookingFixtures";
 import { renderWithProviders } from "@/test/render";
+import { RescheduleBookingDialog } from "./BookingActions";
 import { BookingDetailScreen } from "./BookingDetailScreen";
 
 const api = {
@@ -688,5 +689,66 @@ describe("A03 booking actions", () => {
     await user.selectOptions(slot, "2");
     expect(await within(dialog).findByRole("button", { name: "Check again" })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Send to the customer" })).toBeDisabled();
+  });
+});
+
+// P5-Q127: staff do not reschedule a free make-up visit (kind recovery).
+describe("a free make-up visit (kind recovery)", () => {
+  const recovery = () => bookingDetail({ status: "confirmed", payment_status: "captured", kind: "recovery" });
+
+  it("offers cancel but no reschedule on the booking page", async () => {
+    api.fetchBooking.mockResolvedValue(recovery());
+    renderWithProviders(<BookingDetailScreen id="4" />, { permissions: COORDINATOR });
+    expect(await screen.findByRole("button", { name: "Cancel booking" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reschedule" })).not.toBeInTheDocument();
+  });
+
+  it("says in words that it cannot be moved when the check is refused (409 RECOVERY_VISIT_LOCKED), and opens the case from the inbox", async () => {
+    api.previewReschedule.mockRejectedValue(apiError(409, "RECOVERY_VISIT_LOCKED", { case_reference: "TC-4F7K2M" }, "A free make-up visit cannot be moved."));
+    renderWithProviders(<RescheduleBookingDialog booking={recovery()} onClose={vi.fn()} onStale={vi.fn()} />, { permissions: [...COORDINATOR, "complaints.manage"] });
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole("dialog", { name: /^Reschedule/ });
+    const slot = within(dialog).getByRole("combobox", { name: /New time/ });
+    await waitFor(() => expect(within(slot).getAllByRole("option")).toHaveLength(3));
+    await user.selectOptions(slot, "1");
+    expect(await within(dialog).findByText("A free make-up visit can't be moved")).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("Cancel it as a company decision (its case reopens) and offer a new free visit from the case.");
+    expect(within(dialog).getByRole("link", { name: "Open case TC-4F7K2M" })).toHaveAttribute("href", "/admin/quality?q=TC-4F7K2M");
+    expect(dialog).not.toHaveTextContent("RECOVERY_VISIT_LOCKED");
+  });
+
+  it("links the case by its id when the booking page lists it, and names it plainly without case access", async () => {
+    api.previewReschedule.mockRejectedValue(apiError(409, "RECOVERY_VISIT_LOCKED", { case_reference: "TC-4F7K2M" }));
+    const booking = { ...recovery(), quality: { rating: null, cases: [{ id: 77, reference: "TC-4F7K2M", type: "complaint" as const, status: "resolved" as const, status_label: { ar: "محلولة", en: "Resolved" } }] } };
+    const first = renderWithProviders(<RescheduleBookingDialog booking={booking} onClose={vi.fn()} onStale={vi.fn()} />, { permissions: [...COORDINATOR, "complaints.manage"] });
+    const user = userEvent.setup();
+    let dialog = await screen.findByRole("dialog", { name: /^Reschedule/ });
+    await waitFor(() => expect(within(within(dialog).getByRole("combobox", { name: /New time/ })).getAllByRole("option")).toHaveLength(3));
+    await user.selectOptions(within(dialog).getByRole("combobox", { name: /New time/ }), "1");
+    expect(await within(dialog).findByRole("link", { name: "Open case TC-4F7K2M" })).toHaveAttribute("href", "/admin/quality/77");
+    first.unmount();
+
+    renderWithProviders(<RescheduleBookingDialog booking={recovery()} onClose={vi.fn()} onStale={vi.fn()} />, { permissions: COORDINATOR, locale: "ar" });
+    dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(within(dialog).getByRole("combobox")).getAllByRole("option")).toHaveLength(3));
+    await user.selectOptions(within(dialog).getByRole("combobox"), "1");
+    expect(await within(dialog).findByText("لا يمكن نقل الزيارة التعويضية المجانية")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("link", { name: /فتح الحالة/ })).not.toBeInTheDocument();
+    expect(dialog).toHaveTextContent("الحالة TC-4F7K2M");
+  });
+
+  it("says it too when the move itself is refused", async () => {
+    api.previewReschedule.mockResolvedValue({ allowed: true, blockers: [], requires_approval: false, fee_fils: 0, price_diff_fils: 0, new_total_fils: 24000, refund_fils: 0, paid_fils: 24000, kept_fees_fils: 0, currency: "AED", availability: { status: "available" } } as unknown as ReschedulePreview);
+    api.rescheduleBooking.mockRejectedValue(apiError(409, "RECOVERY_VISIT_LOCKED", { case_reference: "TC-4F7K2M" }));
+    renderWithProviders(<RescheduleBookingDialog booking={recovery()} onClose={vi.fn()} onStale={vi.fn()} />, { permissions: COORDINATOR });
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole("dialog", { name: /^Reschedule/ });
+    const slot = within(dialog).getByRole("combobox", { name: /New time/ });
+    await waitFor(() => expect(within(slot).getAllByRole("option")).toHaveLength(3));
+    await user.selectOptions(slot, "1");
+    await user.type(within(dialog).getByRole("textbox", { name: /Reason/ }), "Customer asked for the morning");
+    await waitFor(() => expect(api.previewReschedule).toHaveBeenCalled());
+    await user.click(within(dialog).getByRole("button", { name: "Reschedule" }));
+    expect(await within(dialog).findByText("A free make-up visit can't be moved")).toBeInTheDocument();
   });
 });

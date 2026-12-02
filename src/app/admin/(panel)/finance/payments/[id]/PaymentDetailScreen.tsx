@@ -161,7 +161,7 @@ function PaymentView({ payment, refundKeys }: { payment: AdminPaymentDetail; ref
             }
           >
             <p>
-              {t("reviewReason")} {payment.review_reason_label ? text.name(payment.review_reason_label) : t("reviewReasonUnknown")}
+              {t("reviewReason")} {payment.review_reason ? text.paymentReview(payment.review_reason, payment.review_reason_label) : t("reviewReasonUnknown")}
             </p>
             {payment.review_reason && (
               <Code wrap className="text-xs font-normal opacity-80">
@@ -281,7 +281,7 @@ function PayerCard({ payment }: { payment: AdminPaymentDetail }) {
           {payment.customer ? (
             <span className="flex flex-col">
               <CustomerLink customer={{ id: payment.customer.ulid, name: payment.customer.name }}>{payment.customer.name || t("noName")}</CustomerLink>
-              <Code className="text-xs text-ink-600">{payment.customer.phone}</Code>
+              {payment.customer.phone && <Code className="text-xs text-ink-600">{payment.customer.phone}</Code>}
             </span>
           ) : (
             "—"
@@ -390,12 +390,10 @@ export function RefundList({ refunds }: { refunds: readonly AdminRefund[] }) {
             {text.reason(r.reason_label)}
             {r.reason_text && <span className="text-ink-600"> · “{r.reason_text}”</span>}
           </span>
-          {(r.destination || r.context) && (
-            <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-600">
-              {r.destination && <RefundDestination refund={r} />}
-              {r.context && <RefundContextLabel context={r.context} />}
-            </span>
-          )}
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-600">
+            <RefundDestination refund={r} />
+            {r.context && <RefundContextLabel context={r.context} />}
+          </span>
           <span className="text-xs text-ink-600">
             {/* A Latin name next to an Arabic date keeps its own order. */}
             {t.rich("requestedBy", {

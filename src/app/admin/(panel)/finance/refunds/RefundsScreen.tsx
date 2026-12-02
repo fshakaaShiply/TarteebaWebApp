@@ -16,7 +16,7 @@ import { useDebouncedValue } from "@/lib/admin/hooks";
 import { adminKeys } from "@/lib/admin/keys";
 import { REFUNDS_READ } from "@/lib/admin/nav";
 import { useAdminSession } from "@/lib/admin/session";
-import type { AdminRefund, RefundStatus } from "@/lib/admin/types";
+import type { AdminRefundRow, RefundStatus } from "@/lib/admin/types";
 import { RequirePermission } from "../../../_components/RequirePermission";
 import { ClearReviewDialog } from "../_components/ClearReviewDialog";
 import { Code, CreditNoteNumber, DateRangeFields, Money, RefundContextLabel, RefundDestination, ReviewBadge } from "../_components/FinanceParts";
@@ -86,7 +86,7 @@ function RefundsTable() {
   }, [meta, list.isPlaceholderData, filters.page, setPage]);
 
   const seesPayments = can("payments.view");
-  const [action, setAction] = useState<{ kind: "outcome" | "reinstate" | "clear"; refund: AdminRefund } | null>(null);
+  const [action, setAction] = useState<{ kind: "outcome" | "reinstate" | "clear"; refund: AdminRefundRow } | null>(null);
   /*
    * The refund as the list holds it now, not as it was when its button was pressed: a 409 (STALE_VERSION and the like)
    * makes the dialog read the list again, and it takes the refund's new facts and version from here (useSeenRecord).
@@ -97,7 +97,7 @@ function RefundsTable() {
   const refundUnavailable = action !== null && (listedRefund === undefined || list.isError);
   const mayRefund = can("refunds.create");
   const mayClear = can("reconciliation.run");
-  const columns: Column<AdminRefund>[] = [
+  const columns: Column<AdminRefundRow>[] = [
     {
       id: "created",
       header: t("columns.created"),
@@ -112,9 +112,11 @@ function RefundsTable() {
             <span className="text-ink-900">
               <CustomerLink customer={{ id: r.customer.ulid, name: r.customer.name }}>{r.customer.name || t("noName")}</CustomerLink>
             </span>
-            <span className="text-xs text-ink-600">
-              <Code>{r.customer.phone}</Code>
-            </span>
+            {r.customer.phone && (
+              <span className="text-xs text-ink-600">
+                <Code>{r.customer.phone}</Code>
+              </span>
+            )}
           </span>
         ) : (
           "—"
@@ -146,7 +148,7 @@ function RefundsTable() {
             <StatusBadge tone={refundTone[r.status] ?? "neutral"}>{text.refund(r.status, r.status_label)}</StatusBadge>
             {r.needs_review && <ReviewBadge />}
           </span>
-          {!r.needs_review && r.review?.cleared_at && <span className="text-xs text-ink-600">{t("reviewCleared", { time: text.dateTime(r.review.cleared_at) })}</span>}
+          {!r.needs_review && r.review.cleared_at && <span className="text-xs text-ink-600">{t("reviewCleared", { time: text.dateTime(r.review.cleared_at) })}</span>}
           {r.status !== "succeeded" && r.status !== "failed" && text.either(r.estimated_arrival_text) && (
             <span className="text-xs text-ink-600">{t("estimate", { text: text.either(r.estimated_arrival_text) })}</span>
           )}
@@ -171,7 +173,7 @@ function RefundsTable() {
     {
       id: "destination",
       header: t("columns.destination"),
-      cell: (r) => (r.destination ? <RefundDestination refund={r} /> : <span className="text-ink-600">—</span>),
+      cell: (r) => <RefundDestination refund={r} />,
     },
     {
       id: "requestedBy",
@@ -214,7 +216,7 @@ function RefundsTable() {
   return (
     <Card actions={<ExportButton report="refunds" filters={exportFilters({ status: filters.status, from: filters.from, to: filters.to, payment_id: idOrUndefined(filters.payment_id), reason_code: filters.reason_code, needs_review: filters.needs_review === "1", phone: phone || undefined, destination: filters.destination, context_type: filters.context_type })} />}>
       <FilterBar canReset={filtered} onReset={reset}>
-        <SearchField label={f("phone")} placeholder={f("phonePlaceholder")} value={filters.phone} onChange={(v) => set({ phone: v })} className="max-w-[240px]" />
+        <SearchField label={f("phone")} placeholder={f("phonePlaceholder")} hint={f("phoneHint")} value={filters.phone} onChange={(v) => set({ phone: v })} className="max-w-[240px]" />
         <Select
           label={f("status")}
           placeholder={f("allStatuses")}
@@ -301,7 +303,7 @@ function RefundsTable() {
       {action?.kind === "reinstate" && actionRefund && <ReinstateRefundDialog refund={actionRefund} unavailable={refundUnavailable} onClose={() => setAction(null)} />}
       {action?.kind === "clear" && actionRefund && (
         <ClearReviewDialog
-          target={{ kind: "refund", id: actionRefund.id, version: actionRefund.version ?? 0, clearable: canClearRefundFlag(actionRefund) }}
+          target={{ kind: "refund", id: actionRefund.id, version: actionRefund.version, clearable: canClearRefundFlag(actionRefund) }}
           unavailable={refundUnavailable}
           onClose={() => setAction(null)}
         />

@@ -538,8 +538,8 @@ describe("filing a privacy request for her", () => {
       can_request: false,
       grace_days: 7,
       executes_after: null,
-      bookings: [{ id: 90, reference: "TRB-OPEN01", status_label: { ar: "مؤكد", en: "Confirmed" } }],
-      subscriptions: [{ id: 31, reference: "TRS-7K2M9Q", status_label: { ar: "نشط", en: "Active" } }],
+      bookings: [{ id: 90, reference: "TRB-OPEN01", status_label: { ar: "مؤكد", en: "Confirmed" }, link: { path: "/admin/bookings/90" } }],
+      subscriptions: [{ id: 31, reference: "TRS-7K2M9Q", status_label: { ar: "نشط", en: "Active" }, link: { path: "/admin/subscriptions/31" } }],
       blocking: [
         { code: "open_booking", type: "booking", id: 90, reference: "TRB-OPEN01", message: { ar: "حجز مفتوح", en: "A booking is still open on this account." } },
         { code: "wallet_balance", type: "wallet", id: null, reference: null, message: { ar: "رصيد", en: "There is a balance on the account." } },
@@ -588,7 +588,7 @@ describe("filing a privacy request for her", () => {
     await within(dialog).findByText(/A code was sent to/);
     await userEvent.type(within(dialog).getByLabelText(/Code she read back/), "111111");
     api.createPrivacyRequest.mockRejectedValueOnce(
-      new AdminApiError(409, { code: "DELETION_BLOCKED", message: "", details: { items: [{ code: "open_booking", type: "booking", id: 92, reference: "TRB-NEW002", message: "A booking is still open on this account.", link: { path: "/api/v1/admin/bookings/92" } }] } }),
+      new AdminApiError(409, { code: "DELETION_BLOCKED", message: "", details: { items: [{ code: "open_booking", type: "booking", id: 92, reference: "TRB-NEW002", message: { ar: "حجز مفتوح", en: "A booking is still open on this account." }, link: { path: "/admin/bookings/92" } }] } }),
     );
     await userEvent.click(within(dialog).getByRole("button", { name: "File deletion request" }));
     expect(await within(dialog).findByText("The deletion cannot be filed yet. See what is open below.")).toBeInTheDocument();

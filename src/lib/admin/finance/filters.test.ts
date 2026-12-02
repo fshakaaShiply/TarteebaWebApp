@@ -62,7 +62,11 @@ describe("A09 list filters in the URL", () => {
     expect(phoneSearchValid("")).toBe(true);
     expect(phoneSearchValid("+971 50")).toBe(true);
     expect(phoneSearchValid("050")).toBe(false);
-    expect(phoneSearchValid("0000123")).toBe(false);
+    // P5-X67: the last four digits count as typed, zeros included (the API no longer strips them before it searches).
+    expect(phoneSearchValid("0001")).toBe(true);
+    expect(phoneSearchValid("055 987")).toBe(true);
+    expect(phoneSearchValid("0000123")).toBe(true);
+    expect(phoneSearchValid("001")).toBe(false);
     expect(phoneSearchValid("sara")).toBe(false);
   });
 });

@@ -714,7 +714,7 @@ function QuickStats({ summary }: { summary: DashboardSummary }) {
             system: subscriptionsCancelled.system,
           })}
         />
-        {rating && <Stat label={t("rating")} value={rating.average.toFixed(1)} detail={t("ratingDetail", { count: rating.count })} />}
+        {rating && <Stat label={t("rating", { days: rating.days, n: String(rating.days) })} value={rating.average.toFixed(1)} detail={t("ratingDetail", { count: rating.count })} />}
       </div>
     </Card>
   );

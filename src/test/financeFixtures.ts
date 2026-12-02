@@ -31,7 +31,7 @@ export const totals: RunTotals = {
     charges_vs_invoices_fils: 3150,
     refunds_vs_credit_notes_fils: 0,
     net_vat_fils: 26036,
-    checks: { ok: 7, invoice_differs: 1, not_applicable: 2 },
+    checks: { ok: 7, no_invoice: 0, invoice_differs: 1, no_credit_note: 0, credit_note_differs: 0, not_invoiceable: 0, refused: 0, not_applicable: 2 },
   },
 };
 

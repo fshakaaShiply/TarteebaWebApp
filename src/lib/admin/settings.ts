@@ -69,7 +69,8 @@ export const INT_RANGES: Readonly<Record<string, readonly [number, number]>> = {
   "wallet.expiry_notice_days": [0, 60],
   "rating.low_threshold": [1, 4],
   "rating.request_delay_minutes": [0, 1440],
-  "rating.window_days": [1, 60],
+  // 1 to 27 (P5-W98): the window must close before the incentive compute day; the API names the longest window it allows now.
+  "rating.window_days": [1, 27],
   "rating.series_request_interval_days": [0, 60],
   "complaint.window_days": [1, 90],
   "complaint.auto_close_days": [1, 30],
@@ -81,7 +82,8 @@ export const INT_RANGES: Readonly<Record<string, readonly [number, number]>> = {
   "documents.default_alert_days": [1, 365],
   "fleet.document_alert_days": [1, 365],
   "attendance.backdate_days": [1, 90],
-  // The API's lower bound is the re-derive days + 1 when that is above 4; the API says so when it refuses.
+  // The API's lower bound is the larger of 4, the attendance re-derive days + 1 and the rating window + 1; it names the
+  // earliest day when it refuses (compute_day_too_early), or says to shorten the window first (compute_day_no_day_left).
   "incentives.compute_day_of_month": [4, 28],
   "workers.rating_window_days": [30, 730],
   "waitlist.notify_batch": [1, 20],

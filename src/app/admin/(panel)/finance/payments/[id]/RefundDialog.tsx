@@ -26,7 +26,7 @@ import {
 import { keepsIdempotencyKey, type IdempotencyKeys } from "@/lib/admin/idempotency";
 import { adminKeys } from "@/lib/admin/keys";
 import { subscriptionKeys } from "@/lib/admin/subscriptions/keys";
-import type { AdminPaymentDetail, AdminRefund, CreateRefundPayload } from "@/lib/admin/types";
+import type { AdminPaymentDetail, AdminRefundRow, CreateRefundPayload } from "@/lib/admin/types";
 import { Code, Money } from "../../_components/FinanceParts";
 import { useFinanceText } from "../../_components/financeText";
 import { useRefundReasons } from "../../_components/useRefundReasons";
@@ -61,7 +61,7 @@ export function RefundDialog({ payment, keys, onClose }: { payment: AdminPayment
   const [refundable, setRefundable] = useState(payment.refundable_fils);
   const [confirming, setConfirming] = useState<CreateRefundPayload | null>(null);
   // A refund the provider refused on the spot: nothing was refunded, the form stays open to correct or try later.
-  const [declined, setDeclined] = useState<AdminRefund | null>(null);
+  const [declined, setDeclined] = useState<AdminRefundRow | null>(null);
   const summary = useRef<HTMLDivElement>(null);
   const reasons = useRefundReasons();
   const reasonList = reasons.data ?? [];

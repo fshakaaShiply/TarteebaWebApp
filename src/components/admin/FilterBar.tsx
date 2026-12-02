@@ -38,15 +38,19 @@ export function SearchField({
   onChange,
   label,
   placeholder,
+  hint,
   className,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
   placeholder?: string;
+  /** A line under the box that says what the search understands (read out with the field). */
+  hint?: string;
   className?: string;
 }) {
   const id = useId();
+  const hintId = `${id}-hint`;
   return (
     <div className={clsx("flex min-w-[220px] flex-1 flex-col gap-1.5", className)}>
       <label htmlFor={id} className="text-sm font-medium text-ink-900">
@@ -59,10 +63,16 @@ export function SearchField({
           type="search"
           value={value}
           placeholder={placeholder}
+          aria-describedby={hint ? hintId : undefined}
           onChange={(e) => onChange(e.target.value)}
           className={clsx(controlClasses, "h-11 ps-9")}
         />
       </div>
+      {hint && (
+        <p id={hintId} className="text-xs text-ink-600">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }

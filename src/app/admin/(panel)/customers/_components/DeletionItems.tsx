@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Notice } from "@/components/admin";
 import { SUBSCRIPTIONS_READ } from "@/lib/admin/nav";
 import { useCustomerText } from "@/lib/admin/customers/text";
-import type { DeletionBlocker, DeletionImpact, DeletionImpactItem } from "@/lib/admin/customers/types";
+import type { DeletionBlocker, DeletionImpact, DeletionImpactBooking, DeletionImpactSubscription } from "@/lib/admin/customers/types";
 import { useAdminSession } from "@/lib/admin/session";
 import type { Translatable } from "@/lib/admin/types";
 import { Ltr } from "../../bookings/_components/BookingBits";
@@ -16,19 +16,13 @@ export function useApiText() {
   return (value: Translatable | string | null | undefined): string => (typeof value === "string" ? value : value ? text.name(value) : "");
 }
 
-/** A booking or subscription reference, linked to its page when the id is the API's numeric one and the staff may open it. */
-function Reference({ type, id, reference }: { type: string; id: number | string | null; reference: string | null }) {
+/** A booking or subscription reference, linked to the page the API names (`link.path` is an admin web path, A7b §2.3) when the staff may open it. */
+function Reference({ type, reference, link }: { type: string; reference: string | null; link?: { path: string } | null }) {
   const { can, canAny } = useAdminSession();
   if (!reference) return null;
-  const numeric = typeof id === "number" || (typeof id === "string" && /^\d+$/.test(id));
-  const href =
-    numeric && type === "booking" && can("bookings.view")
-      ? `/admin/bookings/${id}`
-      : numeric && type === "subscription" && canAny(SUBSCRIPTIONS_READ)
-        ? `/admin/subscriptions/${id}`
-        : null;
-  return href ? (
-    <Link href={href} className="font-medium underline">
+  const allowed = type === "booking" ? can("bookings.view") : type === "subscription" ? canAny(SUBSCRIPTIONS_READ) : false;
+  return link && allowed ? (
+    <Link href={link.path} className="font-medium underline">
       <Ltr>{reference}</Ltr>
     </Link>
   ) : (
@@ -52,7 +46,7 @@ export function DeletionBlockedList({ items }: { items: readonly DeletionBlocker
         <ul className="flex flex-col gap-1">
           {items.map((item, i) => (
             <li key={`${item.code}-${item.id ?? i}`} className="flex flex-wrap gap-x-2">
-              <Reference type={item.type} id={item.id} reference={item.reference} />
+              <Reference type={item.type} reference={item.reference} link={item.link} />
               <span>{words(item.message) || t(`blocking.${item.code}`)}</span>
             </li>
           ))}
@@ -62,7 +56,7 @@ export function DeletionBlockedList({ items }: { items: readonly DeletionBlocker
   );
 }
 
-function OpenList({ title, type, items }: { title: string; type: "booking" | "subscription"; items: readonly DeletionImpactItem[] }) {
+function OpenList({ title, type, items }: { title: string; type: "booking" | "subscription"; items: readonly (DeletionImpactBooking | DeletionImpactSubscription)[] }) {
   const words = useApiText();
   if (items.length === 0) return null;
   return (
@@ -71,8 +65,8 @@ function OpenList({ title, type, items }: { title: string; type: "booking" | "su
       <ul className="flex flex-col gap-0.5 text-sm">
         {items.map((item) => (
           <li key={item.id} className="flex flex-wrap gap-x-2">
-            <Reference type={type} id={item.id} reference={item.reference} />
-            {item.status_label && <span className="text-ink-600">{words(item.status_label)}</span>}
+            <Reference type={type} reference={item.reference} link={item.link} />
+            <span className="text-ink-600">{words(item.status_label)}</span>
           </li>
         ))}
       </ul>

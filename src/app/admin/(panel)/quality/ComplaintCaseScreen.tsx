@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Button, Card, EmptyState, ErrorState, LoadingBlock, Notice, SlaChip, StatusBadge } from "@/components/admin";
 import { Ltr } from "../bookings/_components/BookingBits";
 import { useBackgroundRefresh } from "@/lib/admin/backgroundRefresh";
+import { useFileLinkRefresh } from "@/lib/admin/fileLinks";
 import { AdminApiError } from "@/lib/admin/client";
 import { fetchAssignees, fetchCase } from "@/lib/admin/quality/endpoints";
 import { qualityKeys } from "@/lib/admin/quality/keys";
@@ -76,6 +77,14 @@ export function CaseView({ id, compact = false, onClose, onDraftChange }: CaseVi
     refetchOnWindowFocus: true,
   });
   useBackgroundRefresh(qualityKeys.case(numericId ?? 0), () => fetchCase(numericId as number, { background: true }), { everyMs: CASE_REFRESH_MS, enabled: numericId !== null });
+  // The case's files (and the rating's photos) carry signed links: the case is read again before the earliest one expires.
+  const data = detail.data;
+  useFileLinkRefresh(
+    qualityKeys.case(numericId ?? 0),
+    () => fetchCase(numericId as number, { background: true }),
+    data ? [...data.attachments, ...data.messages.flatMap((m) => m.attachments), ...(data.rating?.photos ?? [])].map((f) => f.url_expires_at) : [],
+    numericId !== null && data !== undefined,
+  );
   const notFound = numericId === null || (detail.error instanceof AdminApiError && detail.error.status === 404);
 
   if (notFound) {

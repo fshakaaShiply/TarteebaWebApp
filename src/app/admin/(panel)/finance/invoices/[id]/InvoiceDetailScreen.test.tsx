@@ -25,7 +25,7 @@ const invoice = (over: Partial<AdminInvoiceDetail> = {}): AdminInvoiceDetail => 
   supply_date: "2026-10-25",
   supply_date_to: null,
   issued_at: "2026-10-23T17:38:20+00:00",
-  customer: { id: 2, name: "Omar Khalid", phone: "+971500000002" },
+  customer: { id: 2, ulid: "01C2", name: "Omar Khalid", phone: "+971500000002" },
   booking: { id: 9, reference: "TRB-QHKXMS" },
   subscription: null,
   payment: { id: 9, ulid: "01m5mxexxwvwpdgwypmp1b0f25", status: "partially_refunded", gateway_payment_ref: "fpay_0dc4e2ad", captured_fils: 12000, refunded_fils: 6000 },

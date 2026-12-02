@@ -86,13 +86,13 @@ export function dateRangeValid(filters: { from?: string; to?: string }): boolean
 }
 
 /**
- * A phone search the API accepts: digits and phone punctuation, at least 4 digits (fewer matches nothing). Anything
+ * A phone search the API accepts: digits and phone punctuation, at least 4 digits as typed (the last four digits with their zeros, "0001", or the national form; P5-X67). Anything
  * else is not sent, and the page says why.
  */
 export function phoneSearchValid(value: string): boolean {
   const text = value.trim();
   if (text === "") return true;
-  return /^[\d\s+\-().]{1,30}$/.test(text) && text.replace(/\D/g, "").replace(/^0+/, "").length >= 4;
+  return /^[\d\s+\-().]{1,30}$/.test(text) && text.replace(/\D/g, "").length >= 4;
 }
 
 /** AdminRefundResource `destination`, and the contexts a refund can name today (Quality's compensation). */

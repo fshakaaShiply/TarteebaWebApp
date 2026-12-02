@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminApiError } from "@/lib/admin/client";
-import type { AdminRefund, BookingDetail } from "@/lib/admin/types";
+import type { AdminRefundRow, BookingDetail } from "@/lib/admin/types";
 import { bookingDetail } from "@/test/bookingFixtures";
 import { renderWithProviders } from "@/test/render";
 import { CancelReviewTask, PaymentCard } from "./BookingSections";
@@ -17,7 +17,7 @@ vi.mock("@/lib/admin/endpoints", () => ({
 const apiError = (status: number, code: string, details: Record<string, unknown> = {}) => new AdminApiError(status, { code, message: "", details });
 
 const PAYMENT_ULID = "01m5jxahxw4z2hfd721cxrjbz6";
-const refund = (over: Partial<AdminRefund>): AdminRefund => ({
+const refund = (over: Partial<AdminRefundRow>): AdminRefundRow => ({
   id: 1,
   ulid: "01R1",
   amount_fils: 3000,
@@ -34,14 +34,19 @@ const refund = (over: Partial<AdminRefund>): AdminRefund => ({
   failure_message: null,
   credit_note_id: null,
   credit_note: null,
-  estimated_arrival_text: null,
+  estimated_arrival_text: { ar: null, en: null },
   needs_review: false,
+  destination: "card",
+  context: null,
+  review: { reason: null, reason_label: null, cleared_at: null, cleared_by: null, note: null },
+  version: 1,
   created_at: "2026-10-23T10:00:00+00:00",
   submitted_at: "2026-10-23T10:00:00+00:00",
   succeeded_at: null,
   failed_at: null,
   last_checked_at: null,
   payment: { id: 9, ulid: PAYMENT_ULID, status: "captured", gateway_payment_ref: "fpay_1", payable_type: "booking", payable_id: 4 },
+  customer: null,
   ...over,
 });
 

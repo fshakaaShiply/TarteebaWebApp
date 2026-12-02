@@ -22,7 +22,7 @@ export const subscriptionRow = (over: Partial<SubscriptionRow> = {}): Subscripti
   type: "recurring",
   plan_label: { ar: "أسبوعي ×2", en: "Weekly ×2" },
   visits_per_week: 2,
-  customer: { id: 11, name: "Sara Ahmed", phone_masked: "+971 50 *** 0001" },
+  customer: { id: 11, ulid: "01jcus0000000000000000011", name: "Sara Ahmed", phone_masked: "+971 50 *** 0001" },
   address: { label: "Home", area: "Business Bay" },
   zone: { id: 1, name: { ar: "الخليج التجاري وداون تاون", en: "Business Bay & Downtown" } },
   status: "active",

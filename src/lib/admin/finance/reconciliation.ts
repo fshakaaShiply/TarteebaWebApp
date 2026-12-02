@@ -1,4 +1,4 @@
-import type { components } from "@/lib/api/schema";
+import type { components, operations } from "@/lib/api/schema";
 import type { StatusTone } from "@/components/admin";
 import { AdminApiError } from "../client";
 import type { FilterSpec } from "./filters";
@@ -7,11 +7,11 @@ import type { FilterSpec } from "./filters";
  * A09 reconciliation (finance §3, §5.1; contracts A1a): a run reads one provider settlement report for one report date,
  * every line becomes an item matched to our payments and refunds and classified with the spec's five statuses plus a
  * closed reason. A person resolves each difference with a code and a note; three codes move money through the refund
- * actions. The shapes come from the generated schema; the list answers and the totals blocks are loosely typed there, so
- * the narrow shapes below follow the contract (A1a §5.1).
+ * actions. Every shape comes from the generated schema (A7b typed the lists, the totals and the resolve answer).
  */
 
 type S = components["schemas"];
+type Ok<K extends keyof operations> = operations[K]["responses"] extends { 200: { content: { "application/json": infer B } } } ? B : never;
 
 export type RunStatus = S["ReconciliationRunStatus"];
 export type ItemStatus = S["ReconciliationItemStatus"];
@@ -66,102 +66,21 @@ export const DOCUMENT_CHECKS = [
 /** Codes whose resolution only records a note: a person may take them back (A1a: RESOLUTION_NOT_REOPENABLE for the rest). */
 export const REOPENABLE_RESOLUTIONS: readonly Resolution[] = ["accepted", "provider_to_correct", "timing"];
 
-type Both = { ar: string; en: string };
-
-export type RunRow = Pick<
-  S["ReconciliationRunResource"],
-  | "id"
-  | "gateway"
-  | "report_date"
-  | "source"
-  | "parser"
-  | "parser_label"
-  | "source_file_name"
-  | "status"
-  | "status_label"
-  | "lines_count"
-  | "counts"
-  | "unresolved_count"
-  | "totals_brief"
-  | "started_by"
-  | "started_at"
-  | "finished_at"
-  | "failure_code"
-  | "failure_label"
-  | "supersedes_run_id"
-  | "superseded_by_run_id"
->;
-
-type Count = { count: number; amount_fils: number };
-
+/** A runs-list row, the run page and its totals, errors and files: the generated schema's own shapes (P5-F160). */
+export type RunRow = S["ReconciliationRunRowResource"];
+export type RunDetail = S["ReconciliationRunResource"];
 /** RunDetail `totals`: the provider's report, our records for the same transactions, and the tax documents (AC6). */
-export type RunTotals = {
-  gateway: {
-    lines: number;
-    charges: Count & { fee_fils: number };
-    refunds: Count & { fee_fils: number };
-    other: { count: number; net_fils: number };
-    fee_fils: number;
-    net_fils: number;
-    payouts: { ref: string | null; amount_fils: number; lines_net_fils: number; difference_fils: number | null }[];
-    payout_fils: number;
-    payout_difference_fils: number;
-    tolerance_difference_fils: number;
-  };
-  system: {
-    expected_from?: string | null;
-    expected: { charges: number; refunds: number };
-    matched: { charges: Count; refunds: Count };
-  };
-  documents: {
-    invoices: { count: number; subtotal_fils: number; discount_fils: number; net_fils: number; vat_fils: number; total_fils: number };
-    credit_notes: { count: number; net_fils: number; vat_fils: number; total_fils: number };
-    charges_vs_invoices_fils: number;
-    refunds_vs_credit_notes_fils: number;
-    net_vat_fils: number;
-    checks: Partial<Record<DocumentCheck, number>>;
-  };
-};
+export type RunTotals = NonNullable<RunDetail["totals"]>;
+export type RunError = RunDetail["errors"][number];
 
-export type RunError = { line: number | null; column: string | null; code: string; message: Both | string | null };
+export type ItemRow = S["ReconciliationItemRowResource"];
+export type ItemDetail = S["ReconciliationItemResource"];
+export type AllowedResolution = ItemDetail["allowed_resolutions"][number];
 
-export type RunDetail = Omit<S["ReconciliationRunResource"], "totals" | "errors"> & {
-  totals: RunTotals | null;
-  errors: RunError[];
-};
+export type RunsPage = Ok<"admin.payment.reconciliation.runs.index">;
+export type ItemsPage = Ok<"admin.payment.reconciliation.runs.items">;
 
-export type ItemRow = Omit<S["ReconciliationItemResource"], "payment_facts" | "refund_facts" | "pair_candidates" | "allowed_resolutions" | "history">;
-
-export type AllowedResolution = { code: Resolution; label: Both; moves_money: boolean; needs_pair: boolean; needs_reason_code: boolean };
-
-export type ItemDetail = ItemRow & {
-  payment_facts: S["ReconciliationItemResource"]["payment_facts"];
-  refund_facts: S["ReconciliationItemResource"]["refund_facts"];
-  pair_candidates: ItemRow[];
-  allowed_resolutions: AllowedResolution[];
-  history: S["ReconciliationItemResource"]["history"];
-};
-
-export type RunsPage = { data: RunRow[]; meta: { current_page: number; per_page: number; total: number; last_page: number; unresolved_total: number } };
-export type ItemsPage = {
-  data: ItemRow[];
-  meta: {
-    current_page: number;
-    per_page: number;
-    total: number;
-    last_page: number;
-    counts_by_status: Record<ItemStatus, number>;
-    unresolved_count: number;
-    documents_issues: number;
-  };
-};
-
-export type SettlementFormat = {
-  key: string;
-  label: Both;
-  accepts: string[];
-  columns: { name: string; required: boolean; format: string }[];
-};
+export type SettlementFormat = Ok<"admin.payment.reconciliation.formats.index">["data"][number];
 
 // ---- runs list ------------------------------------------------------------------------------------------------------
 
@@ -238,13 +157,12 @@ export const RESOLVE_FORM_ERRORS: readonly ResolveFormError[] = ["note_required"
 
 export type ResolveValues = { code: string; note: string; paired_item_id: string; refund_reason_code: string };
 
-export type ResolveBody = {
-  resolution_code: Resolution;
-  note: string;
-  paired_item_id?: number;
-  refund_reason_code?: string;
-  expected_amount_fils?: number;
-};
+export type ResolveBody = S["ResolveReconciliationItemRequest"];
+/** The codes a person may send: the two the system sets on its own (`reported_later`, `resolved_in_system`) are not in the request. */
+const REQUEST_RESOLUTIONS: readonly string[] = ["accepted", "provider_to_correct", "timing", "stray_charge_refunded", "refund_confirmed", "provider_refund_recorded", "refund_reinstated"] satisfies readonly ResolveBody["resolution_code"][];
+const isRequestResolution = (code: string): code is ResolveBody["resolution_code"] => REQUEST_RESOLUTIONS.includes(code);
+const REFUND_REASON_CODES: readonly string[] = ["customer_cancellation", "company_cancellation", "booking_rejected", "complaint_compensation", "duplicate_payment", "service_not_delivered", "goodwill", "other"] satisfies readonly NonNullable<ResolveBody["refund_reason_code"]>[];
+const isRefundReason = (code: string): code is NonNullable<ResolveBody["refund_reason_code"]> => REFUND_REASON_CODES.includes(code);
 
 /**
  * What the item resolves to, or the first thing missing. The money amount is the provider line's own amount: the person
@@ -256,7 +174,7 @@ export function buildResolveBody(
   allowed: readonly AllowedResolution[],
 ): { ok: true; body: ResolveBody; allowed: AllowedResolution } | { ok: false; error: ResolveFormError } {
   const rule = allowed.find((a) => a.code === values.code);
-  if (!rule) return { ok: false, error: "code_required" };
+  if (!rule || !isRequestResolution(rule.code)) return { ok: false, error: "code_required" };
   const note = values.note.trim();
   if (note === "") return { ok: false, error: "note_required" };
   if (note.length < NOTE_MIN) return { ok: false, error: "note_short" };
@@ -267,7 +185,7 @@ export function buildResolveBody(
     body.paired_item_id = Number(values.paired_item_id);
   }
   if (rule.needs_reason_code) {
-    if (values.refund_reason_code === "") return { ok: false, error: "reason_required" };
+    if (!isRefundReason(values.refund_reason_code)) return { ok: false, error: "reason_required" };
     body.refund_reason_code = values.refund_reason_code;
   }
   if (rule.moves_money) {

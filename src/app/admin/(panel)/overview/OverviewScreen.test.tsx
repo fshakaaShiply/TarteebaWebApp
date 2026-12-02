@@ -1,9 +1,8 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isBuiltAdminPage } from "@/lib/admin/alerts";
 import { AdminApiError } from "@/lib/admin/client";
-import type { DashboardAlerts } from "@/lib/admin/types";
+import type { DashboardAlerts, DashboardSummary } from "@/lib/admin/types";
 import { bookingRow, dashboardSummary, serviceOptions, zoneOptions } from "@/test/bookingFixtures";
 import { renderWithProviders } from "@/test/render";
 import { OverviewScreen } from "./OverviewScreen";
@@ -316,7 +315,7 @@ describe("A02 daily operations overview", () => {
     expect(screen.queryByText("Cancellations waiting for review")).not.toBeInTheDocument();
   });
 
-  const requestsCard = {
+  const requestsCard: NonNullable<DashboardSummary["cards"]["subscription_requests"]> = {
     label: { ar: "طلبات الاشتراك", en: "Subscription requests" },
     value: 2,
     overdue: 1,
@@ -351,7 +350,7 @@ describe("A02 daily operations overview", () => {
 
   it("says when a subscription deadline has passed and when none is waiting", async () => {
     api.fetchDashboardSummary.mockResolvedValue(
-      dashboardSummary({ subscription_requests: { ...requestsCard, value: 1, overdue: 1, next_deadline: { ...requestsCard.next_deadline, minutes_left: -20 } } }),
+      dashboardSummary({ subscription_requests: { ...requestsCard, value: 1, overdue: 1, next_deadline: { ...requestsCard.next_deadline!, minutes_left: -20 } } }),
     );
     const { unmount } = renderWithProviders(<OverviewScreen />, { permissions: ["bookings.view", "subscriptions.manage"] });
     const card = (await screen.findByRole("heading", { name: "Subscription requests" })).closest("section")!;
@@ -416,7 +415,7 @@ describe("A02 daily operations overview", () => {
 
   it("opens a failed payment and refund on A09, and names a subscription period's with an A08 link (P4-68)", async () => {
     const subscription = { id: 31, reference: "TRS-7K2M9Q", link: { list: "subscription", path: "/api/v1/admin/subscriptions/31", params: {} } };
-    const payment = (path: string) => ({ list: "payment", path, params: {} });
+    const payment = (path: string) => ({ list: "payment" as const, path, params: {} });
     const data: DashboardAlerts["data"] = [
       {
         type: "payment_failed",
@@ -495,50 +494,99 @@ describe("A02 daily operations overview", () => {
     expect(screen.queryByRole("link", { name: /Subscription cancellations waiting for review/ })).not.toBeInTheDocument();
   });
 
-  it("lists the eight Phase 5 alert types, each linking to its page", async () => {
-    type Row = DashboardAlerts["data"][number];
-    const row = (type: string, title: string, entity: Row["entity"], link: Row["link"], severity: "urgent" | "warning" = "warning"): Row => ({
-      type,
-      severity,
-      at: "2026-10-23T07:00:00+00:00",
-      title: { ar: title, en: title },
-      message: { ar: "…", en: `${title}: details` },
-      entity,
-      link,
-      details: {},
-    });
-    const data = [
-      row("complaint_sla", "Complaint overdue", { type: "complaint", id: 41, reference: "TC-4XQ8NM" }, { list: "complaint", path: "/api/v1/admin/complaints/41", params: {} }, "urgent"),
-      row("complaint_unassigned", "Complaint unassigned", { type: "complaint", id: 42, reference: "TC-9" }, { list: "complaint", path: "/api/v1/admin/complaints/42", params: {} }),
-      row("compensation_pending", "Compensation to approve", { type: "compensation", id: 5, reference: "TC-9" }, { list: "compensations", path: "/api/v1/admin/compensations", params: {} }),
-      row("reconciliation_failed", "Reconciliation failed", { type: "reconciliation_run", id: 9, reference: "2026-10-22" }, { list: "reconciliation_run", path: "/api/v1/admin/reconciliation/runs/9", params: {} }, "urgent"),
-      row("reconciliation_differences", "Reconciliation differences", { type: "reconciliation_run", id: 8, reference: "2026-10-21" }, { list: "reconciliation_run", path: "/api/v1/admin/reconciliation/runs/8", params: {} }),
-      row("worker_document_expiring", "Worker document expiring", { type: "worker_document", id: 3, worker_id: 14 }, { list: "worker", path: "/api/v1/admin/workers/14", params: { tab: "documents" } }),
-      row("fleet_document_expiring", "Vehicle document expiring", { type: "vehicle", id: 2 }, { list: "vehicles", path: "/api/v1/admin/vehicles", params: { search: "A 1234" } }),
-      row("incentive_proposals_pending", "Incentive proposals pending", { type: "incentive_period", id: 202610, period: "2026-10" }, { list: "incentives", path: "/api/v1/admin/incentives/proposals", params: { period: "2026-10" } }),
-    ];
-    api.fetchDashboardAlerts.mockResolvedValue({ ...alerts, data, meta: { ...alerts.meta, types: data.map((a) => a.type), total: 8, urgent: 2 } });
-    renderWithProviders(<OverviewScreen />, { permissions: ["bookings.view", "complaints.manage"] });
-    // Every alert is listed; "Open" leads to its page once that page is built (W0 ships before W1–W4, P5-X29), and
-    // never to a 404 or to the worker page of "incentives" meanwhile.
-    expect(await screen.findByText("Incentive proposals pending")).toBeInTheDocument();
-    for (const { title } of data) expect(screen.getByText(title.en)).toBeInTheDocument();
-    const href = (title: string) => screen.queryByRole("link", { name: `Open: ${title}` })?.getAttribute("href") ?? null;
-    const once = (path: string) => (isBuiltAdminPage(path) ? path : null);
-    expect(href("Complaint overdue")).toBe(once("/admin/quality/41"));
-    expect(href("Complaint unassigned")).toBe(once("/admin/quality/42"));
-    expect(href("Compensation to approve")).toBe(once("/admin/quality/compensations"));
-    expect(href("Reconciliation failed")).toBe(once("/admin/finance/reconciliation/9"));
-    expect(href("Reconciliation differences")).toBe(once("/admin/finance/reconciliation/8"));
-    expect(href("Incentive proposals pending")).toBe(once("/admin/workers/incentives?period=2026-10"));
-    // The A05 worker page and the A06 lists are built already.
-    expect(href("Worker document expiring")).toBe("/admin/workers/14?tab=documents");
-    expect(href("Vehicle document expiring")).toBe("/admin/fleet/vehicles?search=A+1234");
+  // The eight Phase 5 alert types as the API sends them (Reporting QualityAlerts, FinanceAlerts, WorkforceAlerts): each one
+  // names its type, entity and link, and "Open" leads to the page that exists for it, never to a 404.
+  type AlertRow = DashboardAlerts["data"][number];
+  const phase5Alert = (type: AlertRow["type"], title: string, entity: AlertRow["entity"], link: AlertRow["link"], severity: "urgent" | "warning" = "warning"): AlertRow => ({
+    type,
+    severity,
+    at: "2026-10-23T07:00:00+00:00",
+    title: { ar: title, en: title },
+    message: { ar: "…", en: `${title}: details` },
+    entity,
+    link,
+    details: {},
+  });
+  const PHASE5_ALERTS: { alert: AlertRow; title: string; href: string; permissions: string[] }[] = [
+    {
+      title: "Complaint overdue",
+      href: "/admin/quality/41",
+      permissions: ["complaints.manage"],
+      alert: phase5Alert("complaint_sla", "Complaint overdue", { type: "complaint", id: 41, reference: "TC-4XQ8NM", case_type: "complaint" }, { list: "complaint", path: "/api/v1/admin/complaints/41", params: {} }, "urgent"),
+    },
+    {
+      title: "Complaint unassigned",
+      href: "/admin/quality/42",
+      permissions: ["complaints.manage"],
+      alert: phase5Alert("complaint_unassigned", "Complaint unassigned", { type: "complaint", id: 42, reference: "TC-9", case_type: "support" }, { list: "complaint", path: "/api/v1/admin/complaints/42", params: {} }),
+    },
+    {
+      title: "Compensation to approve",
+      href: "/admin/quality/compensations",
+      permissions: ["compensation.approve"],
+      alert: phase5Alert("compensation_pending", "Compensation to approve", { type: "compensation", id: 5, reference: "TC-9", case_type: "complaint" }, { list: "compensations", path: "/api/v1/admin/compensations", params: {} }),
+    },
+    {
+      title: "Reconciliation failed",
+      href: "/admin/finance/reconciliation/9",
+      permissions: ["reconciliation.run"],
+      alert: phase5Alert("reconciliation_failed", "Reconciliation failed", { type: "reconciliation_run", id: 9, reference: "2026-10-22" }, { list: "reconciliation_run", path: "/api/v1/admin/reconciliation/runs/9", params: {} }, "urgent"),
+    },
+    {
+      title: "Reconciliation differences",
+      href: "/admin/finance/reconciliation/8",
+      permissions: ["payments.view"],
+      alert: phase5Alert("reconciliation_differences", "Reconciliation differences", { type: "reconciliation_run", id: 8, reference: "2026-10-21" }, { list: "reconciliation_run", path: "/api/v1/admin/reconciliation/runs/8", params: {} }),
+    },
+    {
+      title: "Worker document expiring",
+      href: "/admin/workers/14?tab=documents",
+      permissions: ["workers.documents"],
+      alert: phase5Alert("worker_document_expiring", "Worker document expiring", { type: "worker_document", id: 3, worker_id: 14 }, { list: "worker", path: "/api/v1/admin/workers/14", params: { tab: "documents" } }),
+    },
+    {
+      title: "Vehicle document expiring",
+      href: "/admin/fleet/vehicles?search=A+1234",
+      permissions: ["fleet.manage"],
+      alert: phase5Alert("fleet_document_expiring", "Vehicle document expiring", { type: "vehicle", id: 2 }, { list: "vehicles", path: "/api/v1/admin/vehicles", params: { search: "A 1234" } }),
+    },
+    {
+      title: "Incentive proposals pending",
+      href: "/admin/workers/incentives?period=2026-10",
+      permissions: ["incentives.approve"],
+      alert: phase5Alert("incentive_proposals_pending", "Incentive proposals pending", { type: "incentive_period", id: 202610, period: "2026-10" }, { list: "incentives", path: "/api/v1/admin/incentives/proposals", params: { period: "2026-10" } }),
+    },
+  ];
+
+  it.each(PHASE5_ALERTS)("opens the page of the Phase 5 alert $alert.type", async ({ alert, title, href }) => {
+    api.fetchDashboardAlerts.mockResolvedValue({ ...alerts, data: [alert], meta: { ...alerts.meta, types: [alert.type], total: 1, urgent: alert.severity === "urgent" ? 1 : 0 } });
+    renderWithProviders(<OverviewScreen />, { permissions: ["bookings.view"] });
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: `Open: ${title}` })).toHaveAttribute("href", href);
   });
 
-  it("shows the rating quick stat only when the API sends it, naming its 30 days", async () => {
+  it("lists the eight Phase 5 alert types together, each linking to its page", async () => {
+    const data = PHASE5_ALERTS.map((p) => p.alert);
+    api.fetchDashboardAlerts.mockResolvedValue({ ...alerts, data, meta: { ...alerts.meta, types: data.map((a) => a.type), total: 8, urgent: 2 } });
+    renderWithProviders(<OverviewScreen />, { permissions: ["bookings.view", "complaints.manage"] });
+    expect(await screen.findByText("Incentive proposals pending")).toBeInTheDocument();
+    for (const { title, href } of PHASE5_ALERTS) expect(screen.getByRole("link", { name: `Open: ${title}` })).toHaveAttribute("href", href);
+  });
+
+  it("opens a Phase 5 alert whose API link is null (no permission) from its case or run entity", async () => {
+    const data = [
+      phase5Alert("complaint_unassigned", "Complaint unassigned", { type: "complaint", id: 42, reference: "TC-9", case_type: "support" }, null),
+      phase5Alert("reconciliation_failed", "Reconciliation failed", { type: "reconciliation_run", id: 9, reference: "2026-10-22" }, null, "urgent"),
+    ];
+    api.fetchDashboardAlerts.mockResolvedValue({ ...alerts, data, meta: { ...alerts.meta, types: data.map((a) => a.type), total: 2, urgent: 1 } });
+    renderWithProviders(<OverviewScreen />, { permissions: ["bookings.view"] });
+    expect(await screen.findByRole("link", { name: "Open: Complaint unassigned" })).toHaveAttribute("href", "/admin/quality/42");
+    expect(screen.getByRole("link", { name: "Open: Reconciliation failed" })).toHaveAttribute("href", "/admin/finance/reconciliation/9");
+  });
+
+  it("shows the rating quick stat only when the API sends it, naming the window the API reports (days)", async () => {
     const base = dashboardSummary();
-    api.fetchDashboardSummary.mockResolvedValue({ ...base, quick_stats: { ...base.quick_stats, rating: { average: 4.46, count: 12 } } });
+    api.fetchDashboardSummary.mockResolvedValue({ ...base, quick_stats: { ...base.quick_stats, rating: { average: 4.46, count: 12, days: 30 } } });
     const first = renderWithProviders(<OverviewScreen />, { permissions: ["bookings.view"] });
     // The API averages the last 30 days (QuickStats::rating), unlike its "today" neighbours: the label says so.
     const stat = (await screen.findByText("Average rating (last 30 days)")).parentElement!;
@@ -551,6 +599,17 @@ describe("A02 daily operations overview", () => {
     expect(statAr).toHaveTextContent("4.5");
     expect(statAr).toHaveTextContent("تقييمًا");
     arabic.unmount();
+
+    // The window is the API's `days` (config quality.dashboard_rating_days), never fixed copy: 7 days, then one day, in both languages.
+    api.fetchDashboardSummary.mockResolvedValue({ ...base, quick_stats: { ...base.quick_stats, rating: { average: 4, count: 3, days: 7 } } });
+    const week = renderWithProviders(<OverviewScreen />, { permissions: ["bookings.view"] });
+    expect(await screen.findByText("Average rating (last 7 days)")).toBeInTheDocument();
+    expect(screen.queryByText(/last 30 days/)).not.toBeInTheDocument();
+    week.unmount();
+    api.fetchDashboardSummary.mockResolvedValue({ ...base, quick_stats: { ...base.quick_stats, rating: { average: 4, count: 3, days: 1 } } });
+    const day = renderWithProviders(<OverviewScreen />, { permissions: ["bookings.view"], locale: "ar" });
+    expect(await screen.findByText("متوسط التقييم (آخر يوم)")).toBeInTheDocument();
+    day.unmount();
 
     api.fetchDashboardSummary.mockResolvedValue({ ...base, quick_stats: { ...base.quick_stats, rating: null } });
     renderWithProviders(<OverviewScreen />, { permissions: ["bookings.view"] });

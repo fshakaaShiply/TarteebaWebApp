@@ -5,7 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
-import { ButtonLink, Card, DataTable, EmptyState, FilterBar, Notice, PageHeader, SearchField, type Column } from "@/components/admin";
+import { ButtonLink, Card, CustomerLink, DataTable, EmptyState, FilterBar, Notice, PageHeader, SearchField, type Column } from "@/components/admin";
 import { ExportButton } from "@/components/admin/ExportButton";
 import { fetchCreditNotes } from "@/lib/admin/endpoints";
 import { exportFilters } from "@/lib/admin/exports";
@@ -84,7 +84,7 @@ function CreditNotesTable() {
         </Link>
       ),
     },
-    { id: "customer", header: t("columns.customer"), cell: (n) => n.customer.name || t("noName") },
+    { id: "customer", header: t("columns.customer"), cell: (n) => <CustomerLink customer={{ id: n.customer.ulid, name: n.customer.name }}>{n.customer.name || t("noName")}</CustomerLink> },
     {
       id: "booking",
       header: t("columns.booking"),
