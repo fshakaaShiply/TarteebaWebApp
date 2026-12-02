@@ -16,13 +16,19 @@ export function useApiText() {
   return (value: Translatable | string | null | undefined): string => (typeof value === "string" ? value : value ? text.name(value) : "");
 }
 
-/** A booking or subscription reference, linked to the page the API names (`link.path` is an admin web path, A7b §2.3) when the staff may open it. */
-function Reference({ type, reference, link }: { type: string; reference: string | null; link?: { path: string } | null }) {
+/**
+ * A booking or subscription reference, linked to its page when the staff may open it: the page the API names (`link.path`
+ * is an admin web path, A7b §2.3: the print's bookings and subscriptions, the 409 DELETION_BLOCKED items) or, for the
+ * print's `blocking` entries, which carry only the numeric id (a visit in progress, a payment being verified, a review),
+ * the page built from that id.
+ */
+function Reference({ type, id, reference, link }: { type: string; id?: number | null; reference: string | null; link?: { path: string } | null }) {
   const { can, canAny } = useAdminSession();
   if (!reference) return null;
   const allowed = type === "booking" ? can("bookings.view") : type === "subscription" ? canAny(SUBSCRIPTIONS_READ) : false;
-  return link && allowed ? (
-    <Link href={link.path} className="font-medium underline">
+  const path = link?.path ?? (typeof id === "number" ? (type === "booking" ? `/admin/bookings/${id}` : type === "subscription" ? `/admin/subscriptions/${id}` : null) : null);
+  return path && allowed ? (
+    <Link href={path} className="font-medium underline">
       <Ltr>{reference}</Ltr>
     </Link>
   ) : (
@@ -46,7 +52,7 @@ export function DeletionBlockedList({ items }: { items: readonly DeletionBlocker
         <ul className="flex flex-col gap-1">
           {items.map((item, i) => (
             <li key={`${item.code}-${item.id ?? i}`} className="flex flex-wrap gap-x-2">
-              <Reference type={item.type} reference={item.reference} link={item.link} />
+              <Reference type={item.type} id={item.id} reference={item.reference} link={item.link} />
               <span>{words(item.message) || t(`blocking.${item.code}`)}</span>
             </li>
           ))}

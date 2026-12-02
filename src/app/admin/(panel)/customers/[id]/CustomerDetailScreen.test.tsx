@@ -542,6 +542,9 @@ describe("filing a privacy request for her", () => {
       subscriptions: [{ id: 31, reference: "TRS-7K2M9Q", status_label: { ar: "نشط", en: "Active" }, link: { path: "/admin/subscriptions/31" } }],
       blocking: [
         { code: "open_booking", type: "booking", id: 90, reference: "TRB-OPEN01", message: { ar: "حجز مفتوح", en: "A booking is still open on this account." } },
+        // The print's other blocking entries carry the numeric id and no link (only the 409's items add one).
+        { code: "visit_in_progress", type: "booking", id: 88, reference: "TRB-LIVE88", message: { ar: "زيارة جارية", en: "A visit is in progress." } },
+        { code: "cancel_review_pending", type: "subscription", id: 35, reference: "TRS-REVW35", message: { ar: "مراجعة إلغاء", en: "A cancellation is waiting for review." } },
         { code: "wallet_balance", type: "wallet", id: null, reference: null, message: { ar: "رصيد", en: "There is a balance on the account." } },
       ],
     });
@@ -550,6 +553,9 @@ describe("filing a privacy request for her", () => {
     expect(api.fetchDeletionImpact).toHaveBeenCalledWith(CUSTOMER_ULID);
     expect(within(dialog).getByRole("link", { name: "TRB-OPEN01" })).toHaveAttribute("href", "/admin/bookings/90");
     expect(within(dialog).getByRole("link", { name: "TRS-7K2M9Q" })).toHaveAttribute("href", "/admin/subscriptions/31");
+    expect(within(dialog).getByRole("link", { name: "TRB-LIVE88" })).toHaveAttribute("href", "/admin/bookings/88");
+    expect(within(dialog).getByRole("link", { name: "TRS-REVW35" })).toHaveAttribute("href", "/admin/subscriptions/35");
+    expect(within(dialog).getByText("A visit is in progress.")).toBeInTheDocument();
     expect(within(dialog).getByText("There is a balance on the account.")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "File deletion request" })).toBeDisabled();
     expect(api.createPrivacyRequest).not.toHaveBeenCalled();

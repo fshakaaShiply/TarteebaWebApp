@@ -713,19 +713,22 @@ describe("a free make-up visit (kind recovery)", () => {
     await user.selectOptions(slot, "1");
     expect(await within(dialog).findByText("A free make-up visit can't be moved")).toBeInTheDocument();
     expect(dialog).toHaveTextContent("Cancel it as a company decision (its case reopens) and offer a new free visit from the case.");
-    expect(within(dialog).getByRole("link", { name: "Open case TC-4F7K2M" })).toHaveAttribute("href", "/admin/quality?q=TC-4F7K2M");
+    // Booking the free visit resolved the case: the inbox is asked for every status, or its active default would hide it.
+    expect(within(dialog).getByRole("link", { name: "Open case TC-4F7K2M" })).toHaveAttribute("href", "/admin/quality?q=TC-4F7K2M&status=all");
     expect(dialog).not.toHaveTextContent("RECOVERY_VISIT_LOCKED");
   });
 
-  it("links the case by its id when the booking page lists it, and names it plainly without case access", async () => {
+  it("finds the case in the inbox even when the booking page lists other cases, and names it plainly without case access", async () => {
     api.previewReschedule.mockRejectedValue(apiError(409, "RECOVERY_VISIT_LOCKED", { case_reference: "TC-4F7K2M" }));
-    const booking = { ...recovery(), quality: { rating: null, cases: [{ id: 77, reference: "TC-4F7K2M", type: "complaint" as const, status: "resolved" as const, status_label: { ar: "محلولة", en: "Resolved" } }] } };
+    // As the API sends it: `quality.cases` are the cases about this (recovery) booking, never the one it compensates.
+    const booking = { ...recovery(), quality: { rating: null, cases: [{ id: 81, reference: "TC-9Q2W7E", type: "complaint" as const, status: "open" as const, status_label: { ar: "مفتوحة", en: "Open" } }] } };
     const first = renderWithProviders(<RescheduleBookingDialog booking={booking} onClose={vi.fn()} onStale={vi.fn()} />, { permissions: [...COORDINATOR, "complaints.manage"] });
     const user = userEvent.setup();
     let dialog = await screen.findByRole("dialog", { name: /^Reschedule/ });
     await waitFor(() => expect(within(within(dialog).getByRole("combobox", { name: /New time/ })).getAllByRole("option")).toHaveLength(3));
     await user.selectOptions(within(dialog).getByRole("combobox", { name: /New time/ }), "1");
-    expect(await within(dialog).findByRole("link", { name: "Open case TC-4F7K2M" })).toHaveAttribute("href", "/admin/quality/77");
+    expect(await within(dialog).findByRole("link", { name: "Open case TC-4F7K2M" })).toHaveAttribute("href", "/admin/quality?q=TC-4F7K2M&status=all");
+    expect(within(dialog).queryByRole("link", { name: /TC-9Q2W7E/ })).not.toBeInTheDocument();
     first.unmount();
 
     renderWithProviders(<RescheduleBookingDialog booking={recovery()} onClose={vi.fn()} onStale={vi.fn()} />, { permissions: COORDINATOR, locale: "ar" });
@@ -733,6 +736,7 @@ describe("a free make-up visit (kind recovery)", () => {
     await waitFor(() => expect(within(within(dialog).getByRole("combobox")).getAllByRole("option")).toHaveLength(3));
     await user.selectOptions(within(dialog).getByRole("combobox"), "1");
     expect(await within(dialog).findByText("لا يمكن نقل الزيارة التعويضية المجانية")).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("ألغِها بقرار من الشركة (فيُعاد فتح حالتها)، ثم اعرض زيارة مجانية جديدة من الحالة.");
     expect(within(dialog).queryByRole("link", { name: /فتح الحالة/ })).not.toBeInTheDocument();
     expect(dialog).toHaveTextContent("الحالة TC-4F7K2M");
   });

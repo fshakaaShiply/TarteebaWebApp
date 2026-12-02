@@ -252,7 +252,9 @@ type ClientResult = { data?: unknown; error?: unknown; response: Response };
  *
  *   const { data } = await unwrap(adminApi.GET("/v1/admin/me"));   // typed by the generated schema
  *
- * Without a type argument the answer is typed by the schema; `unwrap<T>(…)` stays for the few answers it cannot describe.
+ * Without a type argument the answer is typed by the schema. `unwrap<T>(…)` stays only where the schema's answer does not
+ * yet fit the screen's type (A7b §6: Phase 1–4 answers still described loosely); a call whose answer fits takes none, so
+ * the function's declared type is checked against the schema.
  */
 export async function unwrap<R extends ClientResult>(call: Promise<R>): Promise<NonNullable<R["data"]>>;
 export async function unwrap<T>(call: Promise<ClientResult>): Promise<T>;

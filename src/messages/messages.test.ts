@@ -22,4 +22,16 @@ describe("translations", () => {
       expect(empty).toEqual([]);
     }
   });
+
+  // An example written in digit groups ("050 123 4567") in an Arabic sentence is laid out right to left group by group
+  // ("4567 123 050") unless it is its own left-to-right run: a left-to-right isolate (U+2066 … U+2069) or a mark (U+200E).
+  it("keep a number written in groups in its order in Arabic", () => {
+    const value = (k: string) => k.split(".").reduce<unknown>((o, p) => (o as Record<string, unknown>)[p], ar);
+    const unsafe = keys(ar).filter((k) => {
+      const text = String(value(k)).replace(/[⁦⁧⁨][^⁩]*⁩/g, "");
+      return [...text.matchAll(/\d+(?: \d+)+/g)].some((m) => !text.slice(Math.max(0, (m.index ?? 0) - 2), m.index).includes("‎"));
+    });
+    expect(unsafe).toEqual([]);
+    expect(ar.admin.finance.filters.phoneHint).toContain("⁦050 123 4567⁩");
+  });
 });

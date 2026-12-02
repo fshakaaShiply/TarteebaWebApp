@@ -1,4 +1,5 @@
 import { adminApi, backgroundPoll, unwrap, type ReadOptions } from "./client";
+import type { Ok } from "./schemaTypes";
 import { withForce, type ForceInput, type OverridePayload } from "./ops/capacity";
 import type { DriverPayload, VehiclePayload } from "./ops/fleet";
 import type { BlackoutPayload, SlotRulePayload, SlotTemplatePayload } from "./ops/scheduling";
@@ -152,7 +153,7 @@ export async function fetchMe(): Promise<StaffMe> {
 }
 
 export async function startTwoFactor(password: string): Promise<TwoFactorSetup> {
-  const body = await unwrap<DataEnvelope<TwoFactorSetup>>(adminApi.POST("/v1/admin/me/two-factor", { body: { password } }));
+  const body = await unwrap(adminApi.POST("/v1/admin/me/two-factor", { body: { password } }));
   return body.data;
 }
 
@@ -175,7 +176,7 @@ export async function disableTwoFactor(password: string, code: string): Promise<
 // A11 global settings
 
 export async function fetchSettings(): Promise<Setting[]> {
-  const body = await unwrap<DataEnvelope<Setting[]>>(adminApi.GET("/v1/admin/settings"));
+  const body = await unwrap(adminApi.GET("/v1/admin/settings"));
   return body.data;
 }
 
@@ -187,7 +188,7 @@ export async function updateSetting(
   reason: string,
   version: number,
 ): Promise<SettingUpdateResult> {
-  const body = await unwrap<DataEnvelope<SettingUpdateResult>>(
+  const body = await unwrap(
     adminApi.PUT("/v1/admin/settings/{key}", {
       params: { path: { key } },
       // `value` is any JSON value for the setting's type (the generated schema says string).
@@ -282,7 +283,7 @@ export async function fetchRoles(): Promise<Role[]> {
 }
 
 export async function fetchPermissions(): Promise<Permission[]> {
-  const body = await unwrap<DataEnvelope<Permission[]>>(adminApi.GET("/v1/admin/permissions"));
+  const body = await unwrap(adminApi.GET("/v1/admin/permissions"));
   return body.data;
 }
 
@@ -365,7 +366,7 @@ export async function fetchAllServices(): Promise<CatalogService[]> {
  * (worker eligibility, capacity, scheduling filters). Not paginated.
  */
 export async function fetchServiceOptions(): Promise<ServiceOption[]> {
-  const body = await unwrap<DataEnvelope<ServiceOption[]>>(adminApi.GET("/v1/admin/services/options"));
+  const body = await unwrap(adminApi.GET("/v1/admin/services/options"));
   return body.data;
 }
 
@@ -703,7 +704,7 @@ export async function fetchZones(q: { page?: number; perPage?: number; isActive?
  * works with zones. Not paginated.
  */
 export async function fetchZoneOptions(): Promise<ZoneOption[]> {
-  const body = await unwrap<DataEnvelope<ZoneOption[]>>(adminApi.GET("/v1/admin/zones/options"));
+  const body = await unwrap(adminApi.GET("/v1/admin/zones/options"));
   return body.data;
 }
 
@@ -872,7 +873,7 @@ export async function setWorkerSkills(id: number, skillIds: number[], version: n
 
 /** GET /admin/skills (workers.view): the skill catalogue, not paginated. */
 export async function fetchSkills(): Promise<Skill[]> {
-  const body = await unwrap<DataEnvelope<Skill[]>>(adminApi.GET("/v1/admin/skills"));
+  const body = await unwrap(adminApi.GET("/v1/admin/skills"));
   return body.data;
 }
 
@@ -995,7 +996,7 @@ export async function updateDriver(id: number, input: Omit<DriverPayload, "staff
 
 /** GET /admin/drivers/candidates (fleet.manage): the staff accounts a new driver can be linked to. */
 export async function fetchDriverCandidates(): Promise<DriverCandidate[]> {
-  const body = await unwrap<DataEnvelope<DriverCandidate[]>>(adminApi.GET("/v1/admin/drivers/candidates"));
+  const body = await unwrap(adminApi.GET("/v1/admin/drivers/candidates"));
   return body.data;
 }
 
@@ -1092,12 +1093,12 @@ export async function fetchBlackoutDates(q: SchedulingListQuery): Promise<Pagina
 }
 
 export async function createBlackoutDate(input: BlackoutPayload): Promise<BlackoutDate> {
-  const body = await unwrap<DataEnvelope<BlackoutDate>>(adminApi.POST("/v1/admin/blackout-dates", { body: input as never }));
+  const body = await unwrap(adminApi.POST("/v1/admin/blackout-dates", { body: input as never }));
   return body.data;
 }
 
 export async function updateBlackoutDate(id: number, input: BlackoutPayload, version: number): Promise<BlackoutDate> {
-  const body = await unwrap<DataEnvelope<BlackoutDate>>(
+  const body = await unwrap(
     adminApi.PATCH("/v1/admin/blackout-dates/{blackoutDate}", {
       params: { path: { blackoutDate: id } },
       body: { ...input, version } as never,
@@ -1174,7 +1175,7 @@ export type AlertsQuery = { since?: string; page?: number; perPage?: number; unr
  * passes `background` (the API treats GET /admin/alerts as a background poll anyway).
  */
 export async function fetchAlerts(q: AlertsQuery, opts: ReadOptions = {}): Promise<AlertsPage> {
-  return unwrap<AlertsPage>(
+  return unwrap(
     adminApi.GET("/v1/admin/alerts", {
       params: {
         query: compact({ since: q.since, page: q.page, per_page: q.perPage, unread: q.unread === undefined ? undefined : q.unread ? 1 : 0 }) as never,
@@ -1185,14 +1186,14 @@ export async function fetchAlerts(q: AlertsQuery, opts: ReadOptions = {}): Promi
 }
 
 export async function markAlertRead(id: string): Promise<{ alert: AdminAlert; unreadCount: number }> {
-  const body = await unwrap<{ data: AdminAlert; meta: { unread_count: number } }>(
+  const body = await unwrap(
     adminApi.POST("/v1/admin/alerts/{alert}/read", { params: { path: { alert: id } } }),
   );
   return { alert: body.data, unreadCount: body.meta.unread_count };
 }
 
 export async function markAllAlertsRead(): Promise<{ updated: number; unreadCount: number }> {
-  const body = await unwrap<{ data: { updated: number }; meta: { unread_count: number } }>(adminApi.POST("/v1/admin/alerts/read-all"));
+  const body = await unwrap(adminApi.POST("/v1/admin/alerts/read-all"));
   return { updated: body.data.updated, unreadCount: body.meta.unread_count };
 }
 
@@ -1200,25 +1201,25 @@ export async function markAllAlertsRead(): Promise<{ updated: number; unreadCoun
 
 /** GET /admin/slot-templates/options: every slot template (inactive ones marked) with its service kind. */
 export async function fetchSlotTemplateOptions(): Promise<SlotTemplateOption[]> {
-  const body = await unwrap<DataEnvelope<SlotTemplateOption[]>>(adminApi.GET("/v1/admin/slot-templates/options"));
+  const body = await unwrap(adminApi.GET("/v1/admin/slot-templates/options"));
   return body.data;
 }
 
 /** GET /admin/drivers/options: every driver by name (never contact data), `is_active` when a round may be given. */
 export async function fetchDriverOptions(): Promise<DriverOption[]> {
-  const body = await unwrap<DataEnvelope<DriverOption[]>>(adminApi.GET("/v1/admin/drivers/options"));
+  const body = await unwrap(adminApi.GET("/v1/admin/drivers/options"));
   return body.data;
 }
 
 /** GET /admin/vehicles/options: every van not deleted, by plate, `is_active` when it can carry workers (no paging). */
 export async function fetchVehicleOptions(): Promise<VehicleOption[]> {
-  const body = await unwrap<DataEnvelope<VehicleOption[]>>(adminApi.GET("/v1/admin/vehicles/options"));
+  const body = await unwrap(adminApi.GET("/v1/admin/vehicles/options"));
   return body.data;
 }
 
 /** GET /admin/addons/options: every add-on (inactive ones marked) with the service codes it can be priced with. */
 export async function fetchAddonOptions(): Promise<AddonOption[]> {
-  const body = await unwrap<DataEnvelope<AddonOption[]>>(adminApi.GET("/v1/admin/addons/options"));
+  const body = await unwrap(adminApi.GET("/v1/admin/addons/options"));
   return body.data;
 }
 
@@ -1339,7 +1340,7 @@ export async function proposeAlternatives(
  * price, difference and problem per option, `can_send`, and the customer's deadline if sent now.
  */
 export async function previewAlternatives(id: number, input: ProposeInput): Promise<AlternativesPreview> {
-  const body = await unwrap<DataEnvelope<AlternativesPreview>>(
+  const body = await unwrap(
     adminApi.POST("/v1/admin/bookings/{booking}/propose-alternative/preview", { params: { path: { booking: id } }, body: input as never }),
   );
   return body.data;
@@ -1360,7 +1361,7 @@ export type RescheduleInput = {
 
 /** The staff move's terms for a date and slot (bookings.reschedule; 409 RESCHEDULE_PENDING while a customer request waits). */
 export async function previewReschedule(id: number, input: { service_date: string; slot_template_id: number }): Promise<ReschedulePreview> {
-  const body = await unwrap<DataEnvelope<ReschedulePreview>>(
+  const body = await unwrap(
     adminApi.POST("/v1/admin/bookings/{booking}/reschedule/preview", { params: { path: { booking: id } }, body: input }),
   );
   return body.data;
@@ -1385,7 +1386,7 @@ export async function rescheduleBooking(
 
 /** The fee and refund the policy gives before anything is cancelled (bookings.cancel). */
 export async function previewCancellation(id: number, party: "customer" | "company"): Promise<CancelPreview> {
-  const body = await unwrap<DataEnvelope<CancelPreview>>(
+  const body = await unwrap(
     adminApi.POST("/v1/admin/bookings/{booking}/cancel/preview", { params: { path: { booking: id } }, body: { party } as never }),
   );
   return body.data;
@@ -1514,7 +1515,7 @@ export type ManualBookingPayload = {
  * PHONE_INVALID; 429 RATE_LIMITED after 30 lookups a minute.
  */
 export async function lookupCustomer(phone: string): Promise<CustomerLookup> {
-  return unwrap<CustomerLookup>(adminApi.GET("/v1/admin/customers/lookup", { params: { query: { phone } } }));
+  return unwrap(adminApi.GET("/v1/admin/customers/lookup", { params: { query: { phone } } }));
 }
 
 /**
@@ -1523,7 +1524,7 @@ export async function lookupCustomer(phone: string): Promise<CustomerLookup> {
  * after 60 previews a minute.
  */
 export async function previewManualBooking(input: ManualBookingPayload): Promise<ManualBookingPreview> {
-  const body = await unwrap<DataEnvelope<ManualBookingPreview>>(adminApi.POST("/v1/admin/bookings/preview", { body: input as never }));
+  const body = await unwrap(adminApi.POST("/v1/admin/bookings/preview", { body: input as never }));
   return body.data;
 }
 
@@ -1537,7 +1538,7 @@ export async function createManualBooking(input: ManualBookingPayload, key: stri
 
 /** A new checkout link for a manual booking still held (409 INVALID_STATE not_manual_booking for app bookings). */
 export async function createPaymentLink(id: number): Promise<PaymentLink> {
-  const body = await unwrap<DataEnvelope<PaymentLink>>(adminApi.POST("/v1/admin/bookings/{booking}/payment-link", { params: { path: { booking: id } } }));
+  const body = await unwrap(adminApi.POST("/v1/admin/bookings/{booking}/payment-link", { params: { path: { booking: id } } }));
   return body.data;
 }
 
@@ -1689,7 +1690,7 @@ function moveBody(input: MoveInput) {
 
 /** The move as a dry run: nothing is saved (MoveCheck rolls the real move back). */
 export async function validateMove(input: MoveInput): Promise<MoveCheckResult> {
-  const body = await unwrap<DataEnvelope<MoveCheckResult>>(adminApi.POST("/v1/admin/schedule/validate-move", { body: moveBody(input) as never }));
+  const body = await unwrap(adminApi.POST("/v1/admin/schedule/validate-move", { body: moveBody(input) as never }));
   return body.data;
 }
 
@@ -1882,7 +1883,7 @@ export async function createRefund(paymentId: number, input: CreateRefundPayload
 
 /** The refund reasons with their labels (refunds.create or payments.view): pick from `selectable`, filter by any. */
 export async function fetchRefundReasons(): Promise<RefundReason[]> {
-  const body = await unwrap<DataEnvelope<RefundReason[]>>(adminApi.GET("/v1/admin/refund-reasons"));
+  const body = await unwrap(adminApi.GET("/v1/admin/refund-reasons"));
   return body.data;
 }
 
@@ -1891,7 +1892,7 @@ export async function fetchRefundReasons(): Promise<RefundReason[]> {
  * date. At most 366 days (422 VALIDATION_FAILED on `to`, or on `from` when `to` was left out).
  */
 export async function fetchFinanceSummary(q: { from?: string; to?: string; zoneId?: number | null }): Promise<FinanceSummary> {
-  const body = await unwrap<DataEnvelope<FinanceSummary>>(
+  const body = await unwrap(
     adminApi.GET("/v1/admin/finance/summary", {
       params: { query: compact({ from: q.from, to: q.to, zone_id: q.zoneId ?? undefined }) as never },
     }),
@@ -1977,15 +1978,15 @@ export async function fetchInvoice(id: number): Promise<AdminInvoiceDetail> {
 
 /** A 15-minute signed URL of the PDF (rendered on demand; 503 INVOICE_PDF_UNAVAILABLE when it cannot be). */
 export async function fetchInvoicePdf(id: number): Promise<DocumentUrl> {
-  const body = await unwrap<DataEnvelope<DocumentUrl>>(adminApi.GET("/v1/admin/invoices/{invoice}/pdf", { params: { path: { invoice: id } } }));
+  const body = await unwrap(adminApi.GET("/v1/admin/invoices/{invoice}/pdf", { params: { path: { invoice: id } } }));
   return body.data;
 }
 
-export type InvoiceEmailResult = { status: "queued"; email: string; message: string };
+export type InvoiceEmailResult = Ok<"admin.billing.invoices.email">["data"];
 
 /** Queues the invoice e-mail to the customer's own address (202); 422 EMAIL_MISSING without one; 429 per invoice. */
 export async function emailInvoice(id: number): Promise<InvoiceEmailResult> {
-  const body = await unwrap<DataEnvelope<InvoiceEmailResult>>(adminApi.POST("/v1/admin/invoices/{invoice}/email", { params: { path: { invoice: id } } }));
+  const body = await unwrap(adminApi.POST("/v1/admin/invoices/{invoice}/email", { params: { path: { invoice: id } } }));
   return body.data;
 }
 
@@ -2017,7 +2018,7 @@ export async function fetchCreditNote(id: number): Promise<AdminCreditNoteDetail
 }
 
 export async function fetchCreditNotePdf(id: number): Promise<DocumentUrl> {
-  const body = await unwrap<DataEnvelope<DocumentUrl>>(
+  const body = await unwrap(
     adminApi.GET("/v1/admin/credit-notes/{creditNote}/pdf", { params: { path: { creditNote: id } } }),
   );
   return body.data;
@@ -2027,7 +2028,7 @@ export type BillingRefusalQuery = { page?: number; perPage?: number; document?: 
 
 /** Documents Billing refused to issue, most recently refused first (invoices.manage or payments.view). */
 export async function fetchBillingRefusals(q: BillingRefusalQuery): Promise<Paginated<BillingRefusal>> {
-  return unwrap<Paginated<BillingRefusal>>(
+  return unwrap(
     adminApi.GET("/v1/admin/billing-refusals", {
       params: { query: compact({ page: q.page, per_page: q.perPage, document: q.document, payment_id: q.paymentId }) as never },
     }),
@@ -2050,7 +2051,7 @@ export type TemplateListQuery = { eventKey?: string; audience?: NotificationAudi
 /** Every template matching the filters, all pages (174 rows at most today, 100 per page). */
 export async function fetchNotificationTemplates(q: TemplateListQuery = {}): Promise<NotificationTemplate[]> {
   return fetchAllPages((page) =>
-    unwrap<Paginated<NotificationTemplate>>(
+    unwrap(
       adminApi.GET("/v1/admin/notification-templates", {
         params: {
           query: compact({ event_key: q.eventKey, audience: q.audience, channel: q.channel, page, per_page: OPTIONS_PAGE }) as never,
@@ -2061,7 +2062,7 @@ export async function fetchNotificationTemplates(q: TemplateListQuery = {}): Pro
 }
 
 export async function fetchNotificationTemplate(id: number): Promise<NotificationTemplate> {
-  const body = await unwrap<DataEnvelope<NotificationTemplate>>(
+  const body = await unwrap(
     adminApi.GET("/v1/admin/notification-templates/{template}", { params: { path: { template: String(id) } } }),
   );
   return body.data;
@@ -2071,7 +2072,7 @@ export type TemplateUpdateInput = { subject?: string | null; body?: string; is_a
 
 /** 422 for unknown placeholders, a missing subject (push, in-app, e-mail) or a body over the channel's limit. */
 export async function updateNotificationTemplate(id: number, input: TemplateUpdateInput, version: number): Promise<NotificationTemplate> {
-  const body = await unwrap<DataEnvelope<NotificationTemplate>>(
+  const body = await unwrap(
     adminApi.PATCH("/v1/admin/notification-templates/{template}", {
       params: { path: { template: String(id) } },
       body: { ...input, version },
@@ -2089,7 +2090,7 @@ export type TemplatePreviewInput = { payload?: Record<string, SampleValue>; subj
 
 /** Renders the template (an unsaved draft of its own language when given) and its twin in the other language. */
 export async function previewNotificationTemplate(id: number, input: TemplatePreviewInput): Promise<TemplatePreview> {
-  const body = await unwrap<DataEnvelope<TemplatePreview>>(
+  const body = await unwrap(
     adminApi.POST("/v1/admin/notification-templates/{template}/preview", {
       params: { path: { template: String(id) } },
       body: input,
@@ -2102,6 +2103,6 @@ export async function previewNotificationTemplate(id: number, input: TemplatePre
 
 /** POST /public/zones/check: which zone covers a point (the API checks it again on save). */
 export async function checkZone(lat: number, lng: number): Promise<ZoneCheck> {
-  const body = await unwrap<DataEnvelope<ZoneCheck>>(adminApi.POST("/v1/public/zones/check", { body: { lat, lng } as never }));
+  const body = await unwrap(adminApi.POST("/v1/public/zones/check", { body: { lat, lng } as never }));
   return body.data;
 }

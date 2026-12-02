@@ -2,18 +2,32 @@
 
 import { hashKey, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { AdminApiError } from "./client";
 
 /*
  * Signed file links inside an answer (a case's attachments, a rating's photos: `url` with `url_expires_at`, valid 15
  * minutes) are read again BEFORE they expire, so a person who keeps a page open never meets a dead link (A7b §2.6, P5-Q95,
  * W0's "expires_at everywhere"). The refresh is a background poll of the page's own read (X-Background-Poll: 1): it is not
- * staff activity and a failed one leaves the page as it is. The link is never kept anywhere but the cached answer.
+ * staff activity. A read that fails for a passing reason (no connection, a server error, a rate limit) leaves the page as
+ * it is and is tried again shortly, also after the link has ended (the links come back with the first answer that
+ * arrives); a refusal (the session ended, the role or the record changed) is left to the page's own reads. The link is
+ * never kept anywhere but the cached answer.
  */
 
 /** How long before `url_expires_at` the answer is read again. The links are hidden 30 s before it (EXPIRY_MARGIN_MS). */
 export const LINK_REFRESH_LEAD_MS = 90_000;
 /** A read is never scheduled sooner than this, so an already short link cannot start a loop of reads. */
 const LINK_REFRESH_MIN_MS = 5_000;
+/** A failed read is tried again after this long while the link still has time left, */
+export const LINK_RETRY_MS = 15_000;
+/** and after this long once it has ended (nothing on the page depends on it any more). */
+export const LINK_RETRY_AFTER_END_MS = 60_000;
+
+/** A failure worth another try: no answer, a timeout, a rate limit or a server error. */
+function passing(error: unknown): boolean {
+  if (!(error instanceof AdminApiError)) return true;
+  return error.status === 0 || error.status === 408 || error.status === 429 || error.status >= 500;
+}
 
 /** The earliest expiry (ms) among the links that carry one, or null. */
 export function soonestExpiry(expiries: readonly (string | null | undefined)[]): number | null {
@@ -43,6 +57,7 @@ export function useFileLinkRefresh<T>(queryKey: QueryKey, poll: () => Promise<T>
     if (!enabled || soonest === null || typeof document === "undefined") return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let done = false;
+    let stopped = false;
 
     const refresh = async () => {
       if (done || document.visibilityState === "hidden") return;
@@ -50,8 +65,12 @@ export function useFileLinkRefresh<T>(queryKey: QueryKey, poll: () => Promise<T>
       const { queryKey: key, poll: read } = latest.current;
       try {
         queryClient.setQueryData(key, await read());
-      } catch {
-        // Left as it is: the link is not offered near its end and the person can ask for a new one.
+      } catch (error) {
+        // The page stays as it is (a link is not offered near its end). A passing failure is tried again; while the tab is
+        // hidden the try waits for it to be shown (onVisibility).
+        if (stopped || !passing(error)) return;
+        done = false;
+        timer = setTimeout(() => void refresh(), Date.now() < soonest ? LINK_RETRY_MS : LINK_RETRY_AFTER_END_MS);
       }
     };
     const dueIn = () => soonest - LINK_REFRESH_LEAD_MS - Date.now();
@@ -70,6 +89,7 @@ export function useFileLinkRefresh<T>(queryKey: QueryKey, poll: () => Promise<T>
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       done = true;
+      stopped = true;
       if (timer !== null) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };

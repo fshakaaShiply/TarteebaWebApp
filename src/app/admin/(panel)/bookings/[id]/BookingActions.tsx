@@ -757,7 +757,7 @@ export function RescheduleBookingDialog({
           {t("fullCanOverride")}
         </Notice>
       ) : code === "TERMS_CHANGED" || (mutation.error instanceof AdminApiError && mutation.error.code === "VALIDATION_FAILED") ? null : mutation.error instanceof AdminApiError && mutation.error.code === "RECOVERY_VISIT_LOCKED" ? (
-        <RecoveryLockedNotice error={mutation.error} booking={booking} />
+        <RecoveryLockedNotice reference={lockedCaseReference(mutation.error)} />
       ) : (
         <ActionError error={mutation.error} />
       )}
@@ -765,19 +765,25 @@ export function RescheduleBookingDialog({
   );
 }
 
+/** The case a 409 RECOVERY_VISIT_LOCKED names (`details.case_reference`), or null. */
+function lockedCaseReference(error: AdminApiError): string | null {
+  return typeof error.details.case_reference === "string" ? error.details.case_reference : null;
+}
+
 /**
  * 409 RECOVERY_VISIT_LOCKED {case_reference} (P5-Q127): a free make-up visit is not moved by staff. The message says what to
  * do instead (cancel it as a company decision, which reopens its case, and offer a new free visit from the case) and links
- * the case: by its id when the booking page lists it (`quality.cases`, complaints.manage), else in the inbox by its reference.
+ * the case in the inbox by its reference. The link asks for every status (`status=all`): booking the free visit resolved
+ * the case, so the inbox's default (the active statuses) would not list it. The booking page cannot link it by id, as its
+ * `quality.cases` are the cases about this booking, never the case it compensates (an earlier booking's).
+ * Also the A04 board's hand-off for a recovery card (no refusal there, so no reference: `reference` null).
  */
-function RecoveryLockedNotice({ error, booking }: { error: AdminApiError; booking: BookingDetail }) {
+export function RecoveryLockedNotice({ reference, alert = true }: { reference: string | null; alert?: boolean }) {
   const t = useTranslations("admin.bookings.reschedule");
   const { canAny } = useAdminSession();
-  const reference = typeof error.details.case_reference === "string" ? error.details.case_reference : null;
-  const known = reference ? booking.quality?.cases?.find((c) => c.reference === reference) : undefined;
-  const href = reference && canAny([...QUALITY_READ]) ? (known ? `${QUALITY_PATH}/${known.id}` : `${QUALITY_PATH}?q=${encodeURIComponent(reference)}`) : null;
+  const href = reference && canAny([...QUALITY_READ]) ? `${QUALITY_PATH}?q=${encodeURIComponent(reference)}&status=all` : null;
   return (
-    <Notice tone="warning" title={t("recoveryLockedTitle")} role="alert">
+    <Notice tone="warning" title={t("recoveryLockedTitle")} role={alert ? "alert" : undefined}>
       <p>{t("recoveryLockedBody")}</p>
       {reference && href && (
         <Link href={href} className="touch-target mt-1 inline-block w-fit font-bold">
@@ -838,7 +844,7 @@ function RescheduleTerms({
             {t("pendingBody")}
           </Notice>
         ) : error instanceof AdminApiError && error.code === "RECOVERY_VISIT_LOCKED" ? (
-          <RecoveryLockedNotice error={error} booking={booking} />
+          <RecoveryLockedNotice reference={lockedCaseReference(error)} />
         ) : (
           <Notice
             tone="danger"

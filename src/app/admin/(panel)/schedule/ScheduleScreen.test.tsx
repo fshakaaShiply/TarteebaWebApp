@@ -483,6 +483,41 @@ describe("A04 operations schedule", () => {
     expect(within(handoff).queryByRole("link")).not.toBeInTheDocument();
   });
 
+  // P5-Q127: a free make-up visit is never moved by staff, even confirmed and not started (the API refuses its reschedule).
+  it("says a confirmed free make-up visit dropped on another day can't be moved, and what to do instead", async () => {
+    api.fetchBooking.mockResolvedValue(
+      bookingDetail({ id: 9, reference: "TRB-K2M9QX", status: "confirmed", payment_status: "captured", kind: "recovery", visits: [{ ...bookingDetail().visits[0], id: 7, status: "worker_assigned" }] }),
+    );
+    renderWithProviders(<ScheduleScreen />, { permissions: [...MANAGER, "complaints.manage"] });
+    await screen.findByRole("columnheader", { name: "Morning · 10:00–14:00" });
+
+    dragTo(cardIn(rowOf("Maria S."), "TRB-K2M9QX"), cell(1, "2026-10-24", 1));
+    const handoff = await screen.findByRole("dialog", { name: "Move TRB-K2M9QX to another day or time" });
+    expect(await within(handoff).findByText("A free make-up visit can't be moved")).toBeInTheDocument();
+    expect(handoff).toHaveTextContent("Cancel it as a company decision (its case reopens) and offer a new free visit from the case.");
+    expect(handoff).not.toHaveTextContent("Only a confirmed booking");
+    expect(handoff).not.toHaveTextContent("Moving the appointment is a reschedule");
+    expect(within(handoff).getByRole("link", { name: "Open the booking" })).toHaveAttribute("href", "/admin/bookings/9");
+    expect(screen.queryByRole("dialog", { name: "Reschedule TRB-K2M9QX" })).not.toBeInTheDocument();
+    expect(api.previewReschedule).not.toHaveBeenCalled();
+    expect(api.validateMove).not.toHaveBeenCalled();
+  });
+
+  it("says it too from the Move dialog's \"Another day or time\"", async () => {
+    api.fetchBooking.mockResolvedValue(bookingDetail({ status: "confirmed", payment_status: "captured", kind: "recovery" }));
+    renderWithProviders(<ScheduleScreen />, { permissions: MANAGER, locale: "ar" });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "نقل TRB-R4RYSD" }));
+    const dialog = await screen.findByRole("dialog", { name: "نقل TRB-R4RYSD" });
+    await user.click(within(dialog).getByRole("radio", { name: /يوم أو وقت آخر/ }));
+    await user.click(within(dialog).getByRole("button", { name: "المتابعة إلى إعادة الجدولة" }));
+
+    const handoff = await screen.findByRole("dialog", { name: "نقل TRB-R4RYSD إلى يوم أو وقت آخر" });
+    expect(await within(handoff).findByText("لا يمكن نقل الزيارة التعويضية المجانية")).toBeInTheDocument();
+    expect(handoff).toHaveTextContent("ألغِها بقرار من الشركة (فيُعاد فتح حالتها)، ثم اعرض زيارة مجانية جديدة من الحالة.");
+    expect(handoff).not.toHaveTextContent("لا تُعاد جدولة إلا الحجوزات المؤكدة");
+  });
+
   it("explains why a request still pending confirmation can't be moved to another time", async () => {
     api.fetchBooking.mockResolvedValue(bookingDetail());
     renderWithProviders(<ScheduleScreen />, { permissions: MANAGER });

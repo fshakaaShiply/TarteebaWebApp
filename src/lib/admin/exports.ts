@@ -7,6 +7,7 @@ import { AdminApiError } from "./client";
 import { useAdminErrorMessage } from "./errors";
 import { useFinanceError } from "./finance/errors";
 import { createExport, fetchExport, fetchExportUrl } from "./finance/endpoints";
+import type { Ok, Schemas } from "./schemaTypes";
 
 /*
  * Exports (finance §5.4, A1b §3): the page asks for a file with POST /admin/exports (202, queued), the API writes it in
@@ -16,32 +17,17 @@ import { createExport, fetchExport, fetchExportUrl } from "./finance/endpoints";
  * also checks the permission to read the data itself (403 FORBIDDEN).
  */
 
-export type ExportFormat = "csv" | "xlsx" | "pdf";
-export type ExportStatus = "queued" | "running" | "ready" | "failed" | "expired";
+export type ExportFormat = Schemas["ExportFormat"];
+export type ExportStatus = Schemas["ExportStatus"];
 
-type Both = { ar: string; en: string };
+/** GET /admin/exports/{export} (typed by A7b): the same record the list and POST /admin/exports answer. */
+export type ExportRecord = Ok<"admin.reporting.exports.show">["data"];
 
-export type ExportRecord = {
-  id: number;
-  report: string;
-  report_label: Both;
-  format: ExportFormat;
-  status: ExportStatus;
-  status_label: Both;
-  row_count: number | null;
-  file_name: string | null;
-  size_bytes: number | null;
-  filters: Record<string, unknown>;
-  created_at: string | null;
-  finished_at: string | null;
-  expires_at: string | null;
-  failure_code: "too_large" | "internal_error" | "worker_lost" | null;
-};
-
-export type ExportUrl = { url: string; expires_at: string; file_name: string };
+/** GET /admin/exports/{export}/url: the 15-minute signed link to the file. */
+export type ExportUrl = Ok<"admin.reporting.exports.url">["data"];
 
 export const EXPORT_STATUSES = ["queued", "running", "ready", "failed", "expired"] as const satisfies readonly ExportStatus[];
-export const EXPORT_FAILURES = ["too_large", "internal_error", "worker_lost"] as const;
+export const EXPORT_FAILURES = ["too_large", "internal_error", "worker_lost"] as const satisfies readonly NonNullable<ExportRecord["failure_code"]>[];
 
 /** The nine reports and the formats each offers (A1b §3.2); the page shows only what the report supports. */
 export const EXPORT_REPORTS = {

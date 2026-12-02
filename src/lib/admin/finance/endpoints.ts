@@ -1,6 +1,7 @@
 import { adminApi, adminUpload, backgroundPoll, unwrap, type ReadOptions } from "../client";
 import type { AdminPaymentDetail, AdminRefundRow, DataEnvelope, Paginated } from "../types";
 import type { ExportRecord, ExportUrl } from "../exports";
+import type { Ok } from "../schemaTypes";
 import type { ItemDetail, ItemsPage, ResolveBody, RunDetail, RunsPage, SettlementFormat } from "./reconciliation";
 import type { WalletAdjustBody, WalletAdjustResult, WalletPage } from "./wallet";
 
@@ -111,7 +112,8 @@ export async function uploadSettlementRun(input: UploadRun): Promise<RunDetail> 
   return body.data;
 }
 
-export type ResolveResult = { data: ItemDetail; refund: AdminRefundRow | null };
+/** The item resolved and the refund it confirmed, recorded or reinstated (AdminRefundResource), else null. */
+export type ResolveResult = Ok<"admin.payment.reconciliation.items.resolve">;
 
 /**
  * Resolves one item (reconciliation.run; the three money codes also need refunds.create, 403 REFUND_PERMISSION_REQUIRED).
@@ -134,7 +136,8 @@ export async function reopenItem(id: number, note: string, version: number): Pro
   return body.data;
 }
 
-export type RecheckResult = { data: RunDetail; rechecked: number; auto_resolved: number };
+/** The run checked again, with how many open items were checked and how many resolved themselves. */
+export type RecheckResult = Ok<"admin.payment.reconciliation.runs.recheck">;
 
 export async function recheckRun(id: number): Promise<RecheckResult> {
   return unwrap(adminApi.POST("/v1/admin/reconciliation/runs/{run}/recheck", { params: { path: { run: id } } }));
@@ -186,7 +189,7 @@ export async function reinstateRefund(id: number, input: ReinstateBody, version:
   return body.data;
 }
 
-export type CreditNoteEmailResult = { status: "queued"; email: string; message: string };
+export type CreditNoteEmailResult = Ok<"admin.billing.credit-notes.email">["data"];
 
 /** Queues the credit note e-mail to the customer's own address (invoices.manage; 422 EMAIL_MISSING, 429). */
 export async function emailCreditNote(id: number): Promise<CreditNoteEmailResult> {

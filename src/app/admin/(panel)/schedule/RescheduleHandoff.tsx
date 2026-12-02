@@ -10,7 +10,7 @@ import { SUBSCRIPTIONS_READ } from "@/lib/admin/nav";
 import type { DragSource } from "@/lib/admin/schedule/board";
 import { useAdminSession } from "@/lib/admin/session";
 import { seriesMoveHref } from "@/lib/admin/subscriptions/handoff";
-import { RescheduleBookingDialog } from "../bookings/[id]/BookingActions";
+import { RecoveryLockedNotice, RescheduleBookingDialog } from "../bookings/[id]/BookingActions";
 import type { SeriesLink } from "./moveFlow";
 
 /*
@@ -27,6 +27,9 @@ import type { SeriesLink } from "./moveFlow";
  *
  * A drop on another cleaner's row at another time names a cleaner too: the reschedule moves only the time, so the
  * dialog says that cleaner is not added (`dropWorkerName`).
+ *
+ * A free make-up visit (booking kind recovery) is not moved by staff at all (P5-Q127): the dialog says so and what to do
+ * instead (cancel it as a company decision from the booking page, then offer a new free visit from its case).
  */
 export function RescheduleHandoff({
   source,
@@ -62,6 +65,9 @@ export function RescheduleHandoff({
   const loaded = detail.data?.subscription ?? null;
   const seriesLink: SeriesLink | null = subscription ?? (loaded ? { id: loaded.id, reference: loaded.reference } : null);
   const series = seriesLink !== null || (detail.data ? isSeriesVisit(detail.data) : false);
+  // A free make-up visit (kind recovery) is never moved by staff (409 RECOVERY_VISIT_LOCKED, P5-Q127), confirmed or not:
+  // say that and what to do instead, not that only a confirmed booking can be rescheduled.
+  const recovery = !series && detail.data?.kind === "recovery";
 
   if (!series && detail.data && availableActions(detail.data, can).has("reschedule")) {
     return (
@@ -100,7 +106,7 @@ export function RescheduleHandoff({
       open
       onOpenChange={(o) => !o && onClose()}
       title={t("title", { reference })}
-      description={checking ? undefined : series ? t("seriesBody") : t("body")}
+      description={checking || recovery ? undefined : series ? t("seriesBody") : t("body")}
       returnFocusTo={returnFocusTo}
       footer={
         <>
@@ -120,6 +126,9 @@ export function RescheduleHandoff({
         <LoadingBlock lines={2} />
       ) : readable && !series && detail.isError ? (
         <ErrorState error={detail.error} onRetry={() => void detail.refetch()} className="py-4" />
+      ) : recovery ? (
+        // The staff booking answer names no case (only a refused reschedule does), so none is linked; it is cancelled from the booking page.
+        <RecoveryLockedNotice reference={null} alert={false} />
       ) : (
         <>
           <Notice tone="info">{reason}</Notice>
