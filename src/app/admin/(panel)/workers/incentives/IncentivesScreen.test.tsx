@@ -32,6 +32,7 @@ vi.mock("next/navigation", async () => {
 
 const api = {
   fetchProposals: vi.fn(),
+  fetchProposal: vi.fn(),
   fetchAdjustments: vi.fn(),
   fetchPostings: vi.fn(),
   computeIncentives: vi.fn(),
@@ -49,6 +50,7 @@ const api = {
 };
 vi.mock("@/lib/admin/workforce/endpoints", () => ({
   fetchProposals: (...a: unknown[]) => api.fetchProposals(...a),
+  fetchProposal: (...a: unknown[]) => api.fetchProposal(...a),
   fetchAdjustments: (...a: unknown[]) => api.fetchAdjustments(...a),
   fetchPostings: (...a: unknown[]) => api.fetchPostings(...a),
   computeIncentives: (...a: unknown[]) => api.computeIncentives(...a),
@@ -484,6 +486,108 @@ describe("posting (final: Idempotency-Key, lines and total confirmed, adjustment
     await user.click(within(dialog).getByRole("button", { name: "Post" }));
     await waitFor(() => expect(api.postIncentive).toHaveBeenCalledTimes(2));
     expect(api.postIncentive.mock.calls[1].slice(0, 3)).toEqual([1, { expected_total_fils: 41000 }, 4]);
+  });
+
+  // One proposal's Post from its drawer: the dialog it opens.
+  const openSinglePost = async (user: ReturnType<typeof userEvent.setup>, locale: "en" | "ar" = "en") => {
+    await user.click(await screen.findByRole("button", { name: locale === "ar" ? /فتح حافز Maria S\./ : /Open the incentive of Maria S\./ }));
+    await user.click(within(screen.getByRole("dialog", { name: locale === "ar" ? /^حافز/ : /Incentive of/ })).getByRole("button", { name: locale === "ar" ? "ترحيل" : "Post" }));
+    return screen.findByRole("dialog", { name: locale === "ar" ? /^ترحيل حوافز/ : "Post the incentives of September 2026" });
+  };
+  const postedMaria = { ...maria, status: "posted" as const, version: 4, posting: { id: 7, reference: "INC-2026-09-02" } };
+
+  it("after STALE_VERSION renews to a copy that is already posted, it says so with its posting and asks for no confirmation (the API checks the version first)", async () => {
+    api.postIncentive.mockRejectedValueOnce(apiError(409, "STALE_VERSION", { current_version: 4 }));
+    open();
+    const user = userEvent.setup();
+    const dialog = await openSinglePost(user);
+    // Another HR user posted the month meanwhile: the page reads Maria as posted, version 4.
+    api.fetchProposals.mockResolvedValue(proposalsPage([postedMaria, siti, lakshmi, nirmala]));
+    await user.click(within(dialog).getByRole("button", { name: "Post" }));
+    expect(await within(dialog).findByText(/^This incentive has already been posted, in posting ⁦INC-2026-09-02⁩\. Nothing was posted twice\./)).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Open the posting" })).toHaveAttribute("href", "/admin/finance/incentive-postings/7");
+    expect(within(dialog).getByRole("button", { name: "Post" })).toBeDisabled();
+    expect(dialog).not.toHaveTextContent("confirm again");
+    expect(dialog).not.toHaveTextContent("Reading the latest version");
+    expect(dialog).not.toHaveTextContent("Total of 1 line");
+    expect(api.postIncentive).toHaveBeenCalledTimes(1);
+  });
+
+  it("after STALE_VERSION on the Approved list, reads the proposal itself once it left the list: a reopened one shows no line to post and no Post", async () => {
+    url.set("status=approved");
+    api.postIncentive.mockRejectedValueOnce(apiError(409, "STALE_VERSION", { current_version: 4 }));
+    open([maria, siti]);
+    const user = userEvent.setup();
+    const dialog = await openSinglePost(user);
+    // Maria was reopened meanwhile: she leaves the Approved list, and GET /incentives/proposals/1 answers her as proposed.
+    api.fetchProposals.mockResolvedValue(proposalsPage([siti]));
+    api.fetchProposal.mockResolvedValue({ ...maria, status: "proposed", approved: null, approved_fils: null, version: 4 });
+    await user.click(within(dialog).getByRole("button", { name: "Post" }));
+    expect(await within(dialog).findByText("This incentive was reopened and is proposed again, so it cannot be posted. Nothing was posted: approve it first, then post it.")).toBeInTheDocument();
+    expect(api.fetchProposal).toHaveBeenCalledWith(1);
+    expect(within(dialog).getByRole("button", { name: "Post" })).toBeDisabled();
+    // Her proposed amount (AED 350.00) is never offered as a line to post.
+    expect(dialog).not.toHaveTextContent("AED 350.00");
+    expect(dialog).not.toHaveTextContent("confirm again");
+    expect(api.postIncentive).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes a single post's INVALID_STATE as final: the version matched, so it says what the proposal is, waits for no new read, and Cancel closes", async () => {
+    api.postIncentive.mockRejectedValueOnce(apiError(409, "INVALID_STATE", { status: "posted", to: "posted" }));
+    open();
+    const user = userEvent.setup();
+    const dialog = await openSinglePost(user);
+    const reads = api.fetchProposals.mock.calls.length;
+    await user.click(within(dialog).getByRole("button", { name: "Post" }));
+    expect(await within(dialog).findByText("This incentive has already been posted. Nothing was posted twice.")).toBeInTheDocument();
+    // The page reads the same version again: nothing moves, and the dialog does not wait for it.
+    await waitFor(() => expect(api.fetchProposals.mock.calls.length).toBeGreaterThan(reads));
+    expect(dialog).not.toHaveTextContent("Reading the latest version");
+    expect(dialog).not.toHaveTextContent("confirm again");
+    expect(dialog).not.toHaveTextContent("Total of 1 line");
+    expect(within(dialog).getByRole("button", { name: "Post" })).toBeDisabled();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Post the incentives of September 2026" })).not.toBeInTheDocument());
+    expect(api.postIncentive).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a single post's INVALID_STATE final when the page then reads a new version, and links the posting it shows (Arabic)", async () => {
+    api.postIncentive.mockRejectedValueOnce(apiError(409, "INVALID_STATE", { status: "posted", to: "posted" }));
+    open([maria, siti], HR, "ar");
+    const user = userEvent.setup();
+    const dialog = await openSinglePost(user, "ar");
+    api.fetchProposals.mockResolvedValue(proposalsPage([postedMaria, siti]));
+    await user.click(within(dialog).getByRole("button", { name: "ترحيل" }));
+    expect(await within(dialog).findByText(/^رُحِّل هذا الحافز من قبل ضمن الترحيل ⁦INC-2026-09-02⁩، ولم يُرحَّل شيء مرتين\./)).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "فتح الترحيل" })).toHaveAttribute("href", "/admin/finance/incentive-postings/7");
+    expect(within(dialog).getByRole("button", { name: "ترحيل" })).toBeDisabled();
+    expect(api.postIncentive).toHaveBeenCalledTimes(1);
+    expect(consoleError.mock.calls.flat().join(" ")).not.toMatch(/MISSING_MESSAGE/);
+  });
+
+  it("after a lost answer, a proposal gone from the Approved list does not end the dialog: Post stays on and the held key replays the posting", async () => {
+    url.set("status=approved");
+    api.postIncentive
+      .mockRejectedValueOnce(new AdminApiError(0, { code: "NETWORK_ERROR", message: "", details: {} }))
+      .mockResolvedValueOnce(posting({ lines_count: 1, total_fils: 40000 }));
+    open([maria, siti]);
+    const user = userEvent.setup();
+    const dialog = await openSinglePost(user);
+    // The post was stored but its answer was lost: Maria is posted now and leaves the Approved list.
+    api.fetchProposals.mockResolvedValue(proposalsPage([siti]));
+    api.fetchProposal.mockResolvedValue({ ...maria, status: "posted", version: 4, posting: { id: 1, reference: "INC-2026-09-01" } });
+    await user.click(within(dialog).getByRole("button", { name: "Post" }));
+    expect(await within(dialog).findByText(/It is not known whether this was posted\. Post again: the same request is sent, so nothing is posted twice\./)).toBeInTheDocument();
+    await waitFor(() => expect(api.fetchProposal).toHaveBeenCalledWith(1));
+    expect(dialog).not.toHaveTextContent("Nothing was posted");
+    expect(dialog).not.toHaveTextContent("already been posted");
+    const again = within(dialog).getByRole("button", { name: "Post" });
+    expect(again).toBeEnabled();
+    await user.click(again);
+    await waitFor(() => expect(api.postIncentive).toHaveBeenCalledTimes(2));
+    // The same request with the same key: the API replays the posting it stored, and no second one is made.
+    expect(api.postIncentive.mock.calls[1]).toEqual(api.postIncentive.mock.calls[0]);
+    expect(await screen.findByText(/Posting ⁦INC-2026-09-01⁩ was made/)).toBeInTheDocument();
   });
 
   it("reads every open adjustment of the month for the post, not only the API's first page of 25", async () => {

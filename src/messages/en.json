@@ -8651,7 +8651,14 @@
         "downloadFile": "Download the file",
         "openPosting": "Open the posting",
         "singleNote": "Only this incentive is posted. The month's open adjustments stay open for a later posting.",
-        "gone": "This incentive is no longer in the list. Nothing was posted.",
+        "unknownOutcome": "It is not known whether this was posted. Post again: the same request is sent, so nothing is posted twice.",
+        "notPostable": {
+          "posted": "This incentive has already been posted. Nothing was posted twice.",
+          "postedIn": "This incentive has already been posted, in posting {reference}. Nothing was posted twice.",
+          "proposed": "This incentive was reopened and is proposed again, so it cannot be posted. Nothing was posted: approve it first, then post it.",
+          "rejected": "This incentive was rejected, so it cannot be posted. Nothing was posted.",
+          "other": "This incentive can no longer be posted. Nothing was posted: close this and check the list."
+        },
         "movedWaiting": "This incentive changed while you were working. Nothing was posted. Reading the latest version…",
         "movedRenewed": "This incentive changed while you were working. Nothing was posted. Check the amount below and confirm again."
       },

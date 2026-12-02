@@ -229,6 +229,11 @@ export const worker = (over: Partial<Worker> = {}): Worker => ({
   notes: null,
   shifts: [],
   upcoming_leaves: [],
+  // Sent on every WorkerResource (A5 §7, A7b §2.6); the photo link and its expiry are null without a photo.
+  week_minutes: 0,
+  rating: null,
+  photo_url: null,
+  photo_url_expires_at: null,
   version: 4,
   created_at: null,
   updated_at: null,

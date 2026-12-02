@@ -178,7 +178,8 @@ function WorkersTable() {
     {
       id: "weekHours",
       header: t("columns.weekHours"),
-      cell: (w) => (w.week_minutes === undefined ? <span className="text-sm text-ink-600">—</span> : <span className="font-latin text-sm">{t("hoursValue", { hours: hoursText(w.week_minutes) })}</span>),
+      // Sent on every row (WorkerResource.week_minutes): 0 for a week with nothing planned.
+      cell: (w) => <span className="font-latin text-sm">{t("hoursValue", { hours: hoursText(w.week_minutes) })}</span>,
     },
     {
       id: "rating",

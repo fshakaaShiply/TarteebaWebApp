@@ -36,7 +36,13 @@ vi.mock("@/lib/admin/workforce/endpoints", () => ({
 const consoleError = vi.spyOn(console, "error");
 const apiError = (status: number, code: string, details: Record<string, unknown> = {}) => new AdminApiError(status, { code, message: "", details });
 const jpeg = () => new File(["x"], "me.jpg", { type: "image/jpeg" });
-const withPhoto = worker({ photo_url: "https://files.test/p.jpg", photo: { url: "https://files.test/p.jpg", approved_at: "2026-10-01T08:00:00+00:00", approved_by: { id: 4, name: "Huda HR" } } });
+// A signed link with its expiry, as the API sends it (A7b §2.6): valid for the 15 minutes the tests run in.
+const photoEnds = new Date(Date.now() + 15 * 60_000).toISOString();
+const withPhoto = worker({
+  photo_url: "https://files.test/p.jpg",
+  photo_url_expires_at: photoEnds,
+  photo: { url: "https://files.test/p.jpg", url_expires_at: photoEnds, approved_at: "2026-10-01T08:00:00+00:00", approved_by: { id: 4, name: "Huda HR" } },
+});
 
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());

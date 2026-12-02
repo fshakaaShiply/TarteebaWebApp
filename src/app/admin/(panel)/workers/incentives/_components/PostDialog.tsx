@@ -1,16 +1,17 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button, Checkbox, Dialog, Notice, SignedFileLink } from "@/components/admin";
 import { AdminApiError } from "@/lib/admin/client";
 import { isolate } from "@/lib/admin/format";
-import { useIdempotencyKeys } from "@/lib/admin/idempotency";
-import { fetchPostingFile, postIncentive, postIncentives, type PostInput } from "@/lib/admin/workforce/endpoints";
+import { keepsIdempotencyKey, useIdempotencyKeys } from "@/lib/admin/idempotency";
+import { fetchPostingFile, fetchProposal, postIncentive, postIncentives, type PostInput } from "@/lib/admin/workforce/endpoints";
 import { useWorkforceError } from "@/lib/admin/workforce/errors";
 import { changedLineKeys, postLines, readIds, readTermsChanged, totalOf } from "@/lib/admin/workforce/incentives";
+import { workforceKeys } from "@/lib/admin/workforce/keys";
 import { useWorkforceText } from "@/lib/admin/workforce/text";
 import type { ExpectedLine, IncentiveAdjustment, IncentivePosting, IncentiveProposal } from "@/lib/admin/workforce/types";
 import { useSeenRecord } from "../../../finance/_components/useSeenRecord";
@@ -27,7 +28,14 @@ import { useIncentiveRefresh } from "./ProposalDialogs";
  *
  * One proposal's Post (`single`, from its drawer) uses its own route, POST /incentives/{proposal}/post: the proposal's
  * version is the If-Match and the total shown is `expected_total_fils`. The dialog works on a copy of the proposal
- * (useSeenRecord): after a 409 STALE_VERSION or INVALID_STATE it reads the proposal again and asks for a new confirmation.
+ * (useSeenRecord). The route checks the version before the status (PostIncentives), so:
+ *   - 409 STALE_VERSION: the proposal moved. The dialog reads it again (the page's row, or GET /incentives/proposals/{id}
+ *     when the page's list no longer holds it) and asks again only when the new copy is still approved; a copy that is
+ *     now posted, proposed or rejected says so and Post stays off.
+ *   - 409 INVALID_STATE {status, to}: the version matched, so reading again shows nothing new. It is final: the dialog
+ *     says what the proposal is now and Post stays off.
+ *   - an answer that never came (lost, 5xx): the outcome is unknown and the key is held, so Post stays on whatever the
+ *     list shows now. Sending the same request again replays a posting that was made, and never makes a second one.
  * The month's bulk route stays for the posting of the whole month, which mixes proposals and adjustments in one file.
  */
 export function PostDialog({
@@ -43,7 +51,7 @@ export function PostDialog({
   adjustments: IncentiveAdjustment[];
   /** One proposal's Post (from its drawer): that proposal only, and the dialog says the month's adjustments stay open. */
   single?: boolean;
-  /** With `single`: the proposal as the page holds it now (null once it left the list). */
+  /** With `single`: the proposal as the page holds it now (null once it left the page's list: the dialog then reads it). */
   live?: IncentiveProposal | null;
   onClose: () => void;
 }) {
@@ -57,9 +65,15 @@ export function PostDialog({
   const [override, setOverride] = useState<ExpectedLine[] | null>(null);
   const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
   const [posted, setPosted] = useState<IncentivePosting | null>(null);
-  const seen = useSeenRecord(live ?? proposals[0]);
-  const gone = single && live === null;
-  const stale = single && (seen.waiting || seen.renewed);
+  const first = proposals[0];
+  // The page's list follows its filter, page and sort: a proposal that left it (posted, reopened, moved on) is read here.
+  const own = useQuery({
+    queryKey: workforceKeys.proposal(first?.id ?? 0),
+    queryFn: () => fetchProposal(first.id),
+    enabled: single && live === null && first !== undefined,
+  });
+  const latest = single ? (live ?? own.data ?? null) : null;
+  const seen = useSeenRecord(latest ?? first);
   // One proposal's post acts on the copy the dialog holds (its version is the If-Match); the month's on what the page passed.
   const shown = single ? [seen.record] : proposals;
 
@@ -96,8 +110,8 @@ export function PostDialog({
     onError: (error) => {
       keys.settle(error);
       refresh();
-      if (single && error instanceof AdminApiError && (error.code === "STALE_VERSION" || error.code === "INVALID_STATE")) {
-        // The proposal moved (edited, reopened, already posted): read it again and show what is there now.
+      if (single && error instanceof AdminApiError && error.code === "STALE_VERSION") {
+        // The proposal moved (edited, reopened, posted elsewhere): read it again and show what is there now.
         seen.moved();
         setOverride(null);
         setChanged(new Set());
@@ -112,7 +126,14 @@ export function PostDialog({
   });
   const terms = post.error ? readTermsChanged(post.error) : null;
   const busy = post.error instanceof AdminApiError && post.error.code === "POSTING_BUSY";
+  // The last attempt may have been stored (lost answer, 5xx): its key is held, and sending it again replays the outcome.
+  const unknownOutcome = post.error !== null && keepsIdempotencyKey(post.error);
+  const refused = single && post.error instanceof AdminApiError && post.error.code === "INVALID_STATE" ? post.error : null;
   const badIds = post.error instanceof AdminApiError && (post.error.code === "PERIOD_MISMATCH" || post.error.code === "INVALID_STATE") ? readIds(post.error) : [];
+  // What stops one proposal's post: the API's INVALID_STATE (final, its version matched) or a renewed copy not approved.
+  const blocked: string | null = !single || unknownOutcome ? null : refused ? (typeof refused.details.status === "string" ? refused.details.status : "") : seen.record.status !== "approved" ? seen.record.status : null;
+  const stale = single && blocked === null && (seen.waiting || seen.renewed);
+  const postedIn = blocked === "posted" ? ((seen.record.status === "posted" ? seen.record.posting : null) ?? (latest?.status === "posted" ? latest.posting : null)) : null;
 
   if (posted) {
     return (
@@ -141,16 +162,30 @@ export function PostDialog({
           <Button variant="outline" onClick={onClose} disabled={post.isPending}>
             {t("cancel")}
           </Button>
-          <Button onClick={() => post.mutate()} loading={post.isPending} disabled={lines.length === 0 || gone || (single && seen.waiting)}>
+          <Button onClick={() => post.mutate()} loading={post.isPending} disabled={lines.length === 0 || blocked !== null || (single && seen.waiting)}>
             {busy ? t("tryAgain") : terms ? t("confirmNew") : t("confirm")}
           </Button>
         </>
       }
     >
-      <Notice tone="warning">{t("final")}</Notice>
-      {single && <p className="text-sm text-ink-600">{t("singleNote")}</p>}
-      {gone && <Notice tone="danger">{t("gone")}</Notice>}
-      {stale && !gone && <Notice tone="warning">{seen.renewed ? t("movedRenewed") : t("movedWaiting")}</Notice>}
+      {blocked !== null ? (
+        <Notice tone="danger">
+          {blocked === "posted" && postedIn ? t("notPostable.postedIn", { reference: isolate(postedIn.reference, "ltr") }) : t(`notPostable.${NOT_POSTABLE.includes(blocked) ? blocked : "other"}`)}
+          {postedIn && (
+            <>
+              {" "}
+              <Link href={`/admin/finance/incentive-postings/${postedIn.id}`} className="font-bold">
+                {t("openPosting")}
+              </Link>
+            </>
+          )}
+        </Notice>
+      ) : (
+        <Notice tone="warning">{t("final")}</Notice>
+      )}
+      {single && blocked === null && <p className="text-sm text-ink-600">{t("singleNote")}</p>}
+      {stale && <Notice tone="warning">{seen.renewed ? t("movedRenewed") : t("movedWaiting")}</Notice>}
+      {stale && seen.waiting && own.error && <Notice tone="danger">{describe(own.error)}</Notice>}
       {terms && (
         <Notice tone="warning" title={t("termsChangedTitle")}>
           {t("termsChanged", { total: wt.moneyText(terms.total) })}
@@ -178,17 +213,26 @@ export function PostDialog({
           ))}
         </fieldset>
       )}
-      <PostLines lines={lines} names={lineNames} changed={changed} />
+      {/* A proposal that cannot be posted has no line to post: its amount is not offered for confirmation. */}
+      {blocked === null && <PostLines lines={lines} names={lineNames} changed={changed} />}
       {busy && <Notice tone="warning">{describe(post.error)}</Notice>}
       {badIds.length > 0 && (
         <Notice tone="danger">
           {describe(post.error)} {t("badIds", { count: badIds.length })}
         </Notice>
       )}
-      {post.error && !terms && !busy && badIds.length === 0 && !stale && <Notice tone="danger">{describe(post.error)}</Notice>}
+      {post.error && !terms && !busy && badIds.length === 0 && !stale && !refused && (
+        <Notice tone="danger">
+          {describe(post.error)}
+          {unknownOutcome && ` ${t("unknownOutcome")}`}
+        </Notice>
+      )}
     </Dialog>
   );
 }
+
+/** The statuses `notPostable` words (IncentiveStatus but approved); anything else reads as `other`. */
+const NOT_POSTABLE: readonly string[] = ["posted", "proposed", "rejected"];
 
 /** The lines of a post, the incentives first and the adjustments after: each kind is named from its own list (their ids overlap). */
 function PostLines({ lines, names, changed }: { lines: readonly ExpectedLine[]; names: (kind: ExpectedLine["kind"]) => ReadonlyMap<number, string>; changed: ReadonlySet<string> }) {

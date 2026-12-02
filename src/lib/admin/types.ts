@@ -479,44 +479,21 @@ export type WorkerLeave = {
 export type LeaveSummary = Pick<WorkerLeave, "id" | "date_from" | "date_to" | "days" | "status">;
 
 /**
- * WorkerResource. With workers.view alone the API sends the basic profile: `phone` and `notes` are absent and
- * upcoming leave is LeaveSummary only (see WorkerResource::FULL_VIEW_PERMISSIONS).
+ * WorkerResource, from the generated schema (GET /admin/workers and GET /admin/workers/{worker} answer it). With
+ * workers.view alone the API sends the basic profile: `phone` and `notes` are absent and upcoming leave is LeaveSummary
+ * only (see WorkerResource::FULL_VIEW_PERMISSIONS). Phase 5 (A5 §7, A7b §2.6): the week's planned minutes, the rating,
+ * the approved photo's signed link with the instant it ends (`photo_url_expires_at`; on the profile also
+ * `photo.url_expires_at`: the answer is read again before it, P5-X65), and for workers.documents holders the document
+ * alert and the documents' summary.
+ *
+ * Only what the schema leaves loose (A7b §6) is narrowed here: `employment_status` and `services[].kind` (plain strings
+ * there) and `upcoming_leaves` (`unknown[]` or the summary). Every other field, the photo links among them, is the
+ * schema's own and required where the API always sends it, so a renamed or dropped field fails typecheck.
  */
-export type Worker = {
-  id: number;
-  ulid: string;
-  employee_no: string;
-  full_name: Translatable;
-  display_name: string;
-  phone?: string | null;
-  nationality: string | null;
-  languages: string[];
+export type Worker = Omit<Schemas["WorkerResource"], "employment_status" | "services" | "upcoming_leaves"> & {
   employment_status: EmploymentStatus;
-  hired_at: string | null;
-  home_zone_id: number;
-  home_zone?: ZoneRef;
-  can_live_out: boolean;
-  weekly_rest_day: number;
-  notes?: string | null;
-  skills?: Skill[];
   services?: WorkerServiceRef[];
-  shifts?: ShiftRow[];
-  on_leave_until?: string | null;
   upcoming_leaves?: (WorkerLeave | LeaveSummary)[];
-  // Phase 5 (A5 §7): the week's planned minutes, the rating, the approved photo, and for workers.documents holders the
-  // document alert and the documents' summary. `photo` is on the detail only.
-  week_minutes?: number;
-  rating?: { average: number; count: number } | null;
-  photo_url?: string | null;
-  /** When `photo_url` (a signed link, 15 minutes) ends; read the answer again before it (A7b §2.6, P5-X65). */
-  photo_url_expires_at?: string | null;
-  alert?: WorkerDocumentAlert | null;
-  alerts_count?: number;
-  photo?: { url: string | null; url_expires_at?: string | null; approved_at: string | null; approved_by: { id: number; name: string } | null } | null;
-  documents_summary?: { type: string; type_label: Translatable; expires_at: string | null; state: "valid" | "expiring" | "expired" | "no_expiry" }[];
-  version: number;
-  created_at: string | null;
-  updated_at: string | null;
 };
 
 export type WorkerDocumentAlert = {
