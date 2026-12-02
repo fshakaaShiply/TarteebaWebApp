@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminApiError } from "@/lib/admin/client";
 import { renderWithProviders } from "@/test/render";
 import { attendanceDay, document as workerDocument, stats, worker } from "@/test/workforceFixtures";
@@ -164,5 +164,47 @@ describe("A05 profile tabs by permission (P5-W41)", () => {
     expect(api.fetchWorkerStats).not.toHaveBeenCalled();
     await user.click(screen.getByRole("tab", { name: "Performance & incentives" }));
     await waitFor(() => expect(api.fetchWorkerStats).toHaveBeenCalledWith(3, "2026-10-01", "2026-10-23"));
+  });
+});
+
+describe("A05 profile photo link (signed for 15 minutes, photo.url_expires_at)", () => {
+  const minutes = (n: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(n * 60_000);
+    });
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+  afterEach(() => vi.useRealTimers());
+
+  const profile = (url: string, expiresInMinutes: number, over: Partial<ReturnType<typeof worker>> = {}) => {
+    const expires = new Date(Date.now() + expiresInMinutes * 60_000).toISOString();
+    return worker({ photo_url: url, photo_url_expires_at: expires, photo: { url, url_expires_at: expires, approved_at: "2026-10-01T08:00:00+00:00", approved_by: { id: 4, name: "Huda HR" } }, ...over });
+  };
+
+  it("reads the profile again before the link ends as a background poll and shows the new photo, keeping the profile the tabs hold", async () => {
+    api.fetchWorker.mockResolvedValue(profile("https://files.test/p.jpg?sig=1", 4));
+    renderWithProviders(<WorkerDetailScreen id="3" />, { permissions: ["workers.view"] });
+    await waitFor(() => expect(window.document.querySelector("img")).toHaveAttribute("src", "https://files.test/p.jpg?sig=1"));
+    expect(api.fetchWorker).toHaveBeenCalledTimes(1);
+
+    api.fetchWorker.mockResolvedValue(profile("https://files.test/p.jpg?sig=2", 19));
+    await minutes(3);
+    await waitFor(() => expect(api.fetchWorker).toHaveBeenCalledTimes(2));
+    expect(api.fetchWorker).toHaveBeenLastCalledWith(3, { background: true });
+    await waitFor(() => expect(window.document.querySelector("img")).toHaveAttribute("src", "https://files.test/p.jpg?sig=2"));
+  });
+
+  it("replaces the whole profile when it moved on meanwhile (another version)", async () => {
+    api.fetchWorker.mockResolvedValue(profile("https://files.test/p.jpg?sig=1", 4));
+    renderWithProviders(<WorkerDetailScreen id="3" />, { permissions: ["workers.view"] });
+    await screen.findByRole("heading", { level: 1, name: /Maria S\./ });
+    api.fetchWorker.mockResolvedValue(profile("https://files.test/p.jpg?sig=2", 19, { version: 5, display_name: "Maria Santos" }));
+    await minutes(3);
+    expect(await screen.findByRole("heading", { level: 1, name: /Maria Santos/ })).toBeInTheDocument();
+  });
+
+  it("does not show a link that has ended", () => {
+    const ended = new Date(Date.now() - 60_000).toISOString();
+    renderWithProviders(<WorkerPhotoCard worker={worker({ photo_url: "https://files.test/p.jpg", photo_url_expires_at: ended, photo: { url: "https://files.test/p.jpg", url_expires_at: ended, approved_at: null, approved_by: null } })} />, { permissions: ["workers.view"] });
+    expect(window.document.querySelector("img")).toBeNull();
   });
 });

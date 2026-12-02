@@ -1,14 +1,17 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { ButtonLink, Card, ErrorState, LoadingBlock, PageHeader, StatusBadge, TabPanel, Tabs } from "@/components/admin";
 import { AdminApiError } from "@/lib/admin/client";
 import { fetchWorker } from "@/lib/admin/endpoints";
+import { useFileLinkRefresh } from "@/lib/admin/fileLinks";
 import { adminKeys } from "@/lib/admin/keys";
 import { useAdminSession } from "@/lib/admin/session";
+import type { Worker } from "@/lib/admin/types";
+import { photoExpiry, withFreshPhoto } from "@/lib/admin/workforce/photos";
 import { RequirePermission } from "../../../_components/RequirePermission";
 import { useZoneName } from "../../_ops/options";
 import { employmentTone, useOpsText } from "../../_ops/opsText";
@@ -75,7 +78,15 @@ function WorkerDetail({ id, tabs, initialTab }: { id: number | null; tabs: reado
     setTab(next);
     setVisited((previous) => (previous.has(next) ? previous : new Set(previous).add(next)));
   };
+  const queryClient = useQueryClient();
   const query = useQuery({ queryKey: adminKeys.worker(id ?? 0), queryFn: () => fetchWorker(id as number), enabled: id !== null });
+  // The photo link ends after 15 minutes (photo_url_expires_at): the profile is read again before then, replacing only the links.
+  useFileLinkRefresh(
+    adminKeys.worker(id ?? 0),
+    async () => withFreshPhoto(queryClient.getQueryData<Worker>(adminKeys.worker(id ?? 0)), await fetchWorker(id as number, { background: true })),
+    [query.data ? photoExpiry(query.data) : null],
+    id !== null && query.isSuccess,
+  );
 
   if (id === null) {
     return (

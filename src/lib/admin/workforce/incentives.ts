@@ -127,11 +127,6 @@ export function canApproveAsProposed(p: Pick<IncentiveProposal, "status" | "metr
   return canApprove(p) && p.proposed_fils >= 1;
 }
 
-/** The row of one worker in a proposals page searched by her employee number (the search also matches names and longer numbers). */
-export function findWorkerProposal<T extends Pick<IncentiveProposal, "worker">>(rows: readonly T[], workerId: number): T | null {
-  return rows.find((p) => p.worker.id === workerId) ?? null;
-}
-
 /** Every page of a list, up to `maxPages` (the post takes at most `max_bulk` 500 adjustments: 5 pages of 100). */
 export async function readAllPages<T>(
   fetchPage: (page: number) => Promise<{ data: T[]; meta: { last_page: number; total: number } }>,

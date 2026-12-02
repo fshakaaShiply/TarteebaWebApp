@@ -31,6 +31,7 @@ export function WorkerAttendanceTab({ worker }: { worker: Worker }) {
   const query = useQuery({ queryKey: workforceKeys.attendanceMonth(worker.id, month), queryFn: () => fetchWorkerAttendance(worker.id, month) });
   const days = query.data?.data;
   const meta = query.data?.meta;
+  const recordable = meta ? { min: meta.min_date, max: meta.max_date } : null;
   const live = (day: AttendanceDay): AttendanceDay | null => (days ? (days.find((d) => d.date === day.date) ?? null) : day);
 
   const columns: Column<AttendanceDay>[] = [
@@ -138,7 +139,7 @@ export function WorkerAttendanceTab({ worker }: { worker: Worker }) {
         empty={<EmptyState title={t("empty")} />}
         minWidth={900}
       />
-      {dialog?.kind === "edit" && <AttendanceDialog day={dialog.day} live={live(dialog.day)} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "edit" && <AttendanceDialog day={dialog.day} live={live(dialog.day)} recordable={recordable} onClose={() => setDialog(null)} />}
       {dialog?.kind === "revert" && <RevertAttendanceDialog day={dialog.day} live={live(dialog.day)} onClose={() => setDialog(null)} />}
     </Card>
   );

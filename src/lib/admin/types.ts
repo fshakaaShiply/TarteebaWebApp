@@ -508,9 +508,11 @@ export type Worker = {
   week_minutes?: number;
   rating?: { average: number; count: number } | null;
   photo_url?: string | null;
+  /** When `photo_url` (a signed link, 15 minutes) ends; read the answer again before it (A7b §2.6, P5-X65). */
+  photo_url_expires_at?: string | null;
   alert?: WorkerDocumentAlert | null;
   alerts_count?: number;
-  photo?: { url: string | null; approved_at: string | null; approved_by: { id: number; name: string } | null } | null;
+  photo?: { url: string | null; url_expires_at?: string | null; approved_at: string | null; approved_by: { id: number; name: string } | null } | null;
   documents_summary?: { type: string; type_label: Translatable; expires_at: string | null; state: "valid" | "expiring" | "expired" | "no_expiry" }[];
   version: number;
   created_at: string | null;

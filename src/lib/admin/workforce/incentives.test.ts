@@ -12,7 +12,6 @@ import {
   currentPeriod,
   decimalToInt,
   emptyRuleForm,
-  findWorkerProposal,
   hoursInput,
   hoursText,
   isClosedPeriod,
@@ -88,11 +87,6 @@ describe("reading lists whole", () => {
     expect(capped.total).toBe(6);
   });
 
-  it("picks one worker's row from a search that also matched others", () => {
-    const rows = [proposal({ id: 1, worker: { ...proposal().worker, id: 30, employee_no: "DEMO-W010" } }), proposal({ id: 2 })];
-    expect(findWorkerProposal(rows, 3)?.id).toBe(2);
-    expect(findWorkerProposal(rows, 99)).toBeNull();
-  });
 });
 
 describe("figures", () => {

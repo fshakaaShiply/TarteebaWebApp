@@ -26,6 +26,7 @@ import {
   fetchWorkerDocuments,
   fetchWorkerStats,
   notifyWaitlistEntry,
+  postIncentive,
   postIncentives,
   previewRule,
   recomputeProposal,
@@ -160,6 +161,8 @@ describe("A05 incentive endpoints", () => {
   it("lists proposals of a month with statuses as an array and empty filters left out", async () => {
     await fetchProposals({ period: "2026-10", status: ["proposed", "approved"], search: " ma ", sort: "amount", page: 2, perPage: 25 });
     expect(last().options).toEqual({ params: { query: { period: "2026-10", search: "ma", sort: "amount", page: 2, per_page: 25, "status[]": ["proposed", "approved"] } } });
+    await fetchProposals({ period: "2026-10", workerId: 7 });
+    expect(last().options).toEqual({ params: { query: { period: "2026-10", worker_id: 7 } } });
     await fetchProposals({ period: "2026-10" });
     expect(last().options).toEqual({ params: { query: { period: "2026-10" } } });
   });
@@ -205,6 +208,15 @@ describe("A05 incentive endpoints", () => {
     };
     await postIncentives(input, KEY);
     expect(last()).toEqual({ method: "POST", path: "/v1/admin/incentives/post", options: { body: input, headers: { "Idempotency-Key": KEY } } });
+  });
+
+  it("posts one proposal on its own route with If-Match, the expected total and a key (P5-W98)", async () => {
+    await postIncentive(5, { expected_total_fils: 40000 }, 3, KEY);
+    expect(last()).toEqual({
+      method: "POST",
+      path: "/v1/admin/incentives/{proposal}/post",
+      options: { params: { path: { proposal: 5 } }, body: { expected_total_fils: 40000 }, headers: { "If-Match": "3", "Idempotency-Key": KEY } },
+    });
   });
 
   it("adds an adjustment with a key, lists them by month and status, and deletes an open one with If-Match", async () => {

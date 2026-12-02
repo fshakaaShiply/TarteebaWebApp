@@ -787,9 +787,11 @@ export type WorkerListQuery = {
   alert?: "documents";
 };
 
-export async function fetchWorkers(q: WorkerListQuery): Promise<Paginated<Worker>> {
+export async function fetchWorkers(q: WorkerListQuery, opts: ReadOptions = {}): Promise<Paginated<Worker>> {
   return unwrap<Paginated<Worker>>(
     adminApi.GET("/v1/admin/workers", {
+      // Only a timer-driven read carries the header (the photo links' refresh): a plain read sends none.
+      ...(opts.background ? { headers: backgroundPoll(true) } : {}),
       params: {
         query: compact({
           page: q.page,
@@ -810,8 +812,8 @@ export async function fetchAllWorkers(): Promise<Worker[]> {
   return fetchAllPages((page) => fetchWorkers({ page, perPage: OPTIONS_PAGE }));
 }
 
-export async function fetchWorker(id: number): Promise<Worker> {
-  const body = await unwrap<DataEnvelope<Worker>>(adminApi.GET("/v1/admin/workers/{worker}", { params: { path: { worker: id } } }));
+export async function fetchWorker(id: number, opts: ReadOptions = {}): Promise<Worker> {
+  const body = await unwrap<DataEnvelope<Worker>>(adminApi.GET("/v1/admin/workers/{worker}", { params: { path: { worker: id } }, ...(opts.background ? { headers: backgroundPoll(true) } : {}) }));
   return body.data;
 }
 

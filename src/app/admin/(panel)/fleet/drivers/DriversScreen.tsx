@@ -28,9 +28,11 @@ import { applyFieldErrors } from "@/lib/admin/errors";
 import { useDebouncedValue } from "@/lib/admin/hooks";
 import { adminKeys } from "@/lib/admin/keys";
 import { DRIVER_STATUSES, driverFormSchema, driverToFormValues, type DriverPayload } from "@/lib/admin/ops/fleet";
+import type { FilterSpec } from "@/lib/admin/finance/filters";
 import { useAdminSession } from "@/lib/admin/session";
 import type { Driver, DriverStatus } from "@/lib/admin/types";
 import { RequirePermission } from "../../../_components/RequirePermission";
+import { useUrlFilters } from "../../finance/_components/useUrlFilters";
 import { EditorShell, FormErrorNotice, StaleDialog } from "../../catalog/_components/CatalogFields";
 import { ExpiryDate } from "../../_ops/OpsFields";
 import { useOpsInvalidate } from "../../_ops/invalidate";
@@ -38,6 +40,8 @@ import { useDriverCandidates } from "../../_ops/options";
 import { driverTone, useOpsFieldError, useOpsText } from "../../_ops/opsText";
 
 const PER_PAGE = 25;
+/** The list's filters live in the page URL: the overview's and the bell's links open it already searched (`?search=`). */
+const DRIVER_FILTERS = { search: { kind: "text", max: 100 }, status: { kind: "enum", values: DRIVER_STATUSES } } as const satisfies FilterSpec;
 
 /** "•••• 0001": the licence number is never shown in full (DriverResource sends at most its last four characters). */
 function MaskedLicence({ last4 }: { last4: string }) {
@@ -78,17 +82,12 @@ export function DriversScreen() {
 function DriversTable({ onEdit }: { onEdit: (driver: Driver) => void }) {
   const t = useTranslations("admin.fleet.drivers");
   const text = useOpsText();
-  const [filters, setFilters] = useState({ search: "", status: "" });
-  const [page, setPage] = useState(1);
+  const { filters, set, setPage, reset, filtered } = useUrlFilters(DRIVER_FILTERS);
   const search = useDebouncedValue(filters.search.trim(), 300);
-  const setFilter = (name: keyof typeof filters, value: string) => {
-    setFilters((f) => ({ ...f, [name]: value }));
-    setPage(1);
-  };
 
   const list = useQuery({
-    queryKey: adminKeys.driverList({ page, search, status: filters.status }),
-    queryFn: () => fetchDrivers({ page, perPage: PER_PAGE, search, status: filters.status as DriverStatus | "" }),
+    queryKey: adminKeys.driverList({ page: filters.page, search, status: filters.status }),
+    queryFn: () => fetchDrivers({ page: filters.page, perPage: PER_PAGE, search, status: filters.status as DriverStatus | "" }),
     placeholderData: keepPreviousData,
   });
 
@@ -167,23 +166,15 @@ function DriversTable({ onEdit }: { onEdit: (driver: Driver) => void }) {
     },
   ];
 
-  const filtered = filters.search !== "" || filters.status !== "";
-
   return (
     <Card>
-      <FilterBar
-        canReset={filtered}
-        onReset={() => {
-          setFilters({ search: "", status: "" });
-          setPage(1);
-        }}
-      >
-        <SearchField label={t("filters.search")} placeholder={t("filters.searchPlaceholder")} value={filters.search} onChange={(v) => setFilter("search", v)} />
+      <FilterBar canReset={filtered} onReset={reset}>
+        <SearchField label={t("filters.search")} placeholder={t("filters.searchPlaceholder")} value={filters.search} onChange={(v) => set({ search: v })} />
         <Select
           label={t("filters.status")}
           placeholder={t("filters.allStatuses")}
           value={filters.status}
-          onChange={(e) => setFilter("status", e.target.value)}
+          onChange={(e) => set({ status: e.target.value })}
           options={DRIVER_STATUSES.map((s) => ({ value: s, label: text.driverStatus(s) }))}
           containerClassName="min-w-[150px]"
         />

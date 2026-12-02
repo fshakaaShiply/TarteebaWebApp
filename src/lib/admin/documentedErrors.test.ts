@@ -3,9 +3,12 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import ar from "@/messages/ar.json";
 import en from "@/messages/en.json";
+import { CUSTOMER_ERROR_CODES } from "./customers/errors";
 import { CODE_MESSAGES } from "./errors";
 import { FINANCE_ERROR_CODES } from "./finance/errors";
+import { LEGAL_ERROR_CODES } from "./legal/errors";
 import { QUALITY_ERROR_CODES } from "./quality/errors";
+import { WAITLIST_ERROR_CODES, WORKFORCE_ERROR_CODES } from "./workforce/errors";
 
 /*
  * A7b §1.1 documents the error codes of every Phase 5 route in openapi.json. This walks the generated schema (the copy of
@@ -36,6 +39,11 @@ function get(messages: unknown, path: string): unknown {
 }
 
 const SCREENS: { name: string; prefixes: string[]; own: readonly string[]; ownNamespace: string }[] = [
+  // W5b: the customers, privacy, workforce, waitlist and fleet screens (A7b §1.1: Customers and privacy, Workforce, Waitlist).
+  { name: "A07 customers and privacy", prefixes: ["admin.identity.customers.", "admin.identity.privacy-requests."], own: CUSTOMER_ERROR_CODES, ownNamespace: "admin.customers.errors" },
+  { name: "A07 legal pages and FAQ", prefixes: ["admin.settings.pages.", "admin.settings.faq."], own: LEGAL_ERROR_CODES, ownNamespace: "admin.legal.errors" },
+  { name: "A05 workforce", prefixes: ["admin.workforce."], own: WORKFORCE_ERROR_CODES, ownNamespace: "admin.workers.errors" },
+  { name: "A04 waitlist", prefixes: ["admin.scheduling.waitlist."], own: WAITLIST_ERROR_CODES, ownNamespace: "admin.waitlist.errors" },
   { name: "A09 finance", prefixes: ["admin.payment.", "admin.billing.", "admin.reporting.exports."], own: FINANCE_ERROR_CODES, ownNamespace: "admin.finance.errors" },
   { name: "A10 quality", prefixes: ["admin.quality."], own: QUALITY_ERROR_CODES, ownNamespace: "admin.quality.errors" },
   { name: "A11 settings", prefixes: ["admin.settings.update"], own: [], ownNamespace: "admin.errors" },
@@ -51,6 +59,8 @@ const SCREENS: { name: string; prefixes: string[]; own: readonly string[]; ownNa
 const OWN_COMPONENT: Record<string, string> = {
   RECOVERY_VISIT_LOCKED: "admin.bookings.reschedule.recoveryLockedBody",
   INVALID_STATE: "admin.errors.invalidState",
+  // The manual booking's phone lookup (GET /admin/customers/lookup) words the countries served itself.
+  PHONE_COUNTRY_NOT_SUPPORTED: "admin.manual.phoneCountry",
   RATE_LIMITED: "admin.errors.rateLimited",
 };
 

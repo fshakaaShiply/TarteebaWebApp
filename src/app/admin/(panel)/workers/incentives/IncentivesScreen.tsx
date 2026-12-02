@@ -355,7 +355,7 @@ function ProposalsPanel({
       {action === "reject" && <BulkRejectDialog proposals={proposed} onClose={() => { setAction(null); clearSelection(); }} />}
       {action === "post" && <PostDialog period={period} proposals={approved} adjustments={openAdjustments} onClose={() => { setAction(null); clearSelection(); }} />}
       {/* One proposal's Post posts that proposal only: the month's open adjustments wait for a posting HR chooses them in. */}
-      {postOne && <PostDialog period={period} proposals={[postOne]} adjustments={[]} single onClose={() => setPostOne(null)} />}
+      {postOne && <PostDialog period={period} proposals={[postOne]} adjustments={[]} single live={(rows ?? []).find((p) => p.id === postOne.id) ?? null} onClose={() => setPostOne(null)} />}
     </>
   );
 }

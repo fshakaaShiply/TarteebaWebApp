@@ -87,7 +87,8 @@ describe("A05 performance and incentives tab (workforce §5.5)", () => {
     await screen.findByText("31 · 124 h");
     expect(api.fetchWorkerStats).toHaveBeenCalledWith(3, "2026-10-01", "2026-10-23");
     expect(await screen.findByText("Proposed incentive for September 2026")).toBeInTheDocument();
-    expect(api.fetchProposals).toHaveBeenCalledWith({ period: "2026-09", search: "DEMO-W01", perPage: 100 });
+    // The API filters by worker id (P5-W100): no text search by employee number, no page of 100 to look through.
+    expect(api.fetchProposals).toHaveBeenCalledWith({ period: "2026-09", workerId: 3 });
     expect(await screen.findByRole("button", { name: "Approve" })).toBeEnabled();
     // Another period for the figures does not move the card to another month.
     const u = user();
@@ -98,7 +99,23 @@ describe("A05 performance and incentives tab (workforce §5.5)", () => {
     expect(screen.getByRole("link", { name: "Open the month" })).toHaveAttribute("href", "/admin/workers/incentives?period=2026-09");
   });
 
-  it("takes her own row from a search that matched others, and says when the month has no proposal for her yet", async () => {
+  it("shows the proposal waiting for a decision that the stats carry, whatever period the figures show (P5-W101)", async () => {
+    api.fetchWorkerStats.mockImplementation(async (_id: number, from: string, to: string) =>
+      stats({ period: { from, to }, incentive: null, incentive_pending: { proposal_id: 41, period_start: "2026-09-01", status: "proposed", proposed_fils: 35000, approved_fils: null } }),
+    );
+    open();
+    const notice = (await screen.findByText("An incentive is waiting for a decision")).closest("[role]")!;
+    expect(notice).toHaveTextContent(/The proposed incentive for September 2026 is .*AED 350.00.*./);
+    expect(within(notice as HTMLElement).getByRole("link", { name: "Open the month" })).toHaveAttribute("href", "/admin/workers/incentives?period=2026-09");
+  });
+
+  it("says nothing about a pending incentive when the stats carry none", async () => {
+    open();
+    await screen.findByText("31 · 124 h");
+    expect(screen.queryByText("An incentive is waiting for a decision")).not.toBeInTheDocument();
+  });
+
+  it("says when the month has no proposal for her yet, and never shows another worker's row", async () => {
     const other = proposal({ id: 50, worker: { ...proposal().worker, id: 30, employee_no: "DEMO-W010", display_name: "Other W." }, proposed_fils: 99000 });
     month(other);
     const { unmount } = open();

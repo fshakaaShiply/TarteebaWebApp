@@ -34,9 +34,11 @@ import {
   vehicleToFormValues,
   type VehiclePayload,
 } from "@/lib/admin/ops/fleet";
+import type { FilterSpec } from "@/lib/admin/finance/filters";
 import { useAdminSession } from "@/lib/admin/session";
 import type { Vehicle, VehicleStatus } from "@/lib/admin/types";
 import { RequirePermission } from "../../../_components/RequirePermission";
+import { useUrlFilters } from "../../finance/_components/useUrlFilters";
 import { AsyncOptionsSelect, EditorShell, FormErrorNotice, StaleDialog } from "../../catalog/_components/CatalogFields";
 import { ExpiryDate } from "../../_ops/OpsFields";
 import { ShortfallDialog, useShortfallGuard } from "../../_ops/Shortfall";
@@ -45,6 +47,11 @@ import { useChoiceOptions, useDriverOptions, useZoneChoices, useZoneName } from 
 import { useOpsFieldError, useOpsText, vehicleTone } from "../../_ops/opsText";
 
 const PER_PAGE = 25;
+/**
+ * The list's filters live in the page URL, so a link from the overview or the bell (`?search=` with a plate number)
+ * opens it already searched, and a filtered list can be bookmarked.
+ */
+const VEHICLE_FILTERS = { search: { kind: "text", max: 100 }, status: { kind: "enum", values: VEHICLE_STATUSES }, zone: { kind: "id" } } as const satisfies FilterSpec;
 
 /**
  * A06 vehicles (spec §6.8): seats, zone, usual driver, insurance and registration expiry ("expires soon" within 30
@@ -80,19 +87,14 @@ function VehiclesTable({ onEdit }: { onEdit?: (vehicle: Vehicle) => void }) {
   const zones = useZoneChoices();
   const choiceOptions = useChoiceOptions();
   const zoneName = useZoneName();
-  const [filters, setFilters] = useState({ search: "", status: "", zone: "" });
-  const [page, setPage] = useState(1);
+  const { filters, set, setPage, reset, filtered } = useUrlFilters(VEHICLE_FILTERS);
   const search = useDebouncedValue(filters.search.trim(), 300);
-  const setFilter = (name: keyof typeof filters, value: string) => {
-    setFilters((f) => ({ ...f, [name]: value }));
-    setPage(1);
-  };
 
   const list = useQuery({
-    queryKey: adminKeys.vehicleList({ page, search, status: filters.status, zone: filters.zone }),
+    queryKey: adminKeys.vehicleList({ page: filters.page, search, status: filters.status, zone: filters.zone }),
     queryFn: () =>
       fetchVehicles({
-        page,
+        page: filters.page,
         perPage: PER_PAGE,
         search,
         status: filters.status as VehicleStatus | "",
@@ -155,23 +157,15 @@ function VehiclesTable({ onEdit }: { onEdit?: (vehicle: Vehicle) => void }) {
       : []),
   ];
 
-  const filtered = Object.values(filters).some((v) => v !== "");
-
   return (
     <Card>
-      <FilterBar
-        canReset={filtered}
-        onReset={() => {
-          setFilters({ search: "", status: "", zone: "" });
-          setPage(1);
-        }}
-      >
-        <SearchField label={t("filters.search")} placeholder={t("filters.searchPlaceholder")} value={filters.search} onChange={(v) => setFilter("search", v)} />
+      <FilterBar canReset={filtered} onReset={reset}>
+        <SearchField label={t("filters.search")} placeholder={t("filters.searchPlaceholder")} value={filters.search} onChange={(v) => set({ search: v })} />
         <Select
           label={t("filters.status")}
           placeholder={t("filters.allStatuses")}
           value={filters.status}
-          onChange={(e) => setFilter("status", e.target.value)}
+          onChange={(e) => set({ status: e.target.value })}
           options={VEHICLE_STATUSES.map((s) => ({ value: s, label: text.vehicleStatus(s) }))}
           containerClassName="min-w-[150px]"
         />
@@ -179,7 +173,7 @@ function VehiclesTable({ onEdit }: { onEdit?: (vehicle: Vehicle) => void }) {
           label={t("filters.zone")}
           placeholder={t("filters.allZones")}
           value={filters.zone}
-          onChange={(e) => setFilter("zone", e.target.value)}
+          onChange={(e) => set({ zone: e.target.value })}
           options={choiceOptions(zones.data)}
           containerClassName="min-w-[170px]"
         />

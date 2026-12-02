@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Worker } from "@/lib/admin/types";
 import { renderWithProviders } from "@/test/render";
 import { worker } from "@/test/workforceFixtures";
@@ -115,5 +115,53 @@ describe("A05 workers list, Phase 5 columns (workforce §7.1)", () => {
     expect(rowOf("Maria S.")).toHaveTextContent("تنتهي خلال 21 يومًا");
     expect(rowOf("Siti R.")).toHaveTextContent("جواز السفر: منتهية");
     expect(consoleError.mock.calls.flat().join(" ")).not.toMatch(/MISSING_MESSAGE/);
+  });
+});
+
+describe("the cleaners' photos (signed links of 15 minutes, photo_url_expires_at)", () => {
+  const minutes = (n: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(n * 60_000);
+    });
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+  afterEach(() => vi.useRealTimers());
+
+  it("reads the list again as a background poll before the earliest photo link ends, and shows the new link", async () => {
+    const soon = new Date(Date.now() + 5 * 60_000).toISOString();
+    const later = new Date(Date.now() + 20 * 60_000).toISOString();
+    api.fetchWorkers.mockResolvedValue(page([{ ...maria, photo_url_expires_at: soon }, siti]));
+    renderWithProviders(<WorkersScreen />, { permissions: ["workers.view"] });
+    await screen.findByText("Maria S.");
+    expect(rowOf("Maria S.").querySelector("img")).toHaveAttribute("src", "https://files.test/photo.jpg?sig=1");
+    expect(api.fetchWorkers).toHaveBeenCalledTimes(1);
+
+    api.fetchWorkers.mockResolvedValue(page([{ ...maria, photo_url: "https://files.test/photo.jpg?sig=2", photo_url_expires_at: later }, siti]));
+    await minutes(3);
+    expect(api.fetchWorkers).toHaveBeenCalledTimes(1);
+    // 90 seconds before it ends (5 minutes in): the poll, flagged as not staff activity.
+    await minutes(1);
+    await waitFor(() => expect(api.fetchWorkers).toHaveBeenCalledTimes(2));
+    expect(api.fetchWorkers.mock.calls[1][1]).toEqual({ background: true });
+    await waitFor(() => expect(rowOf("Maria S.").querySelector("img")).toHaveAttribute("src", "https://files.test/photo.jpg?sig=2"));
+  });
+
+  it("shows her initial instead of a link that has ended, then the new link once the list is read again", async () => {
+    const ended = new Date(Date.now() - 60_000).toISOString();
+    api.fetchWorkers.mockResolvedValue(page([{ ...maria, photo_url_expires_at: ended }, siti]));
+    renderWithProviders(<WorkersScreen />, { permissions: ["workers.view"] });
+    await screen.findByText("Maria S.");
+    expect(rowOf("Maria S.").querySelector("img")).toBeNull();
+    expect(within(rowOf("Maria S.")).getByText("M", { selector: "span" })).toBeInTheDocument();
+    api.fetchWorkers.mockResolvedValue(page([{ ...maria, photo_url: "https://files.test/photo.jpg?sig=9", photo_url_expires_at: new Date(Date.now() + 15 * 60_000).toISOString() }, siti]));
+    await minutes(1);
+    await waitFor(() => expect(rowOf("Maria S.").querySelector("img")).toHaveAttribute("src", "https://files.test/photo.jpg?sig=9"));
+  });
+
+  it("makes no poll for a list without photo links", async () => {
+    api.fetchWorkers.mockResolvedValue(page([{ ...siti, photo_url_expires_at: null }]));
+    renderWithProviders(<WorkersScreen />, { permissions: ["workers.view"] });
+    await screen.findByText("Siti R.");
+    await minutes(30);
+    expect(api.fetchWorkers).toHaveBeenCalledTimes(1);
   });
 });

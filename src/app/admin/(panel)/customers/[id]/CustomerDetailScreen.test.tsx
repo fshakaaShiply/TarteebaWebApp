@@ -600,4 +600,45 @@ describe("filing a privacy request for her", () => {
     expect(await within(dialog).findByText("The deletion cannot be filed yet. See what is open below.")).toBeInTheDocument();
     expect(within(dialog).getByRole("link", { name: "TRB-NEW002" })).toHaveAttribute("href", "/admin/bookings/92");
   });
+
+  it("says the phone fingerprint is kept only when the impact says so (R-50)", async () => {
+    const dialog = await openDialog();
+    const sentence = "Because this account was blocked, a coded fingerprint of its phone number is kept after the deletion, so it cannot open a new account.";
+    api.fetchDeletionImpact.mockResolvedValue({ can_request: true, grace_days: 7, executes_after: "2026-11-26", bookings: [], subscriptions: [], blocking: [], phone_fingerprint_kept: false });
+    await userEvent.selectOptions(within(dialog).getByLabelText("What she asked for"), "delete");
+    await within(dialog).findByText(/signed out everywhere and closed/);
+    expect(within(dialog).queryByText(sentence)).toBeNull();
+    // Switching away and back reads the impact again (no cache): now the account was blocked.
+    api.fetchDeletionImpact.mockResolvedValue({ can_request: true, grace_days: 7, executes_after: "2026-11-26", bookings: [], subscriptions: [], blocking: [], phone_fingerprint_kept: true });
+    await userEvent.selectOptions(within(dialog).getByLabelText("What she asked for"), "export");
+    await userEvent.selectOptions(within(dialog).getByLabelText("What she asked for"), "delete");
+    expect(await within(dialog).findByText(sentence)).toBeInTheDocument();
+  });
+
+  it("says the Arabic fingerprint sentence too", async () => {
+    open(COORDINATOR, "ar");
+    await userEvent.click(await screen.findByRole("tab", { name: "الخصوصية" }));
+    await userEvent.click(await screen.findByRole("button", { name: "طلب خصوصية جديد" }));
+    const dialog = await screen.findByRole("dialog");
+    api.fetchDeletionImpact.mockResolvedValue({ can_request: false, grace_days: 7, executes_after: null, bookings: [], subscriptions: [], blocking: [], phone_fingerprint_kept: true });
+    const select = within(dialog).getAllByRole("combobox")[0];
+    await userEvent.selectOptions(select, "delete");
+    expect(await within(dialog).findByText("لأن هذا الحساب كان محظورًا، يُحتفظ بعد الحذف ببصمة مشفّرة لرقم هاتفه حتى لا يُستخدم لفتح حساب جديد.")).toBeInTheDocument();
+  });
+
+  it("tells staff to send a new code for this request type when the API refuses a code (OTP_INVALID or OTP_EXPIRED, P5-C151)", async () => {
+    const dialog = await openDialog();
+    api.sendPrivacyOtp.mockResolvedValue({ phone_masked: "+971•••••1234", expires_in: 300, resend_in: 0 });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Send code" }));
+    await within(dialog).findByText(/A code was sent to/);
+    await userEvent.type(within(dialog).getByLabelText(/Code she read back/), "482913");
+    api.createPrivacyRequest.mockRejectedValueOnce(new AdminApiError(422, { code: "OTP_EXPIRED", message: "", details: {} }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "File data copy request" }));
+    expect(await within(dialog).findByText("That code has expired. Send a new one.")).toBeInTheDocument();
+    expect(within(dialog).getByText(/Send a new code for this request type/)).toBeInTheDocument();
+    api.createPrivacyRequest.mockRejectedValueOnce(new AdminApiError(422, { code: "OTP_INVALID", message: "", details: { attempts_left: 1 } }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "File data copy request" }));
+    expect(await within(dialog).findByText("That code is not right. 1 attempt left.")).toBeInTheDocument();
+    expect(within(dialog).getByText(/Send a new code for this request type/)).toBeInTheDocument();
+  });
 });

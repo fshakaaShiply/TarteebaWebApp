@@ -3067,6 +3067,7 @@
         "movedWaiting": "This day changed while you were working. Reading the latest version…",
         "movedRenewed": "This day changed while you were working. Check what is saved now and save again; what you typed is kept.",
         "lockedNote": "This month's incentive for the cleaner is approved, so her attendance is locked. Reopen the incentive to change it.",
+        "outsideWindow": "Attendance can only be recorded for dates from {min} to {max}. This day is outside that window.",
         "onLeaveNote": "The cleaner is on approved leave on this day, which decides it.",
         "notExpectedNote": "She was not expected to work on this day: she can be recorded as present only.",
         "conflictNote": "The recorded status contradicts what the day's visits show.",
@@ -3142,6 +3143,8 @@
         "lateHalfValue": "{late} late · {half} half",
         "unrecordedLeave": "Not recorded and leave",
         "unrecordedLeaveValue": "{unrecorded} not recorded · {leave} on leave",
+        "pendingTitle": "An incentive is waiting for a decision",
+        "pendingBody": "The proposed incentive for {month} is {amount}. It is not sent to accounting before it is approved.",
         "incentive": {
           "title": "Proposed incentive for {month}",
           "auto": "Computed automatically from hours, rating and punctuality. It is not sent to accounting before it is approved.",
@@ -8204,6 +8207,7 @@
           "tooLong": "The code is too long.",
           "notSent": "Send a code for this request first, then enter the code she reads back."
         },
+        "codeOtherType": "Codes are valid for one request type only. Send a new code for this request type, and ask her to read that one back.",
         "note": "Document reference",
         "noteHint": "The type of ID and its last 4 digits, or the document number. 10 to 500 characters.",
         "noteErrors": {
@@ -8214,6 +8218,7 @@
         "retry": "Retry",
         "deleteTitle": "What a deletion does",
         "deleteBody": "The account is signed out everywhere and closed. After {days, plural, one {# day} other {# days}} it is erased, unless a refund or payment is still in progress. Only staff can stop it before then.",
+        "fingerprintKept": "Because this account was blocked, a coded fingerprint of its phone number is kept after the deletion, so it cannot open a new account.",
         "exportBody": "The copy is prepared in the background and sent to the customer's phone as a link. Staff never download it.",
         "doneExport": "Data copy request filed",
         "doneDelete": "Deletion request filed",
@@ -8645,7 +8650,10 @@
         "postedBody": "Posting {reference} was made: {count, plural, one {# line} other {# lines}}, {total}.",
         "downloadFile": "Download the file",
         "openPosting": "Open the posting",
-        "singleNote": "Only this incentive is posted. The month's open adjustments stay open for a later posting."
+        "singleNote": "Only this incentive is posted. The month's open adjustments stay open for a later posting.",
+        "gone": "This incentive is no longer in the list. Nothing was posted.",
+        "movedWaiting": "This incentive changed while you were working. Nothing was posted. Reading the latest version…",
+        "movedRenewed": "This incentive changed while you were working. Nothing was posted. Check the amount below and confirm again."
       },
       "drawer": {
         "title": "Incentive of {name}",
@@ -8866,6 +8874,7 @@
       "team": "{count, plural, one {1 cleaner} other {# cleaners}}",
       "lastBy": "Last by {name}",
       "lastAuto": "Last automatic",
+      "offersOf": "{count} of {max}",
       "notifyNow": "Notify now",
       "notifyAgain": "Notify again",
       "notifyLabel": "Notify now: {name}",
@@ -8918,7 +8927,7 @@
         "waiting": "Waiting",
         "waitingAt": "Waiting · #{position}",
         "live": "Offer until {time}",
-        "lapsed": "Offer lapsed ({count} sent)",
+        "lapsed": "Offer lapsed ({count} of {max} sent)",
         "booked": "Booked",
         "endedCutoff": "Expired: cut-off passed",
         "endedExhausted": "Ended: offers used up",
@@ -9043,6 +9052,7 @@
         "cases": "Your complaints and ratings without your words: only their scores and outcomes"
       },
       "keptNote": "These records are kept for the period the law requires.",
+      "keptFingerprint": "If your account was blocked, we keep a coded fingerprint of your phone number after the deletion, so it cannot open a new account.",
       "coolingTitle": "Cooling-off period",
       "coolingDays": "After you ask, your account is closed and waits {days, plural, one {# day} other {# days}} before the deletion is carried out.",
       "coolingGeneric": "After you ask, your account is closed and waits a few days before the deletion is carried out.",

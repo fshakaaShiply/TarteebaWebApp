@@ -13,10 +13,12 @@ import {
   dayVersion,
   hasEvidence,
   noteRequired,
+  outsideWindow,
   readEvidence,
   validateAttendanceForm,
   type AttendanceErrors,
   type AttendanceForm,
+  type AttendanceWindow,
 } from "@/lib/admin/workforce/attendance";
 import { recordAttendance, revertAttendance } from "@/lib/admin/workforce/endpoints";
 import { useApiFieldMessage, useWorkforceError } from "@/lib/admin/workforce/errors";
@@ -74,7 +76,7 @@ export function EvidenceList({ day }: { day: AttendanceDay }) {
  * If-Match (0 for a day with no stored row); after a 409 STALE_VERSION it shows what is saved now, keeps what was typed
  * and asks again. A manual row always wins over the nightly derivation.
  */
-export function AttendanceDialog({ day, live, onClose }: { day: AttendanceDay; live: AttendanceDay | null; onClose: () => void }) {
+export function AttendanceDialog({ day, live, recordable = null, onClose }: { day: AttendanceDay; live: AttendanceDay | null; recordable?: AttendanceWindow | null; onClose: () => void }) {
   const t = useTranslations("admin.workers.attendance");
   const e = useTranslations("admin.workers.attendance.errors");
   const toast = useToast();
@@ -88,6 +90,8 @@ export function AttendanceDialog({ day, live, onClose }: { day: AttendanceDay; l
   const [errors, setErrors] = useState<AttendanceErrors>({});
   const actions = dayActions(record, businessToday());
   const gone = live === null;
+  // Past the backdate window the API refuses (422 ATTENDANCE_DATE_INVALID): say so with the allowed dates and do not send.
+  const closed = outsideWindow(record.date, recordable);
   const set = <K extends keyof AttendanceForm>(key: K, value: AttendanceForm[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
     setErrors((x) => ({ ...x, [key]: undefined }));
@@ -95,7 +99,7 @@ export function AttendanceDialog({ day, live, onClose }: { day: AttendanceDay; l
 
   const save = useMutation({
     mutationFn: async () => {
-      const checked = validateAttendanceForm(form, record.date);
+      const checked = validateAttendanceForm(form, record.date, recordable);
       if (!checked.ok) throw new FormProblem(checked.errors);
       seen.seen();
       return recordAttendance(record.worker.id, record.date, checked.input, dayVersion(record));
@@ -129,7 +133,7 @@ export function AttendanceDialog({ day, live, onClose }: { day: AttendanceDay; l
           <Button variant="outline" onClick={onClose} disabled={save.isPending}>
             {t("cancel")}
           </Button>
-          <Button type="submit" form={formId} loading={save.isPending} disabled={!actions.canRecord || gone || seen.waiting}>
+          <Button type="submit" form={formId} loading={save.isPending} disabled={!actions.canRecord || gone || closed || seen.waiting}>
             {t("save")}
           </Button>
         </>
@@ -138,6 +142,11 @@ export function AttendanceDialog({ day, live, onClose }: { day: AttendanceDay; l
       <form id={formId} noValidate onSubmit={(ev) => { ev.preventDefault(); save.mutate(); }} className="flex flex-col gap-4">
         {gone && <Notice tone="danger">{t("dayGone")}</Notice>}
         {stale && !gone && <Notice tone="warning">{seen.renewed ? t("movedRenewed") : t("movedWaiting")}</Notice>}
+        {closed && recordable && (
+          <Notice tone="warning">
+            {t("outsideWindow", { min: wt.date(recordable.min), max: wt.date(recordable.max) })}
+          </Notice>
+        )}
         {record.locked && <Notice tone="warning">{t("lockedNote")}</Notice>}
         {record.leave !== null && <Notice tone="info">{t("onLeaveNote")}</Notice>}
         {!record.expected && record.leave === null && <Notice tone="info">{t("notExpectedNote")}</Notice>}

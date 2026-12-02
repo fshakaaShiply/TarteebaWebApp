@@ -60,6 +60,7 @@ export function AccountDeletionView({
             ))}
           </ul>
           <p className="mt-2 text-xs text-ink-600">{t("keptNote")}</p>
+          <p className="mt-2 text-sm/6 text-ink-900">{t("keptFingerprint")}</p>
         </section>
       </div>
 

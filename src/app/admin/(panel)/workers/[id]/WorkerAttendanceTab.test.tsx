@@ -21,7 +21,7 @@ const summary = { expected_days: 20, present_days: 18, absent_days: 1, late_days
 
 const month = (days: ReturnType<typeof attendanceDay>[], over: Partial<AttendanceMonth["meta"]> = {}): AttendanceMonth => ({
   data: days,
-  meta: { month: "2026-10", summary, locked: false, proposal: null, min_date: "2026-10-12", max_date: "2026-10-22", ...over },
+  meta: { month: "2026-10", summary, locked: false, proposal: null, min_date: "2026-10-13", max_date: "2026-10-23", ...over },
 });
 
 const days = () => [
@@ -102,6 +102,24 @@ describe("A05 attendance tab (workforce §5.4)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.recordAttendance).toHaveBeenCalledTimes(1));
     expect(api.recordAttendance.mock.calls[0][2]).toEqual({ status: "late", late_minutes: 20, check_in_at: "2026-10-22T10:20:00+04:00", note: "Van was late" });
+  });
+
+  it("checks the backdate window from meta.min_date before sending: an older day shows the allowed dates and cannot be saved (P5-W99)", async () => {
+    api.fetchWorkerAttendance.mockResolvedValue(month(days(), { min_date: "2026-10-21", max_date: "2026-10-23" }));
+    open();
+    const user = userEvent.setup();
+    await screen.findByText("20 working days", { exact: false });
+    // The 20th is before the window; the 21st is inside it.
+    await user.click(within(rowOf("From the day's records")).getByRole("button", { name: /Record attendance of/ }));
+    const dialog = screen.getByRole("dialog", { name: /Attendance of/ });
+    expect(within(dialog).getByText("Attendance can only be recorded for dates from Wed, 21 Oct 2026 to Fri, 23 Oct 2026. This day is outside that window.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(api.recordAttendance).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await user.click(within(rowOf("Sick")).getByRole("button", { name: /Record attendance of/ }));
+    const inside = screen.getByRole("dialog", { name: /Attendance of/ });
+    expect(within(inside).queryByText(/outside that window/)).toBeNull();
+    expect(within(inside).getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
   it("changes a manual row with its version, and shows the API's refusals in words", async () => {

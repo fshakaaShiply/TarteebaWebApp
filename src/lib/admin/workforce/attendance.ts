@@ -22,8 +22,20 @@ export function noteRequired(status: string): boolean {
 }
 
 export type AttendanceForm = { status: string; late_minutes: string; check_in: string; check_out: string; note: string };
-export type AttendanceErrorKey = "statusRequired" | "lateMinutes" | "noteRequired" | "noteLength" | "timeInvalid" | "checkOrder";
-export type AttendanceErrors = Partial<Record<keyof AttendanceForm, AttendanceErrorKey>>;
+export type AttendanceErrorKey = "statusRequired" | "lateMinutes" | "noteRequired" | "noteLength" | "timeInvalid" | "checkOrder" | "dateWindow";
+/** `date` is the day itself being outside the days that can be recorded; the other keys are form fields. */
+export type AttendanceErrors = Partial<Record<keyof AttendanceForm | "date", AttendanceErrorKey>>;
+
+/**
+ * The days that can be recorded now (`meta.min_date` … `meta.max_date` of the attendance reads: today minus
+ * `attendance.backdate_days` up to today, P5-W99). The form checks it before sending, so an old day is refused with its
+ * dates instead of an API round trip.
+ */
+export type AttendanceWindow = { min: string; max: string };
+
+export function outsideWindow(date: string, window: AttendanceWindow | null | undefined): boolean {
+  return !!window && (date < window.min || date > window.max);
+}
 
 /** "HH:MM" on the Dubai clock of an instant, "" without one. */
 export function dubaiTime(iso: string | null | undefined): string {
@@ -47,8 +59,13 @@ export function attendanceFormFrom(day: AttendanceDay): AttendanceForm {
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export function validateAttendanceForm(form: AttendanceForm, date: string): { ok: true; input: AttendanceInput } | { ok: false; errors: AttendanceErrors } {
+export function validateAttendanceForm(
+  form: AttendanceForm,
+  date: string,
+  window: AttendanceWindow | null = null,
+): { ok: true; input: AttendanceInput } | { ok: false; errors: AttendanceErrors } {
   const errors: AttendanceErrors = {};
+  if (outsideWindow(date, window)) errors.date = "dateWindow";
   if (!(ATTENDANCE_STATUSES as readonly string[]).includes(form.status)) errors.status = "statusRequired";
   const minutes = form.late_minutes.trim();
   if (form.status === "late" && !(/^\d{1,3}$/.test(minutes) && Number(minutes) >= 1 && Number(minutes) <= 600)) errors.late_minutes = "lateMinutes";

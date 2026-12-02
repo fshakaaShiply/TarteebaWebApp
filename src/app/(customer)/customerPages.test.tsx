@@ -153,6 +153,15 @@ describe("account deletion page", () => {
     expect(document.body.textContent).not.toMatch(/removes your personal data from Tarteeba|kept only for/);
   });
 
+  it("says, as a conditional sentence with no flag, that a blocked account keeps a coded fingerprint of its phone (R-50)", () => {
+    view("en", 7);
+    const kept = within(screen.getByRole("heading", { name: "What we keep" }).closest("section")!);
+    expect(kept.getByText("If your account was blocked, we keep a coded fingerprint of your phone number after the deletion, so it cannot open a new account.")).toBeInTheDocument();
+    cleanup();
+    view("ar", 7);
+    expect(screen.getByText("إذا كان حسابك محظورًا، نحتفظ بعد الحذف ببصمة مشفّرة لرقم هاتفك حتى لا يُستخدم لفتح حساب جديد.")).toBeInTheDocument();
+  });
+
   it("says a balance must be used or given up first only while the balance is switched on", () => {
     view("en", 7);
     expect(screen.queryByText(/If your account has a balance/)).toBeNull();

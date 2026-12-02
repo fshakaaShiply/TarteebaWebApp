@@ -10,6 +10,7 @@ import { PHOTO_FILE_ACCEPT, PHOTO_MAX_BYTES } from "@/lib/admin/workforce/docume
 import { deleteWorkerPhoto, uploadWorkerPhoto } from "@/lib/admin/workforce/endpoints";
 import { useWorkforceError } from "@/lib/admin/workforce/errors";
 import { useAdminSession } from "@/lib/admin/session";
+import { photoExpiry } from "@/lib/admin/workforce/photos";
 import type { Worker } from "@/lib/admin/types";
 import { WorkerAvatar } from "../_components/WorkerAvatar";
 import { useWorkerCache } from "./workerShared";
@@ -70,7 +71,7 @@ export function WorkerPhotoCard({ worker }: { worker: Worker }) {
   return (
     <Card title={t("title")}>
       <div className="flex flex-wrap items-start gap-4">
-        <WorkerAvatar name={worker.display_name} url={url} size="lg" />
+        <WorkerAvatar name={worker.display_name} url={url} expiresAt={photoExpiry(worker)} size="lg" />
         <div className="flex min-w-[240px] flex-1 flex-col gap-3">
           <p className="text-sm text-ink-900">{url ? (worker.photo?.approved_by ? t("approvedBy", { name: worker.photo.approved_by.name }) : t("approved")) : t("none")}</p>
           <p className="text-sm/6 text-ink-600">{t("note")}</p>

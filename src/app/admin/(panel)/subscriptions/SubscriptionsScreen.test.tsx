@@ -95,6 +95,23 @@ describe("A08 subscriptions list", () => {
     expect(within(pending).getByText("Payment being checked")).toBeInTheDocument();
   });
 
+  it("links the customer of each row to her A07 profile by ULID, for staff who may open it (P5-C156), and shows plain text otherwise", async () => {
+    api.fetchSubscriptions.mockResolvedValue(
+      subscriptionPage([subscriptionRow(), subscriptionRow({ id: 32, reference: "TRS-GONE01", customer: { id: 12, ulid: null, name: "Nour Hadi", phone_masked: "+971 50 *** 0002" } })]),
+    );
+    const first = renderWithProviders(<SubscriptionsScreen />, { permissions: [...READ, "customers.view"] });
+    const row = (await screen.findByRole("link", { name: "TRS-7K2M9Q" })).closest("tr") as HTMLElement;
+    expect(within(row).getByRole("link", { name: "Sara Ahmed" })).toHaveAttribute("href", "/admin/customers/01JC0000000000000000000011");
+    const gone = screen.getByRole("link", { name: "TRS-GONE01" }).closest("tr") as HTMLElement;
+    expect(within(gone).getByText("Nour Hadi")).toBeInTheDocument();
+    expect(within(gone).queryByRole("link", { name: "Nour Hadi" })).toBeNull();
+    first.unmount();
+    renderWithProviders(<SubscriptionsScreen />, { permissions: READ });
+    const plain = (await screen.findByRole("link", { name: "TRS-7K2M9Q" })).closest("tr") as HTMLElement;
+    expect(within(plain).getByText("Sara Ahmed")).toBeInTheDocument();
+    expect(within(plain).queryByRole("link", { name: "Sara Ahmed" })).toBeNull();
+  });
+
   it("sets the workers' names as their own bidi runs, so a Latin name keeps its period in Arabic", async () => {
     api.fetchSubscriptions.mockResolvedValue(subscriptionPage([subscriptionRow({ backup_worker: { id: 15, name: "Siti R." } })]));
     renderWithProviders(<SubscriptionsScreen />, { permissions: READ, locale: "ar" });

@@ -9,6 +9,7 @@ import {
   dubaiTime,
   hasEvidence,
   noteRequired,
+  outsideWindow,
   readEvidence,
   shiftMonth,
   validateAttendanceForm,
@@ -53,6 +54,18 @@ describe("attendance form (workforce §5.4)", () => {
     expect(validateAttendanceForm(form({ check_in: "25:00" }), "2026-10-22")).toMatchObject({ ok: false, errors: { check_in: "timeInvalid" } });
     expect(validateAttendanceForm(form({ status: "" }), "2026-10-22")).toMatchObject({ ok: false, errors: { status: "statusRequired" } });
     expect(validateAttendanceForm(form({ status: "absent", note: "n".repeat(501) }), "2026-10-22")).toMatchObject({ ok: false, errors: { note: "noteLength" } });
+  });
+
+  it("refuses a day outside the days that can be recorded, before anything is sent (P5-W99)", () => {
+    const window = { min: "2026-10-13", max: "2026-10-23" };
+    expect(validateAttendanceForm(form(), "2026-10-12", window)).toEqual({ ok: false, errors: { date: "dateWindow" } });
+    expect(validateAttendanceForm(form(), "2026-10-24", window)).toMatchObject({ ok: false, errors: { date: "dateWindow" } });
+    expect(validateAttendanceForm(form(), "2026-10-13", window)).toMatchObject({ ok: true });
+    expect(validateAttendanceForm(form(), "2026-10-23", window)).toMatchObject({ ok: true });
+    // Without a window (the answer not read yet) the API decides.
+    expect(validateAttendanceForm(form(), "2026-01-01")).toMatchObject({ ok: true });
+    expect(outsideWindow("2026-10-12", window)).toBe(true);
+    expect(outsideWindow("2026-10-12", null)).toBe(false);
   });
 
   it("reads a stored day back as Dubai times", () => {

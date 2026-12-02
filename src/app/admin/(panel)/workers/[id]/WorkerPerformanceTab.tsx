@@ -8,7 +8,7 @@ import { Button, Card, ErrorState, LoadingBlock, Notice, Select, StatusBadge, Te
 import { businessToday } from "@/lib/admin/format";
 import { useAdminSession } from "@/lib/admin/session";
 import { fetchProposals, fetchWorkerStats } from "@/lib/admin/workforce/endpoints";
-import { canApprove, canApproveAsProposed, findWorkerProposal, isStale, lastEndedPeriod } from "@/lib/admin/workforce/incentives";
+import { canApprove, canApproveAsProposed, isStale, lastEndedPeriod } from "@/lib/admin/workforce/incentives";
 import { workforceKeys } from "@/lib/admin/workforce/keys";
 import { percentText, presetRange, rangeProblem, STATS_PRESETS, type Range, type StatsPreset } from "@/lib/admin/workforce/stats";
 import { useWorkforceText } from "@/lib/admin/workforce/text";
@@ -17,9 +17,6 @@ import type { Worker } from "@/lib/admin/types";
 import { starsText } from "@/lib/admin/workforce/incentives";
 import { ApproveProposalDialog, ReasonDecisionDialog, RecomputeButton } from "../incentives/_components/ProposalDialogs";
 import { ProposalFacts } from "../incentives/_components/ProposalFacts";
-
-/** The month's proposals searched by employee number: the API's most per page, so a near match never hides hers. */
-const PROPOSAL_SEARCH_PER_PAGE = 100;
 
 /**
  * Performance and incentives tab (design «الأداء والحوافز», workforce §4.1, §5.5): the figures of a period (visits and
@@ -77,8 +74,22 @@ function StatsCards({ stats }: { stats: WorkerStats }) {
   const t = useTranslations("admin.workers.performance");
   const wt = useWorkforceText();
   const a = stats.attendance;
+  const pending = stats.incentive_pending;
   return (
     <div className="flex flex-col gap-3">
+      {pending && (
+        <Notice
+          tone="info"
+          title={t("pendingTitle")}
+          action={
+            <Link href={`/admin/workers/incentives?period=${pending.period_start.slice(0, 7)}`} className="touch-target text-sm font-bold">
+              {t("incentive.openMonth")}
+            </Link>
+          }
+        >
+          {t("pendingBody", { amount: wt.moneyText(pending.proposed_fils), month: wt.month(pending.period_start.slice(0, 7)) })}
+        </Notice>
+      )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Metric label={t("visits")} value={t("visitsValue", { visits: stats.visits.completed, hours: wt.hours(stats.hours.worked_minutes) })} hint={t("visitsHint", { planned: wt.hours(stats.hours.planned_minutes), noShow: stats.visits.no_show })} />
         <Metric
@@ -121,8 +132,7 @@ type Decision = "approve" | "edit" | "reject" | "reopen";
 /**
  * The incentive proposal HR decides on now, for incentives.approve: the last month that has ended, whatever period the
  * figures above show (proposals exist only for ended months, so the API's `incentive` of a period starting this month is
- * always null). Found in that month's proposals by her employee number (the search also matches names and longer
- * numbers, so the row is picked by worker id); its facts, the recompute when its figures changed, and the four decisions.
+ * always null). Found in that month's proposals by her worker id (P5-W100); its facts, the recompute when its figures changed, and the four decisions.
  */
 function IncentiveCard({ worker }: { worker: Worker }) {
   const t = useTranslations("admin.workers.performance.incentive");
@@ -132,8 +142,9 @@ function IncentiveCard({ worker }: { worker: Worker }) {
   const period = lastEndedPeriod();
   const [decision, setDecision] = useState<Decision | null>(null);
   const query = useQuery({
-    queryKey: workforceKeys.proposals({ period, q: worker.employee_no, worker: worker.id, perPage: PROPOSAL_SEARCH_PER_PAGE }),
-    queryFn: async () => findWorkerProposal((await fetchProposals({ period, search: worker.employee_no, perPage: PROPOSAL_SEARCH_PER_PAGE })).data, worker.id),
+    queryKey: workforceKeys.proposals({ period, worker: worker.id }),
+    // The API filters by worker id (P5-W100): at most her one row, no text search that could also match other workers.
+    queryFn: async () => (await fetchProposals({ period, workerId: worker.id })).data.find((p) => p.worker.id === worker.id) ?? null,
     enabled: allowed,
   });
   if (!allowed) return null;

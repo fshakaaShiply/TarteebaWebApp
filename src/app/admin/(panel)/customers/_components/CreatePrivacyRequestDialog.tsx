@@ -22,6 +22,14 @@ function blockedItems(error: unknown): DeletionBlocker[] {
 }
 
 /**
+ * The API ties a staff code to its request type (P5-C151): a code sent for the other type, a wrong one and an expired one all
+ * answer 422 OTP_INVALID or OTP_EXPIRED, so the message also says to send a new code for this request type.
+ */
+function codeRefused(error: unknown): boolean {
+  return error instanceof AdminApiError && (error.code === "OTP_INVALID" || error.code === "OTP_EXPIRED");
+}
+
+/**
  * Files a data copy or an account deletion for a customer who asked by phone, in person or in writing
  * (customers.privacy_requests, P5-C24, P5-C50). The requester must prove she holds the account: a call to the registered
  * number is proved by the code she reads back (staff send it from here), a visit or a letter by the reference of the
@@ -204,11 +212,19 @@ export function CreatePrivacyRequestDialog({ customer, onClose }: { customer: Cu
                 {t("deleteBody", { days: impact.data.grace_days })}
               </Notice>
             )}
+            {impact.data?.phone_fingerprint_kept === true && <Notice tone="info">{t("fingerprintKept")}</Notice>}
           </div>
         )}
         {type === "export" && <Notice tone="info">{t("exportBody")}</Notice>}
 
-        {failed && <Notice tone="danger">{describe(failed)}</Notice>}
+        {failed && (
+          <Notice tone="danger">
+            <span className="flex flex-col gap-1">
+              <span>{describe(failed)}</span>
+              {codeRefused(failed) && <span>{t("codeOtherType")}</span>}
+            </span>
+          </Notice>
+        )}
         {failed && <DeletionBlockedList items={blockedItems(failed)} />}
       </div>
     </Dialog>

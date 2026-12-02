@@ -8,11 +8,12 @@ import { Button, Checkbox, Dialog, Notice, SignedFileLink } from "@/components/a
 import { AdminApiError } from "@/lib/admin/client";
 import { isolate } from "@/lib/admin/format";
 import { useIdempotencyKeys } from "@/lib/admin/idempotency";
-import { fetchPostingFile, postIncentives, type PostInput } from "@/lib/admin/workforce/endpoints";
+import { fetchPostingFile, postIncentive, postIncentives, type PostInput } from "@/lib/admin/workforce/endpoints";
 import { useWorkforceError } from "@/lib/admin/workforce/errors";
 import { changedLineKeys, postLines, readIds, readTermsChanged, totalOf } from "@/lib/admin/workforce/incentives";
 import { useWorkforceText } from "@/lib/admin/workforce/text";
 import type { ExpectedLine, IncentiveAdjustment, IncentivePosting, IncentiveProposal } from "@/lib/admin/workforce/types";
+import { useSeenRecord } from "../../../finance/_components/useSeenRecord";
 import { LinesTable } from "./BulkDialogs";
 import { useIncentiveRefresh } from "./ProposalDialogs";
 
@@ -23,12 +24,18 @@ import { useIncentiveRefresh } from "./ProposalDialogs";
  * screen with the changes marked and asks again with a new key. The Idempotency-Key is kept while an attempt may be
  * repeated: a 503 POSTING_BUSY (another post of the month holds the lock) or a lost answer is retried with the same key,
  * so a second posting is never made. The adjustments of the month are included (each can be left out for this posting).
+ *
+ * One proposal's Post (`single`, from its drawer) uses its own route, POST /incentives/{proposal}/post: the proposal's
+ * version is the If-Match and the total shown is `expected_total_fils`. The dialog works on a copy of the proposal
+ * (useSeenRecord): after a 409 STALE_VERSION or INVALID_STATE it reads the proposal again and asks for a new confirmation.
+ * The month's bulk route stays for the posting of the whole month, which mixes proposals and adjustments in one file.
  */
 export function PostDialog({
   period,
   proposals,
   adjustments,
   single = false,
+  live = null,
   onClose,
 }: {
   period: string;
@@ -36,6 +43,8 @@ export function PostDialog({
   adjustments: IncentiveAdjustment[];
   /** One proposal's Post (from its drawer): that proposal only, and the dialog says the month's adjustments stay open. */
   single?: boolean;
+  /** With `single`: the proposal as the page holds it now (null once it left the list). */
+  live?: IncentiveProposal | null;
   onClose: () => void;
 }) {
   const t = useTranslations("admin.incentives.post");
@@ -48,11 +57,16 @@ export function PostDialog({
   const [override, setOverride] = useState<ExpectedLine[] | null>(null);
   const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
   const [posted, setPosted] = useState<IncentivePosting | null>(null);
+  const seen = useSeenRecord(live ?? proposals[0]);
+  const gone = single && live === null;
+  const stale = single && (seen.waiting || seen.renewed);
+  // One proposal's post acts on the copy the dialog holds (its version is the If-Match); the month's on what the page passed.
+  const shown = single ? [seen.record] : proposals;
 
   const chosenAdjustments = adjustments.filter((a) => included.has(a.id));
-  const lines = override ?? postLines(proposals, chosenAdjustments);
+  const lines = override ?? postLines(shown, chosenAdjustments);
   const names = new Map<number, string>();
-  for (const p of proposals) names.set(p.id, p.worker.display_name);
+  for (const p of shown) names.set(p.id, p.worker.display_name);
   // Adjustment lines share ids with proposals in the table's key space only through `kind`, so name them apart.
   const lineNames = (kind: ExpectedLine["kind"]) => (kind === "adjustment" ? new Map(adjustments.map((a) => [a.id, a.worker.display_name] as const)) : names);
 
@@ -66,6 +80,11 @@ export function PostDialog({
 
   const post = useMutation({
     mutationFn: () => {
+      if (single) {
+        const input = { expected_total_fils: totalOf(lines) };
+        seen.seen();
+        return postIncentive(seen.record.id, input, seen.record.version, keys.keyFor({ id: seen.record.id, version: seen.record.version, ...input }));
+      }
       const input = body();
       return postIncentives(input, keys.keyFor(input));
     },
@@ -77,6 +96,13 @@ export function PostDialog({
     onError: (error) => {
       keys.settle(error);
       refresh();
+      if (single && error instanceof AdminApiError && (error.code === "STALE_VERSION" || error.code === "INVALID_STATE")) {
+        // The proposal moved (edited, reopened, already posted): read it again and show what is there now.
+        seen.moved();
+        setOverride(null);
+        setChanged(new Set());
+        return;
+      }
       const terms = readTermsChanged(error);
       if (terms) {
         setChanged(changedLineKeys(lines, terms.lines));
@@ -115,7 +141,7 @@ export function PostDialog({
           <Button variant="outline" onClick={onClose} disabled={post.isPending}>
             {t("cancel")}
           </Button>
-          <Button onClick={() => post.mutate()} loading={post.isPending} disabled={lines.length === 0}>
+          <Button onClick={() => post.mutate()} loading={post.isPending} disabled={lines.length === 0 || gone || (single && seen.waiting)}>
             {busy ? t("tryAgain") : terms ? t("confirmNew") : t("confirm")}
           </Button>
         </>
@@ -123,6 +149,8 @@ export function PostDialog({
     >
       <Notice tone="warning">{t("final")}</Notice>
       {single && <p className="text-sm text-ink-600">{t("singleNote")}</p>}
+      {gone && <Notice tone="danger">{t("gone")}</Notice>}
+      {stale && !gone && <Notice tone="warning">{seen.renewed ? t("movedRenewed") : t("movedWaiting")}</Notice>}
       {terms && (
         <Notice tone="warning" title={t("termsChangedTitle")}>
           {t("termsChanged", { total: wt.moneyText(terms.total) })}
@@ -157,7 +185,7 @@ export function PostDialog({
           {describe(post.error)} {t("badIds", { count: badIds.length })}
         </Notice>
       )}
-      {post.error && !terms && !busy && badIds.length === 0 && <Notice tone="danger">{describe(post.error)}</Notice>}
+      {post.error && !terms && !busy && badIds.length === 0 && !stale && <Notice tone="danger">{describe(post.error)}</Notice>}
     </Dialog>
   );
 }

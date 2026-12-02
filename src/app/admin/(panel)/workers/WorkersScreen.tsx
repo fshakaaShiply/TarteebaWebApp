@@ -23,9 +23,10 @@ import {
   useToast,
   type Column,
 } from "@/components/admin";
-import { AdminApiError } from "@/lib/admin/client";
+import { AdminApiError, type ReadOptions } from "@/lib/admin/client";
 import { createWorker, fetchDashboardSummary, fetchWorkers } from "@/lib/admin/endpoints";
 import { applyFieldErrors } from "@/lib/admin/errors";
+import { useFileLinkRefresh } from "@/lib/admin/fileLinks";
 import { useDebouncedValue } from "@/lib/admin/hooks";
 import { adminKeys } from "@/lib/admin/keys";
 import { OVERVIEW_PERMISSIONS } from "@/lib/admin/nav";
@@ -91,21 +92,23 @@ function WorkersTable() {
     setPage(1);
   };
 
-  const list = useQuery({
-    queryKey: adminKeys.workerList({ page, search, zone: filters.zone, status: filters.status, service: filters.service, skill: filters.skill, alert: filters.alert }),
-    queryFn: () =>
-      fetchWorkers({
-        page,
-        perPage: PER_PAGE,
-        search,
-        zoneId: filters.zone ? Number(filters.zone) : undefined,
-        status: filters.status as EmploymentStatus | "",
-        serviceId: filters.service ? Number(filters.service) : undefined,
-        skill: filters.skill,
-        alert: filters.alert === "documents" ? "documents" : undefined,
-      }),
-    placeholderData: keepPreviousData,
-  });
+  const listKey = adminKeys.workerList({ page, search, zone: filters.zone, status: filters.status, service: filters.service, skill: filters.skill, alert: filters.alert });
+  const readList = (opts?: ReadOptions) => {
+    const query = {
+      page,
+      perPage: PER_PAGE,
+      search,
+      zoneId: filters.zone ? Number(filters.zone) : undefined,
+      status: filters.status as EmploymentStatus | "",
+      serviceId: filters.service ? Number(filters.service) : undefined,
+      skill: filters.skill,
+      alert: filters.alert === "documents" ? ("documents" as const) : undefined,
+    };
+    return opts ? fetchWorkers(query, opts) : fetchWorkers(query);
+  };
+  const list = useQuery({ queryKey: listKey, queryFn: () => readList(), placeholderData: keepPreviousData });
+  // The photos are signed links of 15 minutes (photo_url_expires_at): the page is read again before the earliest one ends.
+  useFileLinkRefresh(listKey, () => readList({ background: true }), (list.data?.data ?? []).map((w) => w.photo_url_expires_at), list.isSuccess && !list.isPlaceholderData);
   // "9 available today" is the overview's own figure: read only by staff who may open the overview (the API refuses the rest).
   const summary = useQuery({
     queryKey: adminKeys.dashboardSummary(businessToday(), null),
@@ -121,7 +124,7 @@ function WorkersTable() {
       header: t("columns.worker"),
       cell: (w) => (
         <div className="flex items-center gap-3">
-          <WorkerAvatar name={w.display_name} url={w.photo_url} />
+          <WorkerAvatar name={w.display_name} url={w.photo_url} expiresAt={w.photo_url_expires_at} />
           <div className="flex flex-col">
             <span className="font-bold text-ink-900">{w.display_name}</span>
             <span className="text-xs text-ink-600">{text.name(w.full_name)}</span>

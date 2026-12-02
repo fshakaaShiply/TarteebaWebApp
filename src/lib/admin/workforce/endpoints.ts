@@ -173,10 +173,10 @@ export async function revertAttendance(workerId: number, date: string, version: 
 
 // ---- incentives (incentives.approve) ---------------------------------------------------------------------------------
 
-export type ProposalsQuery = { period: string; status?: readonly string[]; zoneId?: number; search?: string; sort?: string; page?: number; perPage?: number };
+export type ProposalsQuery = { period: string; status?: readonly string[]; zoneId?: number; workerId?: number; search?: string; sort?: string; page?: number; perPage?: number };
 
 export async function fetchProposals(q: ProposalsQuery): Promise<ProposalsPage> {
-  const query: Record<string, unknown> = compact({ period: q.period, zone_id: q.zoneId, search: q.search?.trim(), sort: q.sort, page: q.page, per_page: q.perPage });
+  const query: Record<string, unknown> = compact({ period: q.period, zone_id: q.zoneId, worker_id: q.workerId, search: q.search?.trim(), sort: q.sort, page: q.page, per_page: q.perPage });
   if (q.status && q.status.length > 0) query["status[]"] = q.status;
   return unwrap(adminApi.GET("/v1/admin/incentives/proposals", { params: { query: query as never } }));
 }
@@ -238,6 +238,18 @@ export type PostInput = {
   expected_lines: ExpectedLine[];
   expected_total_fils: number;
 };
+
+/**
+ * One approved proposal's post (POST /incentives/{proposal}/post, P5-W98): the proposal's version as If-Match (409
+ * STALE_VERSION), the total the screen showed as `expected_total_fils` (409 TERMS_CHANGED with the new lines), and an
+ * Idempotency-Key per body. It posts that proposal only: the month's open adjustments stay open.
+ */
+export async function postIncentive(id: number, input: { expected_total_fils: number }, version: number, key: string): Promise<IncentivePosting> {
+  const body = await unwrap(
+    adminApi.POST("/v1/admin/incentives/{proposal}/post", { params: { path: { proposal: id } }, body: input, headers: { ...ifMatch(version), ...idempotency(key) } }),
+  );
+  return body.data;
+}
 
 export async function postIncentives(input: PostInput, key: string): Promise<IncentivePosting> {
   const body = await unwrap(adminApi.POST("/v1/admin/incentives/post", { body: input as never, headers: idempotency(key) }));

@@ -95,6 +95,20 @@ describe("A04 waitlist page (waitlist §7.1)", () => {
     expect(row).toHaveTextContent("Slot now: limited, 2 left");
     expect(within(row).getByRole("link", { name: "Maryam Saleh" })).toHaveAttribute("href", "/admin/customers/01JA0000000000000000000001");
     expect(within(row).getByText("•••••••••4567")).toHaveAttribute("dir", "ltr");
+    // The offers column reads "n of max" with the ceiling the API names (P5-L65), also before any offer.
+    expect(row).toHaveTextContent("0 of 2");
+  });
+
+  it("reads the offer count against the ceiling the API sends, whatever the setting is, in both languages", async () => {
+    const { unmount } = open([live({ offers_count: 2, offers_max: 3 })]);
+    await screen.findByText("Maryam Saleh");
+    expect(within(screen.getByRole("table")).getAllByRole("row")[1]).toHaveTextContent("2 of 3");
+    unmount();
+    open([waitlistEntry({ id: 3, offers_count: 1, offers_max: 4, offer: { state: "lapsed", expires_at: null, offered_at: null, offered_by: null } })], STAFF, "ar");
+    await screen.findByText("Maryam Saleh");
+    const row = within(screen.getByRole("table")).getAllByRole("row")[1];
+    expect(row).toHaveTextContent("1 من 4");
+    expect(row).toHaveTextContent("انتهى العرض (أُرسل 1 من 4)");
   });
 
   it("says what each request is now from the API's status, offer and close reason", async () => {
@@ -112,7 +126,8 @@ describe("A04 waitlist page (waitlist §7.1)", () => {
     const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
     expect(rows[1]).toHaveTextContent("Offer until 16:35");
     expect(rows[1]).toHaveTextContent(`Last by ${isolate("Huda")}`);
-    expect(rows[2]).toHaveTextContent("Offer lapsed (1 sent)");
+    expect(rows[2]).toHaveTextContent("Offer lapsed (1 of 2 sent)");
+    expect(rows[2]).toHaveTextContent("1 of 2");
     expect(rows[2]).toHaveTextContent("Last automatic");
     expect(rows[3]).toHaveTextContent("Booked");
     expect(within(rows[3]).getByRole("link", { name: "TRB-AAAAAA" })).toHaveAttribute("href", "/admin/bookings/812");

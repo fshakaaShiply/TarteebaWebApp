@@ -58,6 +58,8 @@ function Sheet() {
   });
   const rows = query.data?.data;
   const counts = query.data?.meta.counts;
+  const meta = query.data?.meta;
+  const recordable = meta ? { min: meta.min_date, max: meta.max_date } : null;
   const live = (day: AttendanceDay): AttendanceDay | null => (rows ? (rows.find((d) => d.worker.id === day.worker.id) ?? null) : day);
 
   const columns: Column<AttendanceDay>[] = [
@@ -192,7 +194,7 @@ function Sheet() {
         pagination={query.data ? { meta: query.data.meta, onPageChange: setPage } : undefined}
         minWidth={980}
       />
-      {dialog?.kind === "edit" && <AttendanceDialog day={dialog.day} live={live(dialog.day)} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "edit" && <AttendanceDialog day={dialog.day} live={live(dialog.day)} recordable={recordable} onClose={() => setDialog(null)} />}
       {dialog?.kind === "revert" && <RevertAttendanceDialog day={dialog.day} live={live(dialog.day)} onClose={() => setDialog(null)} />}
     </Card>
   );

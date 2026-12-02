@@ -38,6 +38,7 @@ const api = {
   bulkApprove: vi.fn(),
   bulkReject: vi.fn(),
   postIncentives: vi.fn(),
+  postIncentive: vi.fn(),
   fetchPostingFile: vi.fn(),
   approveProposal: vi.fn(),
   rejectProposal: vi.fn(),
@@ -54,6 +55,7 @@ vi.mock("@/lib/admin/workforce/endpoints", () => ({
   bulkApprove: (...a: unknown[]) => api.bulkApprove(...a),
   bulkReject: (...a: unknown[]) => api.bulkReject(...a),
   postIncentives: (...a: unknown[]) => api.postIncentives(...a),
+  postIncentive: (...a: unknown[]) => api.postIncentive(...a),
   fetchPostingFile: (...a: unknown[]) => api.fetchPostingFile(...a),
   approveProposal: (...a: unknown[]) => api.approveProposal(...a),
   rejectProposal: (...a: unknown[]) => api.rejectProposal(...a),
@@ -426,8 +428,8 @@ describe("posting (final: Idempotency-Key, lines and total confirmed, adjustment
     expect(await within(dialog).findByText("This request was already used for different lines. Reopen the posting dialog and confirm again.")).toBeInTheDocument();
   });
 
-  it("posts one proposal from its drawer, and only it: other cleaners' open adjustments stay open", async () => {
-    api.postIncentives.mockResolvedValue(posting({ lines_count: 1, total_fils: 40000 }));
+  it("posts one proposal from its drawer with its own route: the proposal's version as If-Match, the total shown, a key; other cleaners' open adjustments stay open", async () => {
+    api.postIncentive.mockResolvedValue(posting({ lines_count: 1, total_fils: 40000 }));
     api.fetchAdjustments.mockResolvedValue(fixedPage([adjustment({ id: 4, worker: { id: 4, employee_no: "DEMO-W02", display_name: "Siti R." }, amount_fils: -5000 })]));
     open();
     const user = userEvent.setup();
@@ -442,14 +444,46 @@ describe("posting (final: Idempotency-Key, lines and total confirmed, adjustment
     expect(dialog).not.toHaveTextContent("Siti R.");
     expect(dialog).toHaveTextContent("Total of 1 line");
     await user.click(within(dialog).getByRole("button", { name: "Post" }));
-    await waitFor(() => expect(api.postIncentives).toHaveBeenCalledTimes(1));
-    expect(api.postIncentives.mock.calls[0][0]).toEqual({
-      period: "2026-09",
-      proposal_ids: [1],
-      adjustment_ids: [],
-      expected_lines: [{ kind: "incentive", id: 1, amount_fils: 40000 }],
-      expected_total_fils: 40000,
-    });
+    await waitFor(() => expect(api.postIncentive).toHaveBeenCalledTimes(1));
+    // POST /incentives/{proposal}/post: id, {expected_total_fils}, the proposal's version (If-Match), the key. The bulk route is not used.
+    expect(api.postIncentive.mock.calls[0].slice(0, 3)).toEqual([1, { expected_total_fils: 40000 }, 3]);
+    expect(api.postIncentive.mock.calls[0][3]).toMatch(UUID);
+    expect(api.postIncentives).not.toHaveBeenCalled();
+  });
+
+  it("asks again with the new total when the single post answers TERMS_CHANGED, with a new key", async () => {
+    api.postIncentive
+      .mockRejectedValueOnce(apiError(409, "TERMS_CHANGED", { expected_total_fils: 40000, total_fils: 45000, lines: [{ kind: "incentive", id: 1, amount_fils: 45000 }] }))
+      .mockResolvedValueOnce(posting({ lines_count: 1, total_fils: 45000 }));
+    open();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Open the incentive of Maria S./ }));
+    await user.click(within(screen.getByRole("dialog", { name: /Incentive of/ })).getByRole("button", { name: "Post" }));
+    const dialog = await screen.findByRole("dialog", { name: "Post the incentives of September 2026" });
+    await user.click(within(dialog).getByRole("button", { name: "Post" }));
+    expect(await within(dialog).findByText("The amounts changed")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Post the new total" }));
+    await waitFor(() => expect(api.postIncentive).toHaveBeenCalledTimes(2));
+    expect(api.postIncentive.mock.calls[1].slice(0, 3)).toEqual([1, { expected_total_fils: 45000 }, 3]);
+    expect(api.postIncentive.mock.calls[1][3]).not.toBe(api.postIncentive.mock.calls[0][3]);
+  });
+
+  it("after a single post answers STALE_VERSION it reads the proposal again and sends the new version only after a new confirmation", async () => {
+    api.postIncentive.mockRejectedValueOnce(apiError(409, "STALE_VERSION", { current_version: 4 })).mockResolvedValueOnce(posting({ lines_count: 1, total_fils: 41000 }));
+    open();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Open the incentive of Maria S./ }));
+    await user.click(within(screen.getByRole("dialog", { name: /Incentive of/ })).getByRole("button", { name: "Post" }));
+    const dialog = await screen.findByRole("dialog", { name: "Post the incentives of September 2026" });
+    // The page reads the proposal again with the new amount and version once the dialog says it moved.
+    api.fetchProposals.mockResolvedValue(proposalsPage([{ ...maria, approved_fils: 41000, version: 4 }, siti, lakshmi, nirmala]));
+    await user.click(within(dialog).getByRole("button", { name: "Post" }));
+    expect(await within(dialog).findByText(/changed while you were working. Nothing was posted. Check the amount below and confirm again/)).toBeInTheDocument();
+    expect(api.postIncentive).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(dialog).toHaveTextContent("AED 410.00"));
+    await user.click(within(dialog).getByRole("button", { name: "Post" }));
+    await waitFor(() => expect(api.postIncentive).toHaveBeenCalledTimes(2));
+    expect(api.postIncentive.mock.calls[1].slice(0, 3)).toEqual([1, { expected_total_fils: 41000 }, 4]);
   });
 
   it("reads every open adjustment of the month for the post, not only the API's first page of 25", async () => {

@@ -74,8 +74,8 @@ export const attendanceSheet = (data: AttendanceDay[], over: Partial<AttendanceD
     last_page: 1,
     date: "2026-10-22",
     counts: { expected: data.length, present: 0, absent: 0, late: 0, half_day: 0, unrecorded: data.length, leave: 0 },
-    min_date: "2026-10-12",
-    max_date: "2026-10-22",
+    min_date: "2026-10-13",
+    max_date: "2026-10-23",
     ...over,
   },
 });

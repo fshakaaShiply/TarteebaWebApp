@@ -127,7 +127,7 @@ function WaitlistTable() {
       header: t("columns.offers"),
       cell: (e) => (
         <span className="flex flex-col text-sm">
-          <span className="font-latin">{e.offers_count}</span>
+          <span>{t("offersOf", { count: e.offers_count, max: e.offers_max })}</span>
           {e.offers_count > 0 && <span className="text-xs text-ink-600">{e.offer.offered_by ? t("lastBy", { name: isolate(e.offer.offered_by.name) }) : t("lastAuto")}</span>}
         </span>
       ),
@@ -236,7 +236,7 @@ function StatusCell({ entry }: { entry: WaitlistEntry }) {
   return (
     <span className="flex flex-col items-start gap-1">
       <StatusBadge tone={tone}>
-        {phase === "waiting" && entry.position !== null ? t("waitingAt", { position: entry.position }) : phase === "live" ? t("live", { time: wt.time(entry.offer.expires_at) }) : phase === "lapsed" ? t("lapsed", { count: entry.offers_count }) : phase === "booked" ? t("booked") : phase === "ended" ? (reason === "cutoff" ? t("endedCutoff") : t("endedExhausted")) : phase === "left" ? t("left") : phase === "closed" ? t(reason === "address_unavailable" ? "closedAddress" : "closedAccount") : t("waiting")}
+        {phase === "waiting" && entry.position !== null ? t("waitingAt", { position: entry.position }) : phase === "live" ? t("live", { time: wt.time(entry.offer.expires_at) }) : phase === "lapsed" ? t("lapsed", { count: entry.offers_count, max: entry.offers_max }) : phase === "booked" ? t("booked") : phase === "ended" ? (reason === "cutoff" ? t("endedCutoff") : t("endedExhausted")) : phase === "left" ? t("left") : phase === "closed" ? t(reason === "address_unavailable" ? "closedAddress" : "closedAccount") : t("waiting")}
       </StatusBadge>
       {phase === "booked" && entry.booking && (
         can("bookings.view") ? (

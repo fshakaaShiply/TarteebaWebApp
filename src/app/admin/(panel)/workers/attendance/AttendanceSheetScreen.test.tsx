@@ -131,6 +131,17 @@ describe("A05 day sheet (workforce §5.4)", () => {
     expect(await screen.findByText("Attendance saved.")).toBeInTheDocument();
   });
 
+  it("does not record a day before the window the sheet names (meta.min_date)", async () => {
+    api.fetchAttendanceSheet.mockResolvedValue(attendanceSheet([maria], { date: "2026-10-23", min_date: "2026-10-24", max_date: "2026-10-30" }));
+    open();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Record attendance of Maria S." }));
+    const dialog = screen.getByRole("dialog", { name: /Attendance of/ });
+    expect(within(dialog).getByText(/outside that window/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(api.recordAttendance).not.toHaveBeenCalled();
+  });
+
   it("reverts a manual row only, and offers no revert for a computed one", async () => {
     api.revertAttendance.mockResolvedValue(attendanceDay({ date: "2026-10-23", stored: false, version: 0 }));
     open();
