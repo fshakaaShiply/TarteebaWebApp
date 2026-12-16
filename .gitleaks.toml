@@ -1,0 +1,17 @@
+# gitleaks in CI (.github/workflows/ci.yml; Phase 6, security P6-S21): its default rules, less the made-up values of our
+# own tests. Add a value here only when it is a test fixture. A real secret that got into a commit is replaced at its
+# source first; taking it out of the history does not make it secret again.
+title = "Tarteeba web"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up idempotency keys (UUIDs) and the sample password of the password rules, in test files only"
+condition = "AND"
+regexTarget = "secret"
+regexes = [
+  '''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''',
+  '''^Abcdefghijk1$''',
+]
+paths = ['''\.test\.tsx?$''']

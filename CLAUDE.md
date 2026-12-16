@@ -20,8 +20,32 @@ pnpm lint && pnpm typecheck && pnpm test
 pnpm build
 pnpm gen:api        # regenerate src/lib/api/schema.d.ts from ../TarteebaBackendApp/openapi.json
 pnpm sync:design    # regenerate src/theme/tokens.{css,ts} from the design tokens.json
-scripts/deploy-web.sh   # build + upload + PM2 reload on staging
+TARGET=staging scripts/deploy-web.sh    # build + upload + PM2 reload ("Security and deploys" below)
+scripts/rollback-web.sh TARGET=staging  # put the previous release back
 ```
+
+## Security and deploys (Phase 6)
+- **Content Security Policy:** `src/proxy.ts` builds it per request (`src/lib/server/csp.ts`) with a fresh nonce that
+  Next.js puts on its own scripts. So: no inline `<script>` without `headers().get(...)`'s nonce, no `eval`, no script,
+  font, frame or `fetch` from another origin (the browser calls only `/backend`, `/monitoring` and our pages). Pictures may
+  come from `CSP_IMG_ORIGINS`. Every page must stay dynamic (the root layout reads cookies): a static page would be
+  served with an old nonce and its scripts would not run. `CSP_MODE=report-only` reports instead of blocking;
+  violations go to `/csp-report` and are logged as `{"csp","blocked","page"}`, never with a query string.
+- **Search engines:** `X-Robots-Tag: noindex, nofollow` on `/admin`, `/driver` (proxy) and `/backend` (API proxy).
+  HSTS, nosniff, X-Frame-Options, Referrer-Policy and Permissions-Policy are nginx's; don't set them here.
+- **Error reports:** Sentry on the server (`src/instrumentation.ts`, `SENTRY_DSN`) and in the browser
+  (`src/instrumentation-client.ts`, `NEXT_PUBLIC_SENTRY_DSN`), off without a DSN. `src/lib/sentryScrub.ts` holds the same
+  rules as the API's `PersonalData` and `SentryScrubber`; change both repos together. Browser reports go through
+  `/monitoring`, our own route: `withSentryConfig`'s `tunnelRoute` stays unset because that tunnel passes the visitor's
+  address and the page's full URL on. No tracing: spans do not pass `beforeSend`.
+- **Dependencies:** CI fails on `pnpm audit --prod --audit-level moderate` (also every Monday) and on a gitleaks finding.
+  An accepted advisory goes into `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml` with its reason; a made-up test value
+  into `.gitleaks.toml`.
+- **Deploy:** `scripts/deploy-web.sh` and `scripts/rollback-web.sh` need `TARGET=staging|production`; there is no default
+  server. Addresses come from the API repo's `infra/env/<target>.env` or from `DEPLOY_HOST`, `DEPLOY_USER`, `WEB_HOST`,
+  `WEB_ROOT`. The commit's CI run must be green (`gh`, or `--skip-ci-check`); production takes only HEAD with an annotated
+  tag `vX.Y.Z` that is also on origin, and asks for the tag. Releases that passed their checks get `.activated`; a
+  rollback goes to those only. Tests: `scripts/deploy-web.test.ts` (a folder plays the server).
 
 ## Conventions
 - Arabic first, RTL default. Locale from the `NEXT_LOCALE` cookie (no URL prefix). Every string in
@@ -29,7 +53,8 @@ scripts/deploy-web.sh   # build + upload + PM2 reload on staging
 - Logical Tailwind utilities only: `ms-/me-/ps-/pe-/start-/end-`, never `ml-/mr-/left-/right-`.
 - Colours, radius, shadows and type styles come from tokens (`bg-petrol-700`, `rounded-lg`, `shadow-card`,
   `text-ar-title`). Don't hard-code hex values.
-- Data via the typed `api` client (`src/lib/api/client.ts`) + React Query. Forms: react-hook-form + zod.
+- Data: `adminApi` (typed by the generated `src/lib/api/schema.d.ts`) + React Query in the panel; the public pages read
+  on the server (`src/lib/server`). Forms: react-hook-form + zod.
 - The API is the security gate: hide what a role can't do, but never rely on hidden UI.
 - Every data screen handles loading, empty, error, offline and permission-denied states.
 - Money arrives as integer fils; format with the shared helpers, never float math.
@@ -38,10 +63,10 @@ scripts/deploy-web.sh   # build + upload + PM2 reload on staging
 - **API proxy:** the browser only calls this web origin: `/backend/api/*` and `/backend/sanctum/csrf-cookie`. The
   Route Handler `src/app/backend/[...path]/route.ts` (logic and tests in `src/lib/server/apiProxy.ts`) streams them to
   **`API_INTERNAL_URL`** (server-side env read at request time, API origin without a path; local
-  `http://localhost:8000`, staging `https://tarteeba-api.shiplytechnologies.com`); every other `/backend/*` path is a
-  404. It forwards cookies and the admin client's headers, sets `X-Forwarded-For` to the admin's own address
+  `http://localhost:8000`, on our servers the API's loopback listener `http://127.0.0.1:8081`); every other `/backend/*`
+  path is a 404. It forwards cookies and the admin client's headers, sets `X-Forwarded-For` to the admin's own address
   (CF-Connecting-IP, X-Real-IP, then the last X-Forwarded-For hop) and `X-Forwarded-Host/Proto/Port` to the web
-  origin, and returns every `Set-Cookie`. A production server without `API_INTERNAL_URL` refuses to start
+  origin, and returns every `Set-Cookie` plus `X-Robots-Tag: noindex, nofollow`. A production server without `API_INTERNAL_URL` refuses to start
   (`src/instrumentation.ts`); on staging it comes from `shared/.env.production`, which `scripts/deploy-web.sh` checks,
   copies in and verifies after deploy (`/backend/api/v1/public/health`). The API must list the web host in
   `SANCTUM_STATEFUL_DOMAINS`, and must trust the hop from this server for `X-Forwarded-For` (behind Cloudflare it

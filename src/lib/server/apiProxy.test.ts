@@ -222,6 +222,44 @@ describe("/backend proxy: response from the API", () => {
   });
 });
 
+describe("/backend proxy: every answer stays out of search engines", () => {
+  const NOT_INDEXED = "noindex, nofollow";
+  const ask = (path: string, response: () => Response, env: Record<string, string> = ENV) =>
+    proxyToApi(new Request(`https://x.test/backend${path}`), { fetch: fakeApi(response).fetch, env });
+
+  it("JSON, files and redirects to a signed download carry X-Robots-Tag", async () => {
+    const answers = [
+      await ask("/api/v1/admin/me", () => Response.json({ data: null })),
+      await ask("/api/v1/admin/customers/9", () => Response.json({ error: { code: "NOT_FOUND" } }, { status: 404 })),
+      await ask("/api/v1/admin/reports/1/file", () => new Response("a;b", { headers: { "content-type": "text/csv" } })),
+      await ask("/api/v1/admin/exports/1/download", () => new Response(null, { status: 302, headers: { location: "https://files.example.test/r.csv?X-Amz-Signature=s" } })),
+      await ask("/sanctum/csrf-cookie", () => new Response(null, { status: 204 })),
+    ];
+    expect(answers.map((answer) => answer.status)).toEqual([200, 404, 200, 302, 204]);
+    for (const answer of answers) expect(answer.headers.get("x-robots-tag")).toBe(NOT_INDEXED);
+    expect(answers[3]?.headers.get("location")).toBe("https://files.example.test/r.csv?X-Amz-Signature=s");
+  });
+
+  it("replaces the API's own value instead of adding a second one", async () => {
+    const answer = await ask("/api/v1/admin/me", () => Response.json({}, { headers: { "x-robots-tag": "all" } }));
+    expect(answer.headers.get("x-robots-tag")).toBe(NOT_INDEXED);
+  });
+
+  it("the proxy's own errors carry it too", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const failing = () => {
+      throw new TypeError("fetch failed");
+    };
+    const answers = [
+      await ask("/up", () => Response.json({})),
+      await ask("/api/v1/admin/me", failing),
+      await ask("/api/v1/admin/me", () => Response.json({}), { NODE_ENV: "production" }),
+    ];
+    expect(answers.map((answer) => answer.status)).toEqual([404, 502, 503]);
+    for (const answer of answers) expect(answer.headers.get("x-robots-tag")).toBe(NOT_INDEXED);
+  });
+});
+
 describe("API_INTERNAL_URL", () => {
   it("is required in production and must be an origin", () => {
     expect(() => apiOrigin({ NODE_ENV: "production" })).toThrow(/API_INTERNAL_URL is not set/);

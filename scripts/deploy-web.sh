@@ -1,72 +1,184 @@
 #!/usr/bin/env bash
-# Deploy the web app (spec §23.4): build the standalone bundle, upload a release, swap `current`, reload PM2.
-# Usage: scripts/deploy-web.sh [git-ref]      (default: HEAD)
-# Env:   DEPLOY_HOST (81.17.98.186), DEPLOY_USER (tarteeba), DEPLOY_KEY (ssh key path, optional)
-# The server's /var/www/tarteeba/web/shared/.env.production provides NEXT_PUBLIC_* values (inlined at build time) and
-# API_INTERNAL_URL (the admin /backend/* proxy target, e.g. https://tarteeba-api.shiplytechnologies.com). Next copies
-# .env.production into the standalone bundle, where the proxy reads it at request time.
-set -euo pipefail
-
-REF="${1:-HEAD}"
-HOST="${DEPLOY_HOST:-81.17.98.186}"
-USER_="${DEPLOY_USER:-tarteeba}"
-APP_ROOT=/var/www/tarteeba/web
-KEEP_RELEASES=5
-SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new)
-[ -n "${DEPLOY_KEY:-}" ] && SSH_OPTS+=(-i "$DEPLOY_KEY")
+# Deploy the web app (spec §23.4, §23.5): build the standalone bundle, upload a release, swap `current`, reload PM2.
+#
+#   TARGET=staging scripts/deploy-web.sh [--skip-ci-check] [git-ref]      git-ref: default HEAD
+#   TARGET=production scripts/deploy-web.sh                               the tagged HEAD, nothing else
+#
+# TARGET may also be an argument (scripts/deploy-web.sh TARGET=staging). Where the server is: scripts/lib/web-target.sh.
+#
+# Before anything is built: the CI run of the commit must be green (needs `gh`; --skip-ci-check goes on without it and is
+# noted in the release). Production also needs an annotated tag vX.Y.Z on HEAD, the same tag on origin, a clean working
+# tree, and the tag typed at the prompt.
+#
+# The server's $WEB_ROOT/shared/.env.production provides the NEXT_PUBLIC_* values (inlined at build time) and what the
+# server reads at request time: API_INTERNAL_URL, CSP_MODE, CSP_IMG_ORIGINS, SENTRY_DSN. Next copies the file into the
+# standalone bundle, so a change there needs a deploy, and a rollback brings the values of its release back.
+# For source maps in Sentry, export SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT here, on the machine that builds;
+# the token never goes into the server's file.
+#
+# A failure before the swap removes the new release again. One that passed the health checks gets a file `.activated`
+# ("<tag or commit> <UTC time>"); scripts/rollback-web.sh only goes back to those.
+set -Eeuo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SHA="$(git -C "$REPO_DIR" rev-parse --short "$REF")"
+# shellcheck source=scripts/lib/web-target.sh
+. "$REPO_DIR/scripts/lib/web-target.sh"
+KEEP_RELEASES=5
+
+TARGET="${TARGET:-}"
+REF=""
+SKIP_CI_CHECK=0
+for arg in "$@"; do
+  case "$arg" in
+    TARGET=*) TARGET="${arg#TARGET=}" ;;
+    --skip-ci-check) SKIP_CI_CHECK=1 ;;
+    -* | *=*) die "unknown argument: $arg" ;;
+    *) [ -z "$REF" ] || die "more than one git ref: $REF and $arg"; REF="$arg" ;;
+  esac
+done
+REF="${REF:-HEAD}"
+load_target
+
+git_() { git -C "$REPO_DIR" "$@"; }
+COMMIT="$(git_ rev-parse --verify --quiet "$REF^{commit}")" || die "no commit '$REF' in this repository."
+SHA="$(git_ rev-parse --short "$COMMIT")"
+VERSION="$SHA"
+
+# --- production: only a released version (DECISION P6-L11) ----------------------------------------------------------
+# The newest annotated tag vX.Y.Z on HEAD.
+release_tag() {
+  local tag
+  git_ tag --points-at HEAD --list 'v*' --sort=v:refname | while read -r tag; do
+    if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ "$(git_ cat-file -t "refs/tags/$tag")" = tag ]; then echo "$tag"; fi
+  done | tail -n 1
+}
+if [ "$TARGET" = production ]; then
+  [ "$COMMIT" = "$(git_ rev-parse HEAD)" ] || die "production deploys HEAD only; check out the tag first."
+  VERSION="$(release_tag)"
+  [ -n "$VERSION" ] || die "HEAD ($SHA) has no annotated tag vX.Y.Z (git tag -a v1.0.0 -m '...')."
+  [ -z "$(git_ status --porcelain)" ] || die "the working tree is not clean; production deploys exactly what is tagged."
+  ON_ORIGIN="$(git_ ls-remote origin "refs/tags/$VERSION" | cut -f 1)" || die "could not ask origin for tag $VERSION."
+  [ -n "$ON_ORIGIN" ] || die "tag $VERSION is not on origin (git push origin $VERSION)."
+  [ "$ON_ORIGIN" = "$(git_ rev-parse "refs/tags/$VERSION")" ] || die "tag $VERSION on origin is another one than here."
+fi
+
+# --- the CI run of this commit (DECISION P6-S38) --------------------------------------------------------------------
+if [ "$SKIP_CI_CHECK" = 1 ]; then
+  CI="skipped"
+  warn "CI check skipped for $SHA (--skip-ci-check)"
+else
+  command -v gh >/dev/null || die "the GitHub CLI (gh) is needed to check the CI run of $SHA. Install it, or pass --skip-ci-check."
+  CI="$(cd "$REPO_DIR" && gh run list --commit "$COMMIT" --workflow CI --limit 1 --json status,conclusion \
+    --jq 'if length == 0 then "missing" elif .[0].status != "completed" then .[0].status else .[0].conclusion end')" \
+    || die "gh could not read the CI runs of $SHA (gh auth status). Fix it, or pass --skip-ci-check."
+  [ "$CI" = success ] || die "the latest CI run of $SHA is '$CI', not 'success'."
+  echo "== CI of $SHA: success"
+fi
+
 RELEASE="$(date -u +%Y%m%d%H%M%S)-$SHA"
 BUILD="$(mktemp -d)"
-trap 'rm -rf "$BUILD"' EXIT
-
-echo "== build $RELEASE"
-git -C "$REPO_DIR" archive "$REF" | tar -x -C "$BUILD"
-scp "${SSH_OPTS[@]}" -q "$USER_@$HOST:$APP_ROOT/shared/.env.production" "$BUILD/.env.production"
-# A production server without the API origin refuses to start (src/instrumentation.ts): stop before uploading.
-if ! grep -Eq '^API_INTERNAL_URL=["'"'"']?https?://[^[:space:]]+' "$BUILD/.env.production"; then
-  echo "API_INTERNAL_URL is missing from $APP_ROOT/shared/.env.production (the admin /backend proxy target)." >&2
-  exit 1
+STATE=local # → uploading → live
+cleanup() {
+  local status=$?
+  rm -rf "$BUILD"
+  if [ "$STATE" = uploading ]; then
+    echo "== failed before the release went live; removing $RELEASE from the server" >&2
+    # Never the release `current` points at, should the connection have dropped right after the swap.
+    remote "$APP_ROOT" "$RELEASE" <<'REMOTE' || warn "could not remove $APP_ROOT/releases/$RELEASE on $HOST"
+set -Eeuo pipefail
+if [ "$(readlink -f "$1/current" || true)" = "$(readlink -f "$1/releases/$2")" ]; then
+  echo "warning: $2 is already current, so it stays. If the site is broken, run scripts/rollback-web.sh." >&2
+else
+  rm -rf -- "$1/releases/$2"
 fi
-( cd "$BUILD" && pnpm install --frozen-lockfile --silent && pnpm build )
+REMOTE
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+
+# --- the server's settings ------------------------------------------------------------------------------------------
+echo "== $TARGET: release $RELEASE ($VERSION) to $USER_@$HOST for https://$SITE"
+git_ archive "$COMMIT" | tar -x -C "$BUILD"
+ENV_FILE="$BUILD/.env.production"
+scp "${SSH_OPTS[@]}" -q "$USER_@$HOST:$APP_ROOT/shared/.env.production" "$ENV_FILE"
+
+# A production server without the API origin refuses to start (src/instrumentation.ts): stop before uploading.
+API_INTERNAL_URL="$(env_value API_INTERNAL_URL "$ENV_FILE")"
+[[ "$API_INTERNAL_URL" =~ ^https?://[^[:space:]/]+ ]] \
+  || die "API_INTERNAL_URL is missing from $APP_ROOT/shared/.env.production (the admin /backend proxy target)."
+# Through the public host every admin request reaches the API from this server's own address, so a lock-out or a rate
+# limit would hit all staff at once (DECISION P6-S36).
+API_HOST_PART="$(sed -E 's#^https?://(\[[^]]*\]|[^/:]*).*$#\1#' <<<"$API_INTERNAL_URL")"
+case "$API_HOST_PART" in
+  localhost | 127.* | '[::1]' | 10.* | 192.168.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].* | '[fc'* | '[fd'*) ;;
+  *) warn "API_INTERNAL_URL points at $API_HOST_PART, not a loopback or private address. Use the API's internal listener, http://127.0.0.1:8081." ;;
+esac
+# Enforced without it, the policy blocks the photos the API signs (src/lib/server/csp.ts).
+if [ -z "$(env_value CSP_IMG_ORIGINS "$ENV_FILE")" ]; then
+  MISSING="CSP_IMG_ORIGINS is not set in $APP_ROOT/shared/.env.production: the admin's photos would be blocked"
+  if [ "$TARGET" = production ]; then die "$MISSING."; else warn "$MISSING (unless CSP_MODE=report-only)."; fi
+fi
+if [ -n "$(env_value SENTRY_AUTH_TOKEN "$ENV_FILE")" ]; then
+  die "SENTRY_AUTH_TOKEN is in $APP_ROOT/shared/.env.production, which is copied into every release. Remove it there; export it on this machine instead."
+fi
+
+if [ "$TARGET" = production ]; then
+  printf 'Deploy %s to PRODUCTION? Type the tag: ' "$VERSION" >&2
+  read -r TYPED || TYPED=""
+  [ "$TYPED" = "$VERSION" ] || die "'$TYPED' is not $VERSION. Nothing was deployed."
+fi
+
+# --- build ----------------------------------------------------------------------------------------------------------
+echo "== build"
+(
+  cd "$BUILD"
+  # Both servers run with NODE_ENV=production; this is what tells their error reports apart.
+  export NEXT_PUBLIC_APP_ENV="$TARGET" SENTRY_RELEASE="$VERSION"
+  pnpm install --frozen-lockfile --silent
+  pnpm build
+)
 # Standalone output needs static assets and public/ copied next to server.js.
 cp -r "$BUILD/.next/static" "$BUILD/.next/standalone/.next/static"
-[ -d "$BUILD/public" ] && cp -r "$BUILD/public" "$BUILD/.next/standalone/public"
+if [ -d "$BUILD/public" ]; then cp -r "$BUILD/public" "$BUILD/.next/standalone/public"; fi
 cp "$BUILD/ecosystem.config.cjs" "$BUILD/.next/standalone/"
-echo "$SHA" > "$BUILD/.next/standalone/REVISION"
+echo "$VERSION" > "$BUILD/.next/standalone/REVISION"
 
 echo "== upload"
-ssh "${SSH_OPTS[@]}" "$USER_@$HOST" "mkdir -p $APP_ROOT/releases/$RELEASE"
+STATE=uploading
+remote "$APP_ROOT" "$RELEASE" <<<'mkdir -p "$1/releases/$2"'
 rsync -az --delete --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r -e "ssh ${SSH_OPTS[*]}" "$BUILD/.next/standalone/" "$USER_@$HOST:$APP_ROOT/releases/$RELEASE/"
-
-echo "== activate"
-ssh "${SSH_OPTS[@]}" "$USER_@$HOST" bash -s -- "$APP_ROOT" "$RELEASE" "$KEEP_RELEASES" <<'REMOTE'
-set -euo pipefail
-APP_ROOT="$1"; RELEASE="$2"; KEEP="$3"
-ln -sfn "$APP_ROOT/releases/$RELEASE" "$APP_ROOT/current.tmp" && mv -Tf "$APP_ROOT/current.tmp" "$APP_ROOT/current"
-cd "$APP_ROOT/current"
-if pm2 describe tarteeba-web >/dev/null 2>&1; then
-  pm2 reload ecosystem.config.cjs --update-env >/dev/null
-else
-  pm2 start ecosystem.config.cjs >/dev/null
+# The release that serves now passed its checks when it went live; one from before this script has no mark yet.
+remote "$APP_ROOT" <<'REMOTE'
+set -Eeuo pipefail
+live="$(readlink -f "$1/current" || true)"
+if [ -n "$live" ] && [ -f "$live/server.js" ] && [ ! -e "$live/.activated" ]; then
+  echo "$(head -n 1 "$live/REVISION" 2>/dev/null || echo unknown) $(date -u -r "$live" +%Y-%m-%dT%H:%M:%SZ)" > "$live/.activated"
 fi
-pm2 save >/dev/null
-for i in $(seq 1 20); do curl -fsS -o /dev/null http://127.0.0.1:3000/admin/login && break; sleep 1; done
-sudo /usr/local/sbin/tarteeba-activate web
-ls -1dt "$APP_ROOT"/releases/* | tail -n +$((KEEP + 1)) | xargs -r rm -rf
 REMOTE
 
+echo "== activate"
+activate_release "$RELEASE"
+STATE=live
+
 echo "== check"
-curl -fsS -o /dev/null -w 'admin login %{http_code}\n' https://tarteeba.shiplytechnologies.com/admin/login
-# The admin API proxy must reach the API: its health endpoint answers through /backend (200, or 503 while one of the
-# API's dependencies is down; either way the body comes from the API).
-HEALTH="$(curl -sS -H 'Accept: application/json' -w '\n%{http_code}' https://tarteeba.shiplytechnologies.com/backend/api/v1/public/health || true)"
-HEALTH_CODE="${HEALTH##*$'\n'}"
-if ! grep -q '"service":"tarteeba-api"' <<<"$HEALTH"; then
-  echo "API proxy check failed: /backend/api/v1/public/health answered ${HEALTH_CODE:-nothing} without the API's health body." >&2
-  exit 1
-fi
-echo "api health through /backend proxy $HEALTH_CODE"
-[ "$HEALTH_CODE" = "200" ] || echo "warning: the API reports a degraded dependency" >&2
-echo "deployed $RELEASE"
+check_site || die "$RELEASE is live but failed its check. Fix it, or go back: TARGET=$TARGET scripts/rollback-web.sh"
+
+# --- mark it, and drop old releases ---------------------------------------------------------------------------------
+# Stay: `current`, the newest activated releases, and the newest ones of any kind (one may be uploading right now).
+remote "$APP_ROOT" "$RELEASE" "$KEEP_RELEASES" "$VERSION" "$CI" <<'REMOTE'
+set -Eeuo pipefail
+APP_ROOT="$1"; RELEASE="$2"; KEEP="$3"; VERSION="$4"; CI="$5"
+cd "$APP_ROOT/releases"
+echo "$VERSION $(date -u +%Y-%m-%dT%H:%M:%SZ) ci=$CI" > "$RELEASE/.activated"
+newest() { ls -1 | LC_ALL=C sort -r; }
+keep="$(
+  basename "$(readlink -f "$APP_ROOT/current")"
+  newest | sed -n "1,${KEEP}p"
+  newest | while read -r dir; do if [ -f "$dir/.activated" ]; then echo "$dir"; fi; done | sed -n "1,${KEEP}p"
+)"
+newest | while read -r dir; do
+  grep -qxF -- "$dir" <<<"$keep" || rm -rf -- "$APP_ROOT/releases/$dir"
+done
+REMOTE
+echo "deployed $RELEASE ($VERSION) to $TARGET"

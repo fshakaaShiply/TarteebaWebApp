@@ -5,8 +5,7 @@ import { defaultLocale, isLocale, localeCookie } from "@/i18n/config";
 /*
  * Admin API access (A01–A13). The browser only talks to this web origin: the Route Handler
  * src/app/backend/[...path]/route.ts forwards /backend/api/* and /backend/sanctum/csrf-cookie to API_INTERNAL_URL, so
- * the Sanctum session and XSRF cookies are first-party cookies of the admin web. Separate from the public client in
- * src/lib/api/client.ts.
+ * the Sanctum session and XSRF cookies are first-party cookies of the admin web.
  *
  *   - credentials "include" on every call (session cookie);
  *   - mutating calls first make sure an XSRF-TOKEN cookie exists (GET /backend/sanctum/csrf-cookie) and send its

@@ -3,3 +3,18 @@ allowBuilds:
   '@swc/core': false
   sharp: false
   unrs-resolver: false
+# pnpm does not install a version younger than a day. Next.js 16.5.2 (2026-12-15) fixes eight advisories and was taken on
+# the day after its release; these exact versions, and no later one, may be that young. Remove at the next upgrade.
+minimumReleaseAgeExclude:
+  - '@next/env@16.5.2'
+  - '@next/swc-darwin-arm64@16.5.2'
+  - '@next/swc-darwin-x64@16.5.2'
+  - '@next/swc-linux-arm64-gnu@16.5.2'
+  - '@next/swc-linux-arm64-musl@16.5.2'
+  - '@next/swc-linux-x64-gnu@16.5.2'
+  - '@next/swc-linux-x64-musl@16.5.2'
+  - '@next/swc-win32-arm64-msvc@16.5.2'
+  - '@next/swc-win32-x64-msvc@16.5.2'
+  - next@16.5.2
+  - '@next/eslint-plugin-next@16.5.2'
+  - eslint-config-next@16.5.2

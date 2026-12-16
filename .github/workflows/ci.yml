@@ -1,12 +1,20 @@
 name: CI
 
+# scripts/deploy-web.sh deploys a commit only when its latest run here succeeded.
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # Mondays 05:00 UTC: a new advisory or leak rule shows up even in a week without commits.
+    - cron: "0 5 * * 1"
+
+permissions:
+  contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # The event is part of the group, so the weekly run and a push to main never cancel each other.
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -24,6 +32,10 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Accepted advisories, each with its reason, go into auditConfig.ignoreGhsas of pnpm-workspace.yaml.
+      - name: Dependency audit
+        run: pnpm audit --prod --audit-level moderate
+
       - name: Lint
         run: pnpm lint
 
@@ -39,5 +51,18 @@ jobs:
           NEXT_PUBLIC_API_URL: https://tarteeba-api.shiplytechnologies.com/api
           NEXT_PUBLIC_SITE_URL: https://tarteeba.shiplytechnologies.com
 
-      - name: Dependency audit
-        run: pnpm audit --prod --audit-level high
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Pull requests: their own commits. main and the weekly run: the whole history. Allowed values: .gitleaks.toml.
+      - name: Secret scan (gitleaks)
+        env:
+          COMMITS: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || '--full-history --all' }}
+        run: >-
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro"
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git --config /repo/.gitleaks.toml --redact --verbose --log-opts="$COMMITS" /repo
