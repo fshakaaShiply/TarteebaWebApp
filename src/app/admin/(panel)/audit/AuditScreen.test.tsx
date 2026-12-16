@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminApiError } from "@/lib/admin/client";
 import { customerRow, detail, options, page, settingRow } from "@/test/auditFixtures";
+import { exportRecord } from "@/test/financeFixtures";
 import { renderWithProviders } from "@/test/render";
 import { AuditScreen } from "./AuditScreen";
 
@@ -69,6 +70,29 @@ describe("A13 audit log list", () => {
     expect(lastQuery()).toEqual({ page: 1, per_page: 25 });
   });
 
+  it("reads right to left in Arabic: the date keeps its order, and only the code of a chip is isolated, not its words", async () => {
+    url.set("actor_type=customer&actor_id=C-000123");
+    renderWithProviders(<AuditScreen />, { permissions: AUDITOR, locale: "ar" });
+    const row = (await screen.findByRole("button", { name: /^تفاصيل Setting changed/ })).closest("tr")!;
+    // In a left-to-right box the day would move behind the time.
+    expect(within(row).getByText(/^23 أكتوبر 2026، 16:31$/).closest("[dir=ltr]")).toBeNull();
+    expect(screen.getAllByRole("columnheader").map((th) => th.textContent)).toEqual(["الوقت", "المستخدم", "الإجراء", "الكائن", "قبل", "بعد"]);
+    const [type, person] = within(screen.getByRole("list", { name: "عوامل تصفية جاءت من رابط" })).getAllByRole("listitem");
+    expect(type).toHaveTextContent("نوع المنفّذ: customer");
+    expect(within(type).getByText(/نوع المنفّذ/).closest("[dir=ltr]")).toBeNull();
+    expect(within(type).getByText("customer")).toHaveAttribute("dir", "ltr");
+    expect(within(person).getByText("C-000123")).toHaveAttribute("dir", "ltr");
+    expect(within(person).getByRole("button", { name: "إزالة هذا العامل: المستخدم: C-000123" })).toBeInTheDocument();
+  });
+
+  it("says when a record no longer exists, on its row only", async () => {
+    const gone = { ...settingRow, id: 9810, subject: { ...settingRow.subject!, type: "booking", type_label: "Booking", label: "Booking #41", reference: null, link: null, missing: true } };
+    api.fetchAuditLogs.mockResolvedValue(page([gone, settingRow]));
+    renderWithProviders(<AuditScreen />, { permissions: AUDITOR });
+    expect((await screen.findByText("Booking #41")).closest("td")).toHaveTextContent("This record no longer exists.");
+    expect(screen.getAllByText("This record no longer exists.")).toHaveLength(1);
+  });
+
   it("is denied without audit.view and reads nothing", () => {
     renderWithProviders(<AuditScreen />, { permissions: ["users.manage"] });
     expect(screen.getByText(/permission|access/i)).toBeInTheDocument();
@@ -104,8 +128,65 @@ describe("A13 audit log list", () => {
     renderWithProviders(<AuditScreen />, { permissions: AUDITOR });
     await within(await screen.findByLabelText("Person")).findByRole("option", { name: "Omar" });
     await user.selectOptions(screen.getByLabelText("Person"), "Omar");
-    expect(url.get().toString()).toBe("actor_type=staff&actor_id=5");
-    await waitFor(() => expect(lastQuery()).toMatchObject({ page: 1, actor_type: "staff", actor_id: "5" }));
+    // The id alone: with actor_type=staff the API would leave out everything a driver did.
+    expect(url.get().toString()).toBe("actor_id=5");
+    await waitFor(() => expect(lastQuery()).toEqual({ page: 1, per_page: 25, actor_id: "5" }));
+    expect(screen.getByLabelText("Person")).toHaveValue("5");
+    expect(screen.queryByRole("list", { name: "Filters set by a link" })).toBeNull();
+    await user.selectOptions(screen.getByLabelText("Person"), "Everyone");
+    expect(url.get().toString()).toBe("");
+  });
+
+  it("asks for the record type before the record: the API ignores an id alone, and the whole log would pass for its history", async () => {
+    const user = userEvent.setup();
+    url.set("subject_id=TRB-AB12CD");
+    renderWithProviders(<AuditScreen />, { permissions: AUDITOR });
+    const record = await screen.findByLabelText("Record");
+    expect(record).toBeDisabled();
+    expect(record).toHaveValue("");
+    expect(record).toHaveAccessibleDescription("Choose a record type first. A reference such as TRB-… also works in the search box.");
+    await waitFor(() => expect(lastQuery()).toEqual({ page: 1, per_page: 25 }));
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+
+    await within(screen.getByLabelText("Record type")).findByRole("option", { name: "Booking" });
+    await user.selectOptions(screen.getByLabelText("Record type"), "Booking");
+    expect(record).toBeEnabled();
+    expect(record).not.toHaveAccessibleDescription();
+    await user.type(record, "TRB-AB12CD");
+    await waitFor(() => expect(lastQuery()).toEqual({ page: 1, per_page: 25, subject_type: "booking", subject_id: "TRB-AB12CD" }));
+  });
+
+  it("keeps a text that cannot be a reference in its box, says so, and goes on filtering by the last one it applied", async () => {
+    const user = userEvent.setup();
+    url.set("subject_type=booking");
+    renderWithProviders(<AuditScreen />, { permissions: AUDITOR });
+    const record = await screen.findByLabelText("Record");
+    await user.type(record, "TRB-AB12/");
+    expect(record).toHaveValue("TRB-AB12/");
+    expect(record).toBeInvalid();
+    expect(record).toHaveAccessibleDescription(/^This text is not applied/);
+    expect(url.get().get("subject_id")).toBe("TRB-AB12");
+    await user.type(record, "{Backspace}CD");
+    expect(record).toHaveValue("TRB-AB12CD");
+    expect(record).not.toBeInvalid();
+    expect(url.get().get("subject_id")).toBe("TRB-AB12CD");
+
+    // A pasted reference brings its invisible direction marks along.
+    await user.clear(record);
+    await user.click(record);
+    await user.paste("\u2066TRB-K2M9QX\u2069 ");
+    expect(record).toHaveValue("TRB-K2M9QX");
+    expect(url.get().get("subject_id")).toBe("TRB-K2M9QX");
+
+    // The request id box follows the same rule, and "Clear filters" empties the refused text too.
+    await user.type(screen.getByLabelText("Request id"), "ر");
+    expect(screen.getByLabelText("Request id")).toHaveValue("ر");
+    expect(screen.getByLabelText("Request id")).toBeInvalid();
+    expect(url.get().has("request_id")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(url.get().toString()).toBe("");
+    expect(screen.getByLabelText("Request id")).toHaveValue("");
+    expect(screen.getByLabelText("Request id")).not.toBeInvalid();
   });
 
   it("turns the Security log chip into the security group, and off again", async () => {
@@ -143,6 +224,20 @@ describe("A13 audit log list", () => {
     await waitFor(() => expect(lastQuery()).toMatchObject({ q: "dima" }));
     expect(url.get().get("q")).toBe("dima");
     expect(api.fetchAuditLogs.mock.calls.every(([q]) => (q as Record<string, unknown>).q !== "d")).toBe(true);
+  });
+
+  it("limits the start date of a text search while no end date is chosen, and says how to go further back", async () => {
+    url.set("q=dima");
+    renderWithProviders(<AuditScreen />, { permissions: AUDITOR });
+    const from = await screen.findByLabelText("From date");
+    // The test clock's day: 23 October 2026.
+    expect(from).toHaveAttribute("min", "2026-09-23");
+    expect(from).toHaveAttribute("max", "2026-10-23");
+    expect(screen.getByText("The start date goes back 31 days at most. For an older period, choose the end date first.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("To date"), { target: { value: "2026-08-20" } });
+    await waitFor(() => expect(from).toHaveAttribute("min", "2026-07-21"));
+    expect(from).toHaveAttribute("max", "2026-08-20");
+    expect(screen.queryByText(/For an older period/)).toBeNull();
   });
 
   it("limits the date pickers to 31 days for a text search with no record or request, and lifts it with one", async () => {
@@ -196,7 +291,8 @@ describe("A13 audit log list", () => {
     api.fetchAuditLogs.mockResolvedValue(page([], { from: null, to: null, resolved: { q_kind: "reference", subject: null } }));
     renderWithProviders(<AuditScreen />, { permissions: AUDITOR });
     expect(await screen.findByText("No log for this reference")).toBeInTheDocument();
-    expect(screen.getByText("Showing the whole history")).toBeInTheDocument();
+    // Nothing is shown, so the page does not claim to show a whole history.
+    expect(screen.queryByText("Showing the whole history")).toBeNull();
   });
 
   it("names the record a reference search resolved to", async () => {
@@ -206,6 +302,7 @@ describe("A13 audit log list", () => {
     );
     renderWithProviders(<AuditScreen />, { permissions: AUDITOR });
     const notice = await screen.findByText(/Showing the history of TRB-AB12CD/);
+    expect(screen.getByText("Showing the whole history")).toBeInTheDocument();
     expect(within(notice.closest("[role=status]") as HTMLElement).getByRole("link", { name: "TRB-AB12CD" })).toHaveAttribute("href", "/admin/bookings/41");
   });
 
@@ -220,7 +317,9 @@ describe("A13 audit log list", () => {
   it("shows permission denied when the API answers 403", async () => {
     api.fetchAuditLogs.mockRejectedValue(apiError(403, "FORBIDDEN", "no"));
     renderWithProviders(<AuditScreen />, { permissions: AUDITOR });
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    // By its words: the toasts' own (empty) live region is an alert too.
+    expect((await screen.findByText("You don't have access to this page")).closest("[role=alert]")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("marks the data region ready once the first answer is shown (performance §3.11)", async () => {
@@ -245,10 +344,28 @@ describe("A13 audit log list", () => {
     url.set("actor_type=customer&actor_id=C-000123");
     renderWithProviders(<AuditScreen />, { permissions: AUDITOR });
     const chips = await screen.findByRole("list", { name: "Filters set by a link" });
-    expect(within(chips).getByText("Actor type: customer")).toBeInTheDocument();
-    expect(within(chips).getByText("Person: C-000123")).toBeInTheDocument();
-    await user.click(within(chips).getByRole("button", { name: /Remove this filter: Actor type/ }));
+    expect(within(chips).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Actor type: customer", "Person: C-000123"]);
+    await user.click(within(chips).getByRole("button", { name: "Remove this filter: Actor type: customer" }));
     expect(url.get().toString()).toBe("");
+  });
+
+  it("never filters by an actor type without showing it, staff included", async () => {
+    const user = userEvent.setup();
+    url.set("actor_type=staff");
+    renderWithProviders(<AuditScreen />, { permissions: AUDITOR });
+    const chips = await screen.findByRole("list", { name: "Filters set by a link" });
+    expect(chips).toHaveTextContent("Actor type: staff");
+    expect(screen.getByLabelText("Person")).toHaveValue("");
+    await user.click(within(chips).getByRole("button", { name: "Remove this filter: Actor type: staff" }));
+    expect(url.get().toString()).toBe("");
+
+    // A driver is in the list of people: the type is a chip of its own, and the person stays when it goes.
+    act(() => url.set("actor_type=driver&actor_id=5"));
+    await waitFor(() => expect(screen.getByLabelText("Person")).toHaveDisplayValue("Omar"));
+    const driver = screen.getByRole("list", { name: "Filters set by a link" });
+    expect(within(driver).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Actor type: driver"]);
+    await user.click(within(driver).getByRole("button", { name: "Remove this filter: Actor type: driver" }));
+    expect(url.get().toString()).toBe("actor_id=5");
   });
 });
 
@@ -276,6 +393,53 @@ describe("A13 entry drawer from the list", () => {
 });
 
 describe("A13 export", () => {
+  const assign = vi.fn();
+  const realLocation = window.location;
+  beforeEach(() => {
+    assign.mockReset();
+    Object.defineProperty(window, "location", { configurable: true, value: { ...realLocation, assign } });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    Object.defineProperty(window, "location", { configurable: true, value: realLocation });
+  });
+
+  it("follows a queued export to its download after the dialog has closed, one at a time", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    // The API always answers "queued": a job writes the file.
+    exportApi.createExport.mockResolvedValue(exportRecord({ status: "queued", file_name: null }));
+    exportApi.fetchExport.mockResolvedValueOnce(exportRecord({ status: "running", file_name: null })).mockResolvedValueOnce(exportRecord({ status: "ready", file_name: "audit.xlsx" }));
+    exportApi.fetchExportUrl.mockResolvedValue({ url: "https://files.test/audit.xlsx?sig=1", expires_at: "2026-10-23T16:15:00+00:00", file_name: "audit.xlsx" });
+    renderWithProviders(<AuditScreen />, { permissions: EXPORTER });
+    await screen.findByRole("button", { name: /Details of Setting changed/ });
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    await user.click(await screen.findByRole("button", { name: "Export and record it" }));
+    expect(await screen.findByText("Preparing your file…")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // Busy, with the focus back on it; a second press opens nothing, since every export is written to the log.
+    const button = screen.getByRole("button", { name: "Export" });
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveFocus();
+    await user.click(button);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    for (let i = 0; i < 2; i++) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2100);
+      });
+    }
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://files.test/audit.xlsx?sig=1"));
+    expect(exportApi.fetchExport).toHaveBeenCalledTimes(2);
+    expect(exportApi.createExport).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/taking longer than usual/)).toBeNull();
+    await waitFor(() => expect(button).not.toHaveAttribute("aria-disabled"));
+    await user.click(button);
+    expect(await screen.findByRole("dialog", { name: "Export the audit log" })).toBeInTheDocument();
+  });
+
   it("is hidden without reports.export", async () => {
     renderWithProviders(<AuditScreen />, { permissions: AUDITOR });
     await screen.findByRole("button", { name: /Details of Setting changed/ });
@@ -285,8 +449,7 @@ describe("A13 export", () => {
   it("confirms that the download is recorded in the log, then exports the filters on screen for the shown period", async () => {
     const user = userEvent.setup();
     url.set("group=security&action=setting.updated&subject_type=booking&subject_id=TRB-AB12CD");
-    exportApi.createExport.mockResolvedValue({ id: 5, status: "ready", file_name: "audit.xlsx" });
-    exportApi.fetchExportUrl.mockResolvedValue({ url: "https://files.test/x" });
+    exportApi.createExport.mockResolvedValue(exportRecord({ status: "queued", file_name: null }));
     renderWithProviders(<AuditScreen />, { permissions: EXPORTER });
     await screen.findByRole("button", { name: /Details of Setting changed/ });
     await user.click(screen.getByRole("button", { name: "Export" }));

@@ -46,6 +46,11 @@ export const USERS_PATH = "/admin/users";
 export const SETTINGS_PATH = "/admin/settings";
 export const ZONES_PATH = "/admin/zones";
 export const SERVICES_PATH = "/admin/catalog/services";
+export const ADDONS_PATH = "/admin/catalog/addons";
+export const PACKAGES_PATH = "/admin/catalog/packages";
+export const POLICIES_PATH = "/admin/catalog/policies";
+export const LIVE_OUT_PLANS_PATH = "/admin/catalog/live-out";
+export const COUPONS_PATH = "/admin/catalog/coupons";
 export const SLOT_TEMPLATES_PATH = "/admin/scheduling/slots";
 export const SLOT_RULES_PATH = "/admin/scheduling/rules";
 export const BLACKOUT_DATES_PATH = "/admin/scheduling/blackout-dates";
@@ -156,9 +161,9 @@ export function linkTarget(link: DashboardLink | null | undefined): string | nul
     case "reconciliation_run":
       return entity(link, RECONCILIATION_PATH);
     case "worker": {
-      // A worker's page, on the Documents tab for a document alert (any other tab name is ignored).
+      // A worker's page, on the tab the link names: Documents (a document alert) or Leaves (any other name is ignored).
       const id = trailingId(link.path);
-      return id === null ? null : withQuery(`${WORKERS_PATH}/${id}`, { tab: params.tab === "documents" ? "documents" : undefined });
+      return id === null ? null : withQuery(`${WORKERS_PATH}/${id}`, { tab: params.tab === "documents" || params.tab === "leaves" ? params.tab : undefined });
     }
     case "vehicles":
       return withQuery(VEHICLES_PATH, { search: params.search });
@@ -186,6 +191,19 @@ export function linkTarget(link: DashboardLink | null | undefined): string | nul
       return ZONES_PATH;
     case "service":
       return entity(link, SERVICES_PATH);
+    // A price is edited on its service's page, which its link does not name.
+    case "service_price":
+      return SERVICES_PATH;
+    case "addon":
+      return ADDONS_PATH;
+    case "package":
+      return PACKAGES_PATH;
+    case "policy":
+      return POLICIES_PATH;
+    case "live_out_plan":
+      return LIVE_OUT_PLANS_PATH;
+    case "coupon":
+      return COUPONS_PATH;
     case "vehicle":
       return VEHICLES_PATH;
     case "driver":
@@ -217,6 +235,10 @@ export function linkTarget(link: DashboardLink | null | undefined): string | nul
       return ATTENDANCE_PATH;
     case "billing_refusals":
       return BILLING_REFUSALS_PATH;
+    // A cleaner's document and leave are tabs of her page, and these links carry only their own id: no link until the API
+    // sends the cleaner's (`worker` with params.tab, asked for in contracts/A6.md).
+    case "worker_document":
+    case "worker_leave":
     default:
       return null;
   }

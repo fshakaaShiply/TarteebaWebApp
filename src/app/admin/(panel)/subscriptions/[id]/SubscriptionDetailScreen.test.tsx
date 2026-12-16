@@ -102,6 +102,17 @@ describe("A08 subscription page", () => {
     expect(within(header).getAllByRole("link", { name: "Sara Ahmed" })[0]).toHaveAttribute("href", "/admin/customers/01JC0000000000000000000011");
   });
 
+  it("opens the subscription's change history for audit.view, and hides the link without it (P6-A43)", async () => {
+    const detail = subscriptionDetail();
+    const { unmount } = open(detail, [...MANAGER, "audit.view"]);
+    const link = await screen.findByRole("link", { name: `Change history of ${detail.reference}` });
+    expect(link).toHaveAttribute("href", `/admin/audit?subject_type=subscription&subject_id=${detail.id}`);
+    unmount();
+    open(detail);
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("link", { name: /Change history/ })).toBeNull();
+  });
+
   it("shows no banner for an active customer, and plain names without customers.view", async () => {
     open(subscriptionDetail(), MANAGER);
     await screen.findByRole("heading", { level: 1 });

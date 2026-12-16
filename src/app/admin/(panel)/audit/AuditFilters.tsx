@@ -3,13 +3,17 @@
 import clsx from "clsx";
 import { ShieldCheck, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Button, FieldShell, FilterBar, Notice, SearchField, Select, TextField, controlClasses } from "@/components/admin";
+import { CodeField } from "./CodeField";
 import {
   SECURITY_GROUP,
   TEXT_SEARCH_MAX_DAYS,
   groupActions,
   isBoundedTextSearch,
+  isRecordCode,
+  isRequestCode,
+  periodLimitDays,
   pickerBounds,
   rangeValid,
   searchValid,
@@ -31,14 +35,19 @@ type Props = {
  * The filters of the audit log (P6 admin design §6.1): search (a reference, a person or an action), a date range, the
  * person, the group with a "Security log" chip, the action (grouped by group, the virtual actions of P6-X36 included), the record
  * type and record, and one request. Everything lives in the page URL. When the search is plain text and no record or
- * request is chosen, the date pickers offer at most 31 days (lead ruling L-W1-01).
+ * request is chosen, the date pickers offer at most 31 days (lead ruling L-W1-01). The record waits for its type: the API
+ * reads an id without one as no filter at all.
  */
 export function AuditFilters({ filters, set, reset, filtered, options, optionsError, onRetryOptions }: Props) {
   const t = useTranslations("admin.audit.filters");
   const actionId = useId();
   const bounds = pickerBounds(filters);
   const textBound = isBoundedTextSearch(filters);
-  const staffId = filters.actor_type === "staff" || filters.actor_type === "" ? filters.actor_id : "";
+  // A driver is a staff member too, and the API's list of people holds both.
+  const ofStaff = filters.actor_type === "" || filters.actor_type === "staff" || filters.actor_type === "driver";
+  const staffId = ofStaff ? filters.actor_id : "";
+  // "Clear filters" also empties the boxes whose text was never applied.
+  const [resets, setResets] = useState(0);
   const securityOn = filters.group === SECURITY_GROUP;
 
   const people = (options?.staff ?? []).map((s) => ({ value: String(s.id), label: s.name }));
@@ -56,14 +65,20 @@ export function AuditFilters({ filters, set, reset, filtered, options, optionsEr
   const unknownActions = filters.action.filter((a) => !known.has(a));
   const singleAction = filters.action.length === 1 ? filters.action[0] : "";
 
-  // A link can carry a person that is not a staff member, or an actor type alone: shown as removable chips.
-  const chips: { key: string; text: string; clear: () => void }[] = [];
-  if (filters.actor_type !== "" && filters.actor_type !== "staff") chips.push({ key: "type", text: t("chips.actorType", { type: filters.actor_type }), clear: () => set({ actor_type: "", actor_id: "" }) });
-  if (filters.actor_type !== "" && filters.actor_type !== "staff" && filters.actor_id !== "") chips.push({ key: "id", text: t("chips.actorId", { id: filters.actor_id }), clear: () => set({ actor_id: "" }) });
+  // A link can carry an actor type, or a person that is not a staff member: no box holds them, so they show as removable chips.
+  const chips: { key: "actorType" | "actorId"; value: string; clear: () => void }[] = [];
+  if (filters.actor_type !== "") chips.push({ key: "actorType", value: filters.actor_type, clear: () => set(ofStaff ? { actor_type: "" } : { actor_type: "", actor_id: "" }) });
+  if (!ofStaff && filters.actor_id !== "") chips.push({ key: "actorId", value: filters.actor_id, clear: () => set({ actor_id: "" }) });
 
   return (
     <div className="flex flex-col gap-3">
-      <FilterBar canReset={filtered} onReset={reset}>
+      <FilterBar
+        canReset={filtered}
+        onReset={() => {
+          setResets((n) => n + 1);
+          reset();
+        }}
+      >
         <SearchField
           label={t("search")}
           placeholder={t("searchPlaceholder")}
@@ -76,7 +91,8 @@ export function AuditFilters({ filters, set, reset, filtered, options, optionsEr
           label={t("person")}
           placeholder={t("allPeople")}
           value={staffId}
-          onChange={(e) => set(e.target.value === "" ? { actor_type: "", actor_id: "" } : { actor_type: "staff", actor_id: e.target.value })}
+          // The id alone: the API writes what a driver does as actor_type "driver", and an id without a type finds both.
+          onChange={(e) => set({ actor_type: "", actor_id: e.target.value })}
           options={people}
           containerClassName="min-w-[180px]"
         />
@@ -139,23 +155,27 @@ export function AuditFilters({ filters, set, reset, filtered, options, optionsEr
           options={typeOptions}
           containerClassName="min-w-[170px]"
         />
-        <TextField
+        <CodeField
+          key={`record-${resets}`}
           label={t("subjectId")}
           placeholder={t("subjectIdPlaceholder")}
+          hint={filters.subject_type === "" ? t("subjectIdHint") : undefined}
+          disabled={filters.subject_type === ""}
           value={filters.subject_id}
-          onChange={(e) => set({ subject_id: e.target.value.trim() })}
-          dir="ltr"
-          className="font-latin text-start"
-          containerClassName="min-w-[200px]"
+          accepts={isRecordCode}
+          maxLength={120}
+          refused={t("codeRefused")}
+          onChange={(subject_id) => set({ subject_id })}
         />
-        <TextField
+        <CodeField
+          key={`request-${resets}`}
           label={t("requestId")}
           placeholder={t("requestIdPlaceholder")}
           value={filters.request_id}
-          onChange={(e) => set({ request_id: e.target.value.trim() })}
-          dir="ltr"
-          className="font-latin text-start"
-          containerClassName="min-w-[200px]"
+          accepts={isRequestCode}
+          maxLength={64}
+          refused={t("codeRefused")}
+          onChange={(request_id) => set({ request_id })}
         />
         <button
           type="button"
@@ -175,10 +195,22 @@ export function AuditFilters({ filters, set, reset, filtered, options, optionsEr
         <ul aria-label={t("chips.label")} className="flex flex-wrap gap-2">
           {chips.map((chip) => (
             <li key={chip.key} className="inline-flex items-center gap-1 rounded-full bg-neutral-100 ps-3 pe-1 text-sm text-ink-900">
-              <bdi dir="ltr" className="font-latin">
-                {chip.text}
-              </bdi>
-              <button type="button" onClick={chip.clear} aria-label={`${t("chips.clear")}: ${chip.text}`} className="touch-target grid size-8 place-items-center rounded-full">
+              <span>
+                {t.rich(`chips.${chip.key}`, {
+                  value: chip.value,
+                  ltr: (chunks) => (
+                    <bdi dir="ltr" className="font-latin">
+                      {chunks}
+                    </bdi>
+                  ),
+                })}
+              </span>
+              <button
+                type="button"
+                onClick={chip.clear}
+                aria-label={`${t("chips.clear")}: ${t.markup(`chips.${chip.key}`, { value: chip.value, ltr: (chunks) => chunks })}`}
+                className="touch-target grid size-8 place-items-center rounded-full"
+              >
                 <X aria-hidden className="size-4" />
               </button>
             </li>
@@ -187,6 +219,7 @@ export function AuditFilters({ filters, set, reset, filtered, options, optionsEr
       )}
 
       {textBound && <p className="text-xs text-ink-600">{t("periodTextLimit", { days: TEXT_SEARCH_MAX_DAYS })}</p>}
+      {filters.to === "" && <p className="text-xs text-ink-600">{t("olderPeriod", { days: periodLimitDays(filters) })}</p>}
       {!searchValid(filters.q) && <p className="text-xs font-medium text-warning-700">{t("searchShort")}</p>}
       {optionsError && (
         <Notice

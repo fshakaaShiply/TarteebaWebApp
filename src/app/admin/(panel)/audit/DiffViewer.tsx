@@ -3,9 +3,10 @@
 import clsx from "clsx";
 import { Minus, Pencil, Plus, Equal } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Notice } from "@/components/admin";
-import type { AuditChange, AuditChangeKind } from "@/lib/admin/audit/types";
+import type { AuditChange, AuditChangeKind, AuditValueData } from "@/lib/admin/audit/types";
+import { listItemLabels } from "@/lib/admin/audit/values";
 import { AuditValue } from "./AuditValue";
 
 const KIND_STYLE: Record<AuditChangeKind, { icon: typeof Plus; chip: string }> = {
@@ -14,10 +15,6 @@ const KIND_STYLE: Record<AuditChangeKind, { icon: typeof Plus; chip: string }> =
   changed: { icon: Pencil, chip: "bg-info-50 text-info-700" },
   unchanged: { icon: Equal, chip: "bg-neutral-100 text-ink-600" },
 };
-
-function items(list: readonly (string | number | boolean | null)[]): string {
-  return list.map((item) => (item === null ? "—" : String(item))).join(", ");
-}
 
 /**
  * The differences of one entry, field by field (P6-A12). Each change says what happened in words and with an icon as well
@@ -44,12 +41,8 @@ export function DiffViewer({ changes, truncated }: { changes: readonly AuditChan
         </ul>
       )}
       {unchanged.length > 0 && (
-        <button
-          type="button"
-          aria-pressed={showUnchanged}
-          onClick={() => setShowUnchanged((v) => !v)}
-          className="touch-target w-fit text-start text-sm font-bold text-petrol-700"
-        >
+        // The name says what a press does, so no aria-pressed: "Hide …, pressed" would say the opposite of the screen.
+        <button type="button" onClick={() => setShowUnchanged((v) => !v)} className="touch-target w-fit text-start text-sm font-bold text-petrol-700">
           {showUnchanged ? t("hideUnchanged") : t("showUnchanged", { count: unchanged.length })}
         </button>
       )}
@@ -61,6 +54,8 @@ function ChangeItem({ change }: { change: AuditChange }) {
   const t = useTranslations("admin.audit.drawer");
   const { icon: Icon, chip } = KIND_STYLE[change.kind];
   const rawLabel = change.label === change.path;
+  const added = change.added ?? [];
+  const removed = change.removed ?? [];
   return (
     <li className="flex flex-col gap-2 rounded-md border border-line p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -90,12 +85,36 @@ function ChangeItem({ change }: { change: AuditChange }) {
           </dd>
         </div>
       </dl>
-      {((change.added?.length ?? 0) > 0 || (change.removed?.length ?? 0) > 0) && (
+      {(added.length > 0 || removed.length > 0) && (
         <p className="flex flex-col gap-0.5 text-xs">
-          {change.added && change.added.length > 0 && <span className="text-success-700">{t("added", { items: items(change.added) })}</span>}
-          {change.removed && change.removed.length > 0 && <span className="text-danger-700">{t("removed", { items: items(change.removed) })}</span>}
+          {added.length > 0 && <span className="text-success-700">{t.rich("added", { items: () => <ListItems items={added} of={change.after} /> })}</span>}
+          {removed.length > 0 && <span className="text-danger-700">{t.rich("removed", { items: () => <ListItems items={removed} of={change.before} /> })}</span>}
         </p>
       )}
     </li>
   );
+}
+
+/** Items of a list change in the API's words, taken from the value that holds them; one without words shows as code. */
+function ListItems({ items, of }: { items: NonNullable<AuditChange["added"]>; of: AuditValueData | null }) {
+  const separator = useTranslations("admin.ui")("listSeparator");
+  const labels = listItemLabels(of, separator);
+  return items.map((item, i) => {
+    const code = String(item);
+    const label = labels.get(code);
+    return (
+      <Fragment key={`${i}-${code}`}>
+        {i > 0 && separator}
+        {item === null ? (
+          "—"
+        ) : label && label !== code ? (
+          <bdi>{label}</bdi>
+        ) : (
+          <bdi dir="ltr" className="font-latin">
+            {code}
+          </bdi>
+        )}
+      </Fragment>
+    );
+  });
 }

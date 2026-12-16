@@ -9007,6 +9007,7 @@
         "from": "From date",
         "to": "To date",
         "periodTextLimit": "A text search covers at most {days} days. Choose a shorter period, or search by a reference.",
+        "olderPeriod": "The start date goes back {days} days at most. For an older period, choose the end date first.",
         "person": "Person",
         "allPeople": "Everyone",
         "group": "Group",
@@ -9018,16 +9019,18 @@
         "subjectType": "Record type",
         "allSubjectTypes": "All record types",
         "subjectId": "Record",
+        "subjectIdHint": "Choose a record type first. A reference such as TRB-… also works in the search box.",
         "subjectIdPlaceholder": "Number, reference or setting key",
         "requestId": "Request id",
         "requestIdPlaceholder": "One request",
+        "codeRefused": "This text is not applied: it has a character that is not used here. Write Latin letters and digits.",
         "optionsFailed": "The filter choices could not be loaded.",
         "optionsRetry": "Try again",
         "rangeInvalid": "The end date is before the start date.",
         "chips": {
           "label": "Filters set by a link",
-          "actorId": "Person: {id}",
-          "actorType": "Actor type: {type}",
+          "actorId": "Person: <ltr>{value}</ltr>",
+          "actorType": "Actor type: <ltr>{value}</ltr>",
           "clear": "Remove this filter"
         }
       },
@@ -9037,8 +9040,7 @@
         "action": "Action",
         "record": "Record",
         "before": "Before",
-        "after": "After",
-        "open": "Details"
+        "after": "After"
       },
       "openEntry": "Details of {action}, {time}",
       "empty": "No matching entries",
@@ -9049,11 +9051,9 @@
       "resolved": "Showing the history of {label}, with its related records.",
       "periodError": "This period is too long",
       "noValue": "(empty)",
-      "noReference": "No reference",
       "missingRecord": "This record no longer exists.",
       "drawer": {
         "loadFailed": "This entry could not be loaded.",
-        "retry": "Try again",
         "when": "When",
         "person": "Person",
         "record": "Record",
@@ -9074,8 +9074,8 @@
           "changed": "Changed",
           "unchanged": "Unchanged"
         },
-        "added": "Added: {items}",
-        "removed": "Removed: {items}",
+        "added": "Added: <items></items>",
+        "removed": "Removed: <items></items>",
         "raw": "Raw data",
         "showRaw": "Show raw data",
         "hideRaw": "Hide raw data",
@@ -9096,7 +9096,6 @@
         "title": "Export the audit log",
         "intro": "The file holds the entries that match the filters on screen, in the period you choose below.",
         "recorded": "This download is recorded in the audit log: who exported it, when, and with which filters.",
-        "period": "Period",
         "from": "From date",
         "to": "To date",
         "periodTextLimit": "A text search covers at most {days} days. Choose a shorter period, or search by a reference.",
@@ -9117,8 +9116,7 @@
       },
       "trail": {
         "link": "Change history",
-        "label": "Change history of {name}",
-        "generic": "Open the change history of this record in the audit log"
+        "label": "Change history of {name}"
       }
     }
   },

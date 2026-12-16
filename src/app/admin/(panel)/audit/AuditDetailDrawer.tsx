@@ -46,6 +46,7 @@ export function AuditDetailDrawer({
 
 function EntryBody({ entry, onShowRequest }: { entry: AuditDetail; onShowRequest: (requestId: string) => void }) {
   const t = useTranslations("admin.audit.drawer");
+  const tAudit = useTranslations("admin.audit");
   const locale = useLocale();
   const [showRaw, setShowRaw] = useState(false);
   const subject = entry.subject;
@@ -54,9 +55,7 @@ function EntryBody({ entry, onShowRequest }: { entry: AuditDetail; onShowRequest
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
         <dt className="text-ink-600">{t("when")}</dt>
         <dd>
-          <bdi dir="ltr" className="font-latin">
-            {formatDateTime(entry.created_at, locale)}
-          </bdi>
+          <bdi>{formatDateTime(entry.created_at, locale)}</bdi>
         </dd>
         <dt className="text-ink-600">{t("person")}</dt>
         <dd className="min-w-0">
@@ -73,6 +72,7 @@ function EntryBody({ entry, onShowRequest }: { entry: AuditDetail; onShowRequest
                 <bdi className="break-words">{subject.label}</bdi>
               </MaybeLink>
               {subject.reference && subject.reference !== subject.label && <LtrText className="text-xs text-ink-600">{subject.reference}</LtrText>}
+              {subject.missing && <span className="text-xs text-ink-600">{tAudit("missingRecord")}</span>}
             </dd>
           </>
         )}

@@ -3,13 +3,17 @@ import {
   EMPTY_AUDIT_FILTERS,
   auditActorHref,
   auditApiQuery,
+  auditExportFilters,
   auditFiltersFromParams,
   auditFiltersToParams,
   auditTrailHref,
+  cleanCode,
   exportPeriod,
   groupActions,
   hasAuditFilters,
   isBoundedTextSearch,
+  isRecordCode,
+  isRequestCode,
   looksLikeReference,
   periodExceedsLimit,
   periodLimitDays,
@@ -55,6 +59,29 @@ describe("audit filters in the URL", () => {
     expect(hasAuditFilters(filters)).toBe(false);
   });
 
+  it("ignores a record id without its type: the API filters by nothing then", () => {
+    expect(read("subject_id=TRB-AB12CD")).toEqual(EMPTY_AUDIT_FILTERS);
+    expect(hasAuditFilters(read("subject_id=TRB-AB12CD"))).toBe(false);
+    expect(auditApiQuery(base({ subject_id: "41" }))).toEqual({ page: 1, per_page: 25 });
+    expect(auditExportFilters(base({ subject_id: "41" }))).toEqual({});
+    expect(auditApiQuery(base({ subject_type: "booking", subject_id: "41" }))).toMatchObject({ subject_type: "booking", subject_id: "41" });
+  });
+
+  it("exports what the list applies, with the actions as a JSON list", () => {
+    const filters = base({ from: "2026-10-01", to: "2026-10-20", q: " dima ", actor_id: "5", action: ["a.b"], subject_type: "booking", subject_id: "41", page: 3 });
+    expect(auditExportFilters(filters)).toEqual({ from: "2026-10-01", to: "2026-10-20", q: "dima", actor_id: "5", action: ["a.b"], subject_type: "booking", subject_id: "41" });
+    expect(auditExportFilters(base({ q: "x" }))).toEqual({});
+  });
+
+  it("drops the invisible marks of a pasted reference, and knows what a record or a request id looks like", () => {
+    expect(cleanCode("\u200e\u2066 TRB-AB12CD\u2069 ")).toBe("TRB-AB12CD");
+    expect(isRecordCode("auth.staff_idle_timeout_minutes")).toBe(true);
+    expect(isRecordCode("TRB-AB12/")).toBe(false);
+    expect(isRecordCode("حجز")).toBe(false);
+    expect(isRequestCode("01JDK3-REQ_1")).toBe(true);
+    expect(isRequestCode("a.b")).toBe(false);
+  });
+
   it("leaves empty filters and page 1 out of the URL", () => {
     expect(auditFiltersToParams(base()).toString()).toBe("");
     expect(auditFiltersToParams(base({ q: "   ", page: 1 })).toString()).toBe("");
@@ -76,7 +103,8 @@ describe("audit filters in the URL", () => {
   it("builds the links other pages use", () => {
     expect(auditTrailHref("booking", 41)).toBe("/admin/audit?subject_type=booking&subject_id=41");
     expect(auditTrailHref("setting", "auth.staff_idle_timeout_minutes")).toBe("/admin/audit?subject_type=setting&subject_id=auth.staff_idle_timeout_minutes");
-    expect(auditActorHref(3)).toBe("/admin/audit?actor_type=staff&actor_id=3");
+    // No actor_type: what a driver does is written under another one than what the office does.
+    expect(auditActorHref(3)).toBe("/admin/audit?actor_id=3");
     // What a link writes, the page reads back.
     expect(read(auditTrailHref("staff_user", 5).split("?")[1])).toMatchObject({ subject_type: "staff_user", subject_id: "5" });
   });
@@ -110,11 +138,18 @@ describe("the 31-day limit of a text search (L-W1-01)", () => {
   });
 
   it("limits the date pickers to the days the API accepts", () => {
-    const text = base({ q: "dima", from: "2026-10-01" });
-    expect(pickerBounds(text)).toEqual({ fromMin: undefined, fromMax: undefined, toMin: "2026-10-01", toMax: "2026-10-31" });
-    expect(pickerBounds(base({ q: "dima", to: "2026-10-31" })).fromMin).toBe("2026-10-01");
-    expect(pickerBounds(base({ from: "2026-01-01" })).toMax).toBe("2027-01-01");
-    expect(pickerBounds(base())).toEqual({ fromMin: undefined, fromMax: undefined, toMin: undefined, toMax: undefined });
+    const today = "2026-12-16";
+    expect(pickerBounds(base({ q: "dima", from: "2026-12-01" }), today)).toEqual({ fromMin: "2026-11-16", fromMax: today, toMin: "2026-12-01", toMax: "2026-12-31" });
+    expect(pickerBounds(base({ q: "dima", to: "2026-10-31" }), today)).toMatchObject({ fromMin: "2026-10-01", fromMax: "2026-10-31" });
+    expect(pickerBounds(base({ from: "2026-01-01" }), today).toMax).toBe("2027-01-01");
+  });
+
+  it("bounds the start by today while no end is chosen: the API reads up to today then", () => {
+    const today = "2026-12-16";
+    expect(pickerBounds(base({ q: "dima" }), today)).toEqual({ fromMin: "2026-11-16", fromMax: today, toMin: undefined, toMax: undefined });
+    expect(pickerBounds(base(), today)).toEqual({ fromMin: "2025-12-16", fromMax: today, toMin: undefined, toMax: undefined });
+    // The test clock's day in Dubai when none is given.
+    expect(pickerBounds(base({ q: "dima" })).fromMin).toBe("2026-09-23");
   });
 
   it("knows when a chosen period is too long", () => {

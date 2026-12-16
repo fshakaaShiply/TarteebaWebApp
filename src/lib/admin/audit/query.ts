@@ -1,4 +1,4 @@
-import { addDaysIso, daysBetween, isIsoDate } from "../format";
+import { addDaysIso, businessToday, daysBetween, isIsoDate } from "../format";
 import type { AuditActionOption } from "./types";
 
 /*
@@ -6,7 +6,8 @@ import type { AuditActionOption } from "./types";
  * other pages link here with `subject_type` and `subject_id` (the "Activity" links), `actor_type` and `actor_id`, `q`
  * or `request_id`. The names are the API's own query parameters. Values of a URL are checked for their shape only (a
  * record type or an action the API does not know answers 422 and the screen says so); a malformed value is ignored,
- * never sent.
+ * never sent. So is a `subject_id` without its `subject_type`: the API filters by nothing then, and the whole log would
+ * read as that record's history.
  */
 
 /** A text search covers at most this many days unless a record or a request anchors it (API A3-14, lead ruling L-W1-01). */
@@ -68,12 +69,26 @@ function shaped(shape: RegExp, raw: string | null): string {
   return raw !== null && shape.test(raw) ? raw : "";
 }
 
+/** A typed or pasted code without the invisible direction marks and the spaces a copied reference brings along. */
+export function cleanCode(raw: string): string {
+  return raw.replace(/[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").trim();
+}
+
+/** Whether a text can be a record's id, reference or key, or a request id (the shapes the page's URL accepts). */
+export function isRecordCode(text: string): boolean {
+  return SHAPES.subject_id.test(text);
+}
+export function isRequestCode(text: string): boolean {
+  return SHAPES.request_id.test(text);
+}
+
 /** The filters of the page URL. */
 export function auditFiltersFromParams(params: ParamsLike): AuditFilters {
   const actorType = params.get("actor_type");
   const page = Number(params.get("page"));
   const from = params.get("from");
   const to = params.get("to");
+  const subjectType = shaped(SHAPES.subject_type, params.get("subject_type"));
   return {
     from: isIsoDate(from) ? from : "",
     to: isIsoDate(to) ? to : "",
@@ -82,8 +97,8 @@ export function auditFiltersFromParams(params: ParamsLike): AuditFilters {
     actor_id: shaped(SHAPES.actor_id, params.get("actor_id")),
     group: shaped(SHAPES.group, params.get("group")),
     action: [...new Set(params.getAll("action").filter((a) => SHAPES.action.test(a)))].slice(0, MAX_ACTIONS),
-    subject_type: shaped(SHAPES.subject_type, params.get("subject_type")),
-    subject_id: shaped(SHAPES.subject_id, params.get("subject_id")),
+    subject_type: subjectType,
+    subject_id: subjectType === "" ? "" : shaped(SHAPES.subject_id, params.get("subject_id")),
     request_id: shaped(SHAPES.request_id, params.get("request_id")),
     page: Number.isInteger(page) && page > 1 ? page : 1,
   };
@@ -106,12 +121,12 @@ export function hasAuditFilters(filters: AuditFilters): boolean {
   return auditFiltersToParams({ ...filters, page: 1 }).toString() !== "";
 }
 
-/** The query GET /admin/audit-logs takes (empty filters left out; the array parameter is the API's `action[]`). */
-export function auditApiQuery(filters: AuditFilters, perPage: number = AUDIT_PER_PAGE): Record<string, unknown> {
+/** The filters the API applies, under its own names and without the empty ones: the same for the list and the export. */
+function appliedFilters(filters: AuditFilters): Record<string, unknown> {
   const q = filters.q.trim();
-  const query: Record<string, unknown> = { page: filters.page, per_page: perPage };
+  const out: Record<string, unknown> = {};
   const put = (key: string, value: string) => {
-    if (value !== "") query[key] = value;
+    if (value !== "") out[key] = value;
   };
   put("from", filters.from);
   put("to", filters.to);
@@ -119,12 +134,24 @@ export function auditApiQuery(filters: AuditFilters, perPage: number = AUDIT_PER
   put("actor_id", filters.actor_id);
   put("group", filters.group);
   put("subject_type", filters.subject_type);
-  put("subject_id", filters.subject_id);
+  // A record is a type and an id: the API ignores an id alone and would answer the whole log.
+  if (filters.subject_type !== "") put("subject_id", filters.subject_id);
   put("request_id", filters.request_id);
   // The API refuses a search shorter than two characters (422): it is simply not sent.
-  if (q.length >= 2) query.q = q;
-  if (filters.action.length > 0) query["action[]"] = filters.action;
-  return query;
+  if (q.length >= 2) out.q = q;
+  return out;
+}
+
+/** The query GET /admin/audit-logs takes (the array parameter is the API's `action[]`). */
+export function auditApiQuery(filters: AuditFilters, perPage: number = AUDIT_PER_PAGE): Record<string, unknown> {
+  const query = { page: filters.page, per_page: perPage, ...appliedFilters(filters) };
+  return filters.action.length > 0 ? { ...query, "action[]": filters.action } : query;
+}
+
+/** The `filters` of POST /admin/exports for the audit log: what the list applies, with `action` as a JSON list. */
+export function auditExportFilters(filters: AuditFilters): Record<string, unknown> {
+  const out = appliedFilters(filters);
+  return filters.action.length > 0 ? { ...out, action: filters.action } : out;
 }
 
 /** Whether the search box can be sent (empty, or at least two characters). */
@@ -167,17 +194,24 @@ export function periodLimitDays(filters: Pick<AuditFilters, "q" | "subject_type"
   return isBoundedTextSearch(filters) ? TEXT_SEARCH_MAX_DAYS : MAX_PERIOD_DAYS;
 }
 
-/** The `min` and `max` of the two date inputs, so that the picker only offers periods the API accepts. */
-export function pickerBounds(filters: Pick<AuditFilters, "from" | "to" | "q" | "subject_type" | "subject_id" | "request_id">): {
-  fromMin?: string;
-  fromMax?: string;
+/**
+ * The `min` and `max` of the two date inputs, so that the picker only offers periods the API accepts. Without an end date
+ * the API reads up to today, so the start is bounded by today too: an older period starts with its end date.
+ */
+export function pickerBounds(
+  filters: Pick<AuditFilters, "from" | "to" | "q" | "subject_type" | "subject_id" | "request_id">,
+  today: string = businessToday(),
+): {
+  fromMin: string;
+  fromMax: string;
   toMin?: string;
   toMax?: string;
 } {
   const span = periodLimitDays(filters) - 1;
+  const end = filters.to || today;
   return {
-    fromMin: filters.to ? addDaysIso(filters.to, -span) : undefined,
-    fromMax: filters.to || undefined,
+    fromMin: addDaysIso(end, -span),
+    fromMax: end,
     toMin: filters.from || undefined,
     toMax: filters.from ? addDaysIso(filters.from, span) : undefined,
   };
@@ -225,8 +259,11 @@ export function groupActions(actions: readonly AuditActionOption[], groupLabels:
   return out;
 }
 
-/** The log of what one staff member did ("changes made by this person"). */
+/**
+ * The log of what one staff member did ("changes made by this person"). The id goes alone: the API writes the actions of
+ * anyone who holds the driver role as actor_type `driver`, and an id without a type finds both.
+ */
 export function auditActorHref(staffId: number | string): string {
-  const params = new URLSearchParams({ actor_type: "staff", actor_id: String(staffId) });
+  const params = new URLSearchParams({ actor_id: String(staffId) });
   return `/admin/audit?${params.toString()}`;
 }

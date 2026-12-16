@@ -29,9 +29,8 @@ export function AuditTable({ rows, meta, loading, fetching, error, onRetry, empt
       id: "time",
       header: t("columns.time"),
       cell: (r) => (
-        <bdi dir="ltr" className="font-latin whitespace-nowrap">
-          {time(r)}
-        </bdi>
+        // Arabic dates are words ("23 أكتوبر 2026، 16:31"): they keep the text's own direction, like every other screen.
+        <bdi className="whitespace-nowrap">{time(r)}</bdi>
       ),
     },
     {
@@ -71,6 +70,7 @@ export function AuditTable({ rows, meta, loading, fetching, error, onRetry, empt
               <bdi className="break-words">{r.subject.label}</bdi>
             </MaybeLink>
             {r.subject.reference && r.subject.reference !== r.subject.label && <LtrText className="text-xs text-ink-600">{r.subject.reference}</LtrText>}
+            {r.subject.missing && <span className="text-xs text-ink-600">{t("missingRecord")}</span>}
           </span>
         ) : (
           "—"

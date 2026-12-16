@@ -59,6 +59,17 @@ describe("the case page", () => {
     expect(link).toHaveAttribute("referrerpolicy", "no-referrer");
   });
 
+  it("opens the case's change history for audit.view, and hides the link without it (P6-A43)", async () => {
+    const c = caseDetail();
+    const { unmount } = renderCase(c, [...COORDINATOR, "audit.view"]);
+    const link = await screen.findByRole("link", { name: `Change history of ${c.reference}` });
+    expect(link).toHaveAttribute("href", `/admin/audit?subject_type=complaint&subject_id=${c.id}`);
+    unmount();
+    renderCase(c);
+    await screen.findByRole("heading", { level: 1, name: /TC-4XQ8NM/ });
+    expect(screen.queryByRole("link", { name: /Change history/ })).toBeNull();
+  });
+
   it("does not offer a link that has expired: it asks for the case again, which carries new links", async () => {
     const stale = caseDetail({ attachments: [attachment({ url_expires_at: "2026-10-23T15:00:00+00:00" })] });
     renderCase(stale);

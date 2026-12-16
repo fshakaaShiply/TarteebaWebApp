@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AuditChange } from "@/lib/admin/audit/types";
 import { AdminApiError } from "@/lib/admin/client";
 import { changes, detail } from "@/test/auditFixtures";
 import { renderWithProviders } from "@/test/render";
@@ -55,15 +56,76 @@ describe("A13 entry drawer: header, reason, differences", () => {
     expect(within(item("Price")).getByText("AED 240.00")).toBeInTheDocument();
     expect(within(item("Price")).getByText("AED 250.50")).toBeInTheDocument();
     // A list change names what was added and removed.
-    expect(within(item("Roles")).getByText("Added: c")).toBeInTheDocument();
-    expect(within(item("Roles")).getByText("Removed: a")).toBeInTheDocument();
+    expect(item("Roles")).toHaveTextContent("Added: c");
+    expect(item("Roles")).toHaveTextContent("Removed: a");
   });
 
-  it("keeps figures, masked values and codes left to right, and links a reference to its page", async () => {
+  it("names the items of a list change in the API's words, and one without words as code, left to right", async () => {
+    const roles: AuditChange = {
+      path: "roles",
+      label: "الأدوار",
+      kind: "changed",
+      before: { raw: ["accountant", "hr_manager", "old_role"], text: "المحاسب، مديرة الموارد البشرية، old_role", format: "list" },
+      after: { raw: ["accountant", "booking_coordinator", "ops_lead"], text: "المحاسب، منسقة الحجوزات، قائد العمليات", format: "list" },
+      added: ["booking_coordinator", "ops_lead"],
+      removed: ["hr_manager", "old_role"],
+    };
+    api.fetchAuditLog.mockResolvedValue({ ...detail, changes: [roles] });
+    open({}, "ar");
+    const item = (await screen.findByText("الأدوار")).closest("li")!;
+    expect(item).toHaveTextContent("أُضيف: منسقة الحجوزات، قائد العمليات");
+    expect(item).toHaveTextContent("أُزيل: مديرة الموارد البشرية، old_role");
+    expect(item).not.toHaveTextContent("booking_coordinator");
+    expect(within(item).getByText("old_role", { selector: "bdi" })).toHaveAttribute("dir", "ltr");
+  });
+
+  it("falls back to the codes, left to right, when the labels cannot be told apart", async () => {
+    const tags: AuditChange = {
+      path: "tags",
+      label: "Tags",
+      kind: "changed",
+      before: { raw: ["a"], text: "A", format: "list" },
+      after: { raw: ["a", "b"], text: "A, with, commas", format: "list" },
+      added: ["b"],
+      removed: [],
+    };
+    api.fetchAuditLog.mockResolvedValue({ ...detail, changes: [tags] });
+    open();
+    const item = (await screen.findByText("Tags")).closest("li")!;
+    expect(within(item).getByText("b", { selector: "bdi" })).toHaveAttribute("dir", "ltr");
+    expect(item).not.toHaveTextContent("Removed:");
+  });
+
+  it("shows the time and Arabic amounts in their own direction, with a negative number kept whole", async () => {
+    const amount: AuditChange = {
+      path: "amount_fils",
+      label: "المبلغ",
+      kind: "changed",
+      before: { raw: 24000, text: "240.00 د.إ", format: "money" },
+      after: { raw: -5000, text: "-50.00 د.إ", format: "money" },
+    };
+    api.fetchAuditLog.mockResolvedValue({ ...detail, changes: [amount] });
+    open({}, "ar");
+    // In a left-to-right box the day would move behind the time.
+    expect((await screen.findByText(/^23 أكتوبر 2026/)).closest("[dir=ltr]")).toBeNull();
+    expect(screen.getByText("240.00 د.إ").closest("[dir=ltr]")).toBeNull();
+    const negative = screen.getByText("-50.00");
+    expect(negative).toHaveAttribute("dir", "ltr");
+    expect(negative.parentElement).toHaveTextContent("-50.00 د.إ");
+    expect(negative.parentElement).not.toHaveAttribute("dir");
+  });
+
+  it("says when the record of the entry no longer exists, and only then", async () => {
+    api.fetchAuditLog.mockResolvedValue({ ...detail, subject: { ...detail.subject!, label: "Booking #41", link: null, missing: true } });
+    open();
+    expect((await screen.findByText("Booking #41")).closest("dd")).toHaveTextContent("This record no longer exists.");
+  });
+
+  it("keeps masked values and codes left to right, and links a reference to its page", async () => {
     open({}, "ar");
     const drawer = await screen.findByRole("dialog");
     await within(drawer).findByText("Price");
-    expect(within(drawer).getByText("AED 250.50").closest("bdi")).toHaveAttribute("dir", "ltr");
+    expect(within(drawer).queryByText("هذا الكائن لم يعد موجودًا.")).toBeNull();
     expect(within(drawer).getByText("******6543").closest("bdi")).toHaveAttribute("dir", "ltr");
     expect(within(drawer).getByRole("link", { name: "Business Bay" })).toHaveAttribute("href", "/admin/zones");
     // A reference the viewer may not open stays text.
@@ -86,8 +148,9 @@ describe("A13 entry drawer: header, reason, differences", () => {
     await within(drawer).findByText("Price");
     expect(within(drawer).queryByText("City")).toBeNull();
     const toggle = within(drawer).getByRole("button", { name: "Show unchanged fields (1)" });
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
     await user.click(toggle);
+    // The name turned into what the next press does: a pressed state beside it would say the fields are hidden.
+    expect(within(drawer).getByRole("button", { name: "Hide unchanged fields" })).not.toHaveAttribute("aria-pressed");
     const city = within(drawer).getByText("City").closest("li") as HTMLElement;
     expect(within(city).getByText("Unchanged")).toBeInTheDocument();
     await user.click(within(drawer).getByRole("button", { name: "Hide unchanged fields" }));

@@ -74,7 +74,7 @@ function AuditPage() {
             {describe(list.error)}
           </Notice>
         )}
-        {!periodError && showing && <p className="text-xs text-ink-600">{showing}</p>}
+        {!periodError && !referenceMissing && showing && <p className="text-xs text-ink-600">{showing}</p>}
         {!periodError && resolved?.q_kind === "reference" && resolved.subject && (
           <Notice tone="info">
             {t("resolved", { label: resolved.subject.label })}{" "}

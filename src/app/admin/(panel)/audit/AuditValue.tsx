@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { linkHref } from "@/lib/admin/links";
 import type { AuditLink, AuditValueData } from "@/lib/admin/audit/types";
+import { negativeAmount } from "@/lib/admin/audit/values";
 
 /** A person or a record named by the API: a link when its page exists and the viewer may open it, else plain text. */
 export function MaybeLink({ link, children, className }: { link: AuditLink | undefined; children: React.ReactNode; className?: string }) {
@@ -19,8 +20,9 @@ export function MaybeLink({ link, children, className }: { link: AuditLink | und
 
 /**
  * One side of a change, as the API formatted it (`text`, `format`, `link`). The web adds no words of its own to a
- * value: money, dates, enum labels and references arrive ready. Only the direction is ours: figures, dates, masked
- * values and JSON read left to right inside an Arabic page (bidi isolation), words keep the page direction.
+ * value: money, dates, enum labels and references arrive ready. Only the direction is ours: ISO dates and times, masked
+ * values and JSON read left to right inside an Arabic page (bidi isolation); words and amounts ("240.00 د.إ", as A09
+ * shows them) keep their own direction, with a negative number isolated so that its sign stays before it.
  */
 export function AuditValue({ value }: { value: AuditValueData | null }) {
   const t = useTranslations("admin.audit");
@@ -31,6 +33,11 @@ export function AuditValue({ value }: { value: AuditValueData | null }) {
   }
   switch (value.format) {
     case "money":
+      return (
+        <bdi className="font-latin break-words">
+          <Amount text={text} />
+        </bdi>
+      );
     case "date":
     case "datetime":
     case "masked":
@@ -55,4 +62,16 @@ export function AuditValue({ value }: { value: AuditValueData | null }) {
       // text, enum, bool, list, erased
       return <bdi className="break-words">{text}</bdi>;
   }
+}
+
+function Amount({ text }: { text: string }) {
+  const negative = negativeAmount(text);
+  if (negative === null) return text;
+  return (
+    <>
+      {negative.before}
+      <bdi dir="ltr">{negative.number}</bdi>
+      {negative.after}
+    </>
+  );
 }
