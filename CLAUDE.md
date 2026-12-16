@@ -35,10 +35,16 @@ scripts/rollback-web.sh TARGET=staging  # put the previous release back
   HSTS, nosniff, X-Frame-Options, Referrer-Policy and Permissions-Policy are nginx's; don't set them here.
 - **Error reports:** Sentry on the server (`src/instrumentation.ts`, `SENTRY_DSN`) and in the browser
   (`src/instrumentation-client.ts`, `NEXT_PUBLIC_SENTRY_DSN`), off without a DSN. `src/lib/sentryScrub.ts` holds the same
-  rules as the API's `PersonalData` and `SentryScrubber`; change both repos together. Two rules are the browser's own: the
-  `next` parameter of the sign-in page, and the aria-label, title and alt of elements the SDK describes (they name
-  people). Browser reports go through `/monitoring`, our own route: `withSentryConfig`'s `tunnelRoute` stays unset
-  because that tunnel passes the visitor's address and the page's full URL on. No tracing: spans do not pass `beforeSend`.
+  rules as the API's `PersonalData` and `SentryScrubber` and the app's `sentryScrub.ts`; change the three repos together
+  (its header lists the differences and why). Two rules are the browser's own: the `next` parameter of the sign-in page,
+  and the aria-label, title and alt of elements the SDK describes (they name people). **No rule can recognise a name or
+  an address in a text. So never put a name, an address, a phone number or an API answer into `new Error()`, its `cause`
+  or `name`, `console.*` or a thrown object.** Throw an Error with a fixed text; an id or an error code may be in it.
+  What was thrown without being an Error, console arguments and error names that are no class name are cut, but that is
+  the safety net. An `AdminApiError` is reported by its `code`, found by its class name: rename both together. Tests
+  with the real SDK: `src/lib/sentryScrub{,.browser}.test.ts` over `src/test/sentryReports.ts`.
+  Browser reports go through `/monitoring`, our own route: `withSentryConfig`'s `tunnelRoute` stays unset because that
+  tunnel passes the visitor's address and the page's full URL on. No tracing: spans do not pass `beforeSend`.
 - **Dependencies:** CI fails on `pnpm audit --prod --audit-level moderate` (also every Monday) and on a gitleaks finding.
   An accepted advisory goes into `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml` with its reason; a made-up test value
   into `.gitleaks.toml`.

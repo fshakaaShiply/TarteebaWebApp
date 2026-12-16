@@ -1,8 +1,14 @@
 // @vitest-environment node
+import * as Sentry from "@sentry/nextjs";
 import type { ErrorEvent } from "@sentry/nextjs";
-import { describe, expect, it } from "vitest";
+import { getProperError } from "next/dist/lib/is-error";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { onRequestError, register } from "@/instrumentation";
+import { ANSWER, describeReports, expectNothingPersonal, reportOf, type Sdk } from "@/test/sentryReports";
 import { loginUrl } from "./admin/session";
 import { scrubBreadcrumb, scrubEvent, scrubText, scrubValue, SENTRY_PRIVACY } from "./sentryScrub";
+
+vi.mock("@sentry/nextjs", async (original) => (await import("@/test/sentryReports")).withoutNetwork(await original<Sdk>()));
 
 // The same cases as the API's scrubber (TarteebaBackendApp tests/Feature/Logging/PiiScrubbingTest.php): one rule set.
 const PRESIGNED =
@@ -167,23 +173,21 @@ describe("page elements among the values of an event", () => {
     expect(performance.now() - started).toBeLessThan(2000);
   });
 
-  it("removes them from a failed event listener, a promise rejected with an event and a console breadcrumb", () => {
+  it("removes them from a failed event listener, which keeps nothing else it was called with, a promise rejected with an event and a console breadcrumb", () => {
     const button = '[HTMLElement: button#revbtn[aria-label="Open Layla Hassan"][title="Layla Hassan"]]';
     const clean = scrubEvent({
       type: undefined,
       extra: {
-        arguments: [{ type: "click", target: button, currentTarget: "[Document]", isTrusted: true }],
-        __serialized__: { type: "error", target: '[HTMLElement: img[alt="Photo of Layla Hassan"]]', currentTarget: '[HTMLElement: img[alt="Photo of Layla Hassan"]]' },
+        arguments: [{ type: "click", target: button, currentTarget: "[Document]", isTrusted: true }, { type: "customer", name: "Layla Hassan" }, "Layla Hassan"],
+        __serialized__: { type: "error", target: '[HTMLElement: img[alt="Photo of Layla Hassan"]]', currentTarget: null, isTrusted: true },
       },
       breadcrumbs: [{ category: "console", message: `clicked ${button}`, data: { arguments: ["clicked", button], logger: "console" } }],
     });
     expect(clean.extra).toEqual({
       arguments: [{ type: "click", target: "[HTMLElement: button#revbtn]", currentTarget: "[Document]", isTrusted: true }],
-      __serialized__: { type: "error", target: "[HTMLElement: img]", currentTarget: "[HTMLElement: img]" },
+      __serialized__: { type: "error", target: "[HTMLElement: img]", isTrusted: true },
     });
-    expect(clean.breadcrumbs).toEqual([
-      { category: "console", message: "clicked [HTMLElement: button#revbtn]", data: { arguments: ["clicked", "[HTMLElement: button#revbtn]"], logger: "console" } },
-    ]);
+    expect(clean.breadcrumbs).toEqual([{ category: "console", message: "clicked [HTMLElement: button#revbtn]", data: { logger: "console" } }]);
   });
 });
 
@@ -254,6 +258,11 @@ describe("events", () => {
     expect(clean.threads?.values?.[0]?.stacktrace?.frames).toEqual([{ filename: "app:///admin/login" }]);
   });
 
+  it("leaves the sentence of an AdminApiError out when its code is not at hand", () => {
+    const clean = scrubEvent({ type: undefined, exception: { values: [{ type: "AdminApiError", value: "Layla Hassan already has a visit" }] } });
+    expect(clean.exception?.values).toEqual([{ type: "AdminApiError", value: "[filtered]" }]);
+  });
+
   it("keeps what a developer needs", () => {
     const clean = scrubEvent(event());
     expect(clean.message).toBe("Refund failed for +…4567");
@@ -279,5 +288,47 @@ describe("what the SDK may collect at all", () => {
     expect(SENTRY_PRIVACY.beforeSend).toBe(scrubEvent);
     expect(SENTRY_PRIVACY.beforeBreadcrumb).toBe(scrubBreadcrumb);
     expect(SENTRY_PRIVACY).not.toHaveProperty("tracesSampleRate");
+  });
+});
+
+// What a page of the server sends: the SDK's server half as src/instrumentation.ts sets it up. The browser's half is in
+// sentryScrub.browser.test.ts.
+describe("on the server", () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const request = { path: "/admin/customers", method: "GET", headers: {} };
+  const context = { routerKind: "App Router", routePath: "/admin/customers", routeType: "render", renderSource: "server-rendering", revalidateReason: undefined } as const;
+
+  beforeAll(async () => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    vi.stubEnv("API_INTERNAL_URL", "http://127.0.0.1:8081");
+    vi.stubEnv("SENTRY_DSN", "https://publickey@errors.example.test/42");
+    await register();
+  });
+  afterAll(async () => {
+    await Sentry.close(2000);
+    vi.unstubAllEnvs();
+  });
+
+  describeReports(() => Sentry, () => log);
+
+  // Next.js passes a record with a name and a message on as it is and writes any other object out as JSON.
+  it.each([
+    [{ ...ANSWER }, "Object captured as exception with keys: address, message, name"],
+    [{ data: ANSWER }, "[object]"],
+  ])("reports no value of what a page threw: %j", async (thrown, expected) => {
+    const { event, text } = await reportOf(Sentry, () => onRequestError(getProperError(thrown), request, context));
+    expect(event.exception?.values).toEqual([expect.objectContaining({ type: "Error", value: expected })]);
+    expect(event.transaction).toBe("GET /admin/customers");
+    expectNothingPersonal(text);
+  });
+
+  it("reports no value of what a promise nobody caught was rejected with", async () => {
+    // The SDK's own listener: emitting the event would also tell the test runner.
+    const onRejection = process.listeners("unhandledRejection").at(-1);
+    const { event, text } = await reportOf(Sentry, () => onRejection?.({ ...ANSWER }, Promise.resolve()));
+    expect(event.exception?.values).toEqual([expect.objectContaining({ type: "Error", value: "Object captured as exception with keys: address, message, name" })]);
+    expect(event.extra).toEqual({ unhandledPromiseRejection: true });
+    expectNothingPersonal(text);
   });
 });

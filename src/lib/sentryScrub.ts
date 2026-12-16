@@ -1,9 +1,12 @@
 import type { Breadcrumb, BrowserOptions, ErrorEvent } from "@sentry/nextjs";
 
+type EventHint = Parameters<NonNullable<BrowserOptions["beforeSend"]>>[1];
+
 /*
  * What error reports may carry (Phase 6, security P6-S19, §3.9): the same rule set as the API's log and Sentry scrubber
- * (TarteebaBackendApp app/Support/Logging/PersonalData.php and SentryScrubber.php), used by the server SDK
- * (src/instrumentation.ts) and the browser SDK (src/instrumentation-client.ts). Change both repos together.
+ * (TarteebaBackendApp app/Support/Logging/PersonalData.php and SentryScrubber.php) and the app's (TarteebaMobileApp
+ * src/lib/sentryScrub.ts), used by the server SDK (src/instrumentation.ts) and the browser SDK
+ * (src/instrumentation-client.ts). Change the three repos together.
  *
  * Two layers: `SENTRY_PRIVACY.dataCollection` keeps the SDK from collecting cookies, headers, bodies, query strings,
  * the visitor's address and variable values at all; the callbacks scrub the texts that remain (messages, addresses,
@@ -20,11 +23,31 @@ import type { Breadcrumb, BrowserOptions, ErrorEvent } from "@sentry/nextjs";
  *   - the SDK's description of a page element, "[HTMLElement: button[aria-label="Open Layla Hassan"]]" → without the
  *     element's words (withoutElementWords below).
  * Applying them twice gives the same text.
+ *
+ * No rule knows a name or an address, so what can be an API answer is left out (ruling L-FE-05, as in the app):
+ *   - something thrown that is no Error: an object keeps the names of its fields, a list or anything else is "[object]";
+ *   - the values handed to console.*; the line keeps the text the SDK made of them ("could not read [object Object]");
+ *   - an object or a list in the place of a text → "[object]". null, a number and a boolean stay, as text;
+ *   - the type of an exception that does not read like a class name → "Error".
+ * These rules hold for every exception of a report, causes included.
+ *
+ * Where the app does it differently:
+ *   - it replaces every id; here request ids, payment references and the host of an address stay (L-FE-03): support works
+ *     with them, and only the store forms of the app promise "not linked to the user";
+ *   - this SDK (and Next.js, for an object thrown on the server) writes an object in the place of a text as JSON, so a
+ *     text that is a JSON object or list counts as one;
+ *   - the server SDK makes the text of a thrown object from its `name` and `message` (thrownText below);
+ *   - a DOM event keeps its type and its elements, which say what failed to load or was clicked; its `detail` goes;
+ *   - an AdminApiError is reported by its code. The app's ApiError has the code as its message already; here the message
+ *     is the API's sentence, because screens show it;
+ *   - an object in `cause` that is no Error needs no rule: this SDK leaves it out by itself.
+ * A name in a text that somebody wrote (new Error(`No visit for ${name}`)) still passes: see CLAUDE.md, "Error reports".
  */
 
 export const SCRUBBED = "[scrubbed]";
 export const FILTERED = "[filtered]";
 export const REDACTED = "[REDACTED]";
+export const OBJECT = "[object]";
 
 /** Longer than any message or address we report; a text past it is replaced, never sent unread. */
 const MAX_TEXT_LENGTH = 100_000;
@@ -129,54 +152,177 @@ export function scrubValue(value: unknown, key?: string, depth = 0): unknown {
   return value;
 }
 
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The text in a place where the SDK's types promise one. Nothing of an object or a list stays, written out as JSON or not. */
+function asText(value: unknown): string {
+  if ((typeof value === "object" && value !== null) || typeof value === "function") return OBJECT;
+  const text = String(value);
+  return /^\s*[[{]/.test(text) && isJson(text) ? OBJECT : text;
+}
+
+/** TypeError, AbortError, WebAssembly.Exception. */
+const CLASS_NAME = /^[A-Za-z_$][\w$.]*$/;
+
+/** The type of an exception is the `name` of what was thrown, which can be anything when a library copied an answer onto an Error. */
+function className(name: unknown): string {
+  return typeof name === "string" && CLASS_NAME.test(name) ? name : "Error";
+}
+
+/** What the SDK reports as an Error (its is.js): also one from another window, which is no `instanceof`. */
+function isError(value: unknown): value is Error {
+  return value instanceof Error || /^\[object (?:Error|Exception|DOMException|WebAssembly\.Exception)\]$/.test(Object.prototype.toString.call(value));
+}
+
+/** `thrown`, its causes and the errors of an AggregateError. */
+function errorsOf(thrown: unknown, found = new Set<Error>()): Set<Error> {
+  if (!isError(thrown) || found.has(thrown)) return found;
+  found.add(thrown);
+  errorsOf(thrown.cause, found);
+  const { errors } = thrown as { errors?: unknown };
+  if (Array.isArray(errors)) for (const error of errors) errorsOf(error, found);
+  return found;
+}
+
+/** src/lib/admin/client.ts */
+const API_ERROR = "AdminApiError";
+
+/** The text of an exception. `text` is what the SDK made of the message of one of these errors. */
+function errorText(name: unknown, text: unknown, errors: Iterable<Error>): string {
+  for (const error of errors) {
+    const { message, code } = error as { message: unknown; code?: unknown };
+    // Also where another error repeats its sentence.
+    if (error.name === API_ERROR && message === text) return scrubText(asText(code));
+    // An answer of our API in the place of the text, { error: { code, message } }: the browser SDK takes the sentence out.
+    if (isPlainObject(message) && isPlainObject(message.error) && message.error.message === text) return OBJECT;
+  }
+  return name === API_ERROR ? FILTERED : scrubText(asText(text));
+}
+
+/** The SDK writes an Error handed to console.* into the line as "name: message"; both follow the rules of an exception. */
+function scrubConsoleErrors(line: string, values: unknown): string {
+  const errors = Array.isArray(values) ? values.filter(isError) : [];
+  return errors.reduce((clean, error) => {
+    const { name, message } = error;
+    if (!message) return clean.replace(`${name}`, () => className(name));
+    return clean.replace(`${name}: ${message}`, () => `${className(name)}: ${errorText(name, message, errorsOf(error))}`);
+  }, line);
+}
+
 /** When a breadcrumb is recorded: its own texts. Deeper values follow in scrubEvent(), once the SDK has flattened them. */
 export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
   const clean: Breadcrumb = { ...breadcrumb };
-  if (typeof clean.message === "string") {
+  const isConsole = clean.category === "console";
+  if (clean.message !== undefined && clean.message !== null) {
+    const message = asText(clean.message);
+    if (isConsole) clean.message = scrubText(scrubConsoleErrors(message, clean.data?.arguments));
     // Clicks and keys: the whole message is the element's description.
-    clean.message = scrubText(clean.category?.startsWith("ui.") ? withoutElementWords(clean.message) : clean.message);
+    else clean.message = scrubText(clean.category?.startsWith("ui.") ? withoutElementWords(message) : message);
   }
   if (clean.data) {
     clean.data = Object.fromEntries(
-      Object.entries(clean.data).map(([name, value]) => [name, typeof value === "string" || isSecretKey(name) ? scrubValue(value, name) : value]),
+      Object.entries(clean.data)
+        .filter(([name]) => !(isConsole && name === "arguments"))
+        .map(([name, value]) => [name, typeof value === "string" || isSecretKey(name) ? scrubValue(value, name) : value]),
     );
   }
   return clean;
 }
 
-type Frame = { filename?: string; abs_path?: string; vars?: unknown };
+type Frame = { filename?: string | null; abs_path?: string | null; vars?: unknown };
 
 /**
  * The file of a frame can be the page's own address (an inline script, an error without a stack). What follows "?" or
  * "#" never helps to find the code, and there it is what the visitor searched for.
  */
-function scrubFile(address: string): string {
-  return scrubText(address.replace(/[?#][^]*$/, ""));
+function scrubFile(address: unknown): string {
+  return scrubText(asText(address).replace(/[?#][^]*$/, ""));
 }
 
-/** The argument values of a frame go, and its file keeps only its path. */
+/** The argument values of a frame go, and its file keeps only its path. A frame without a file can say so with null. */
 function scrubFrames(frames: Frame[] | undefined): void {
   for (const frame of frames ?? []) {
     delete frame.vars;
-    if (frame.filename !== undefined) frame.filename = scrubFile(frame.filename);
-    if (frame.abs_path !== undefined) frame.abs_path = scrubFile(frame.abs_path);
+    if (frame.filename) frame.filename = scrubFile(frame.filename);
+    if (frame.abs_path) frame.abs_path = scrubFile(frame.abs_path);
   }
 }
 
-/** Everything an error event carries as text, before it leaves the browser or the server. */
-export function scrubEvent(event: ErrorEvent): ErrorEvent {
-  if (event.message !== undefined) event.message = scrubText(event.message);
-  if (event.logentry) event.logentry = scrubValue(event.logentry) as ErrorEvent["logentry"];
-  if (event.transaction !== undefined) event.transaction = scrubText(event.transaction);
+/** What the SDK reports of something thrown: the `error` of an ErrorEvent, an Error among the values of an object. */
+function reported(thrown: unknown): unknown {
+  const tag = Object.prototype.toString.call(thrown);
+  if (tag === "[object ErrorEvent]") return (thrown as { error?: unknown }).error || thrown;
+  if (tag === "[object Object]") return Object.values(thrown as object).find(isError) ?? thrown;
+  return thrown;
+}
 
-  for (const exception of event.exception?.values ?? []) {
-    if (exception.value !== undefined) exception.value = scrubText(exception.value);
+/**
+ * The text for something thrown that is no Error; undefined where the SDK's own text holds nothing of it. The SDK writes
+ * a list out ("Layla Hassan,Villa 12"), and on the server an object's `name` and `message`.
+ */
+function thrownText(thrown: unknown): string | undefined {
+  if (typeof thrown === "function") return OBJECT;
+  // "Non-Error promise rejection captured with value: {…}"
+  if (typeof thrown === "string") return asText(thrown) === OBJECT ? OBJECT : undefined;
+  if (typeof thrown !== "object" || thrown === null || isError(thrown)) return undefined;
+  // "Event `Event` (type=error) captured as promise rejection"
+  if (thrown instanceof Event) return undefined;
+  if (Object.prototype.toString.call(thrown) !== "[object Object]") return OBJECT;
+  return "name" in thrown || "message" in thrown ? `Object captured as exception with keys: ${Object.keys(thrown).sort().join(", ")}` : undefined;
+}
+
+/** What the SDK writes of a DOM event: its type and its elements stay, the `detail` of a CustomEvent can be anything. */
+function scrubDomEvent(value: unknown): Record<string, unknown> | undefined {
+  if (!isPlainObject(value) || typeof value.type !== "string" || typeof value.isTrusted !== "boolean") return undefined;
+  const { type, isTrusted, ...rest } = value;
+  // "[HTMLElement: body > img]", "[Window]". Any other target is an object.
+  const elements = ["target", "currentTarget"].filter((key) => typeof rest[key] === "string");
+  return { type: scrubText(type), ...Object.fromEntries(elements.map((key) => [key, scrubText(rest[key] as string)])), isTrusted };
+}
+
+/** The SDK copies an object that was thrown to `__serialized__`, and what a failed listener or timer was called with to `arguments`. */
+function scrubExtra({ __serialized__: thrown, arguments: values, ...extra }: Record<string, unknown>): Record<string, unknown> {
+  const thrownEvent = scrubDomEvent(thrown);
+  const events = (Array.isArray(values) ? values : []).map(scrubDomEvent).filter((event) => event !== undefined);
+  return {
+    ...(scrubValue(extra) as Record<string, unknown>),
+    ...(thrownEvent ? { __serialized__: thrownEvent } : {}),
+    ...(events.length > 0 ? { arguments: events } : {}),
+  };
+}
+
+/** Everything an error event carries as text, before it leaves the browser or the server. */
+export function scrubEvent(event: ErrorEvent, hint?: EventHint): ErrorEvent {
+  const thrown = reported(hint?.originalException);
+  const exceptions = event.exception?.values ?? [];
+  const text = thrownText(thrown);
+  if (text !== undefined) {
+    // The browser SDK also puts the text of a list here.
+    if (event.message !== undefined) event.message = text;
+    // The only one: the SDK looks for further exceptions in an Error alone.
+    if (exceptions[0]) exceptions[0].value = text;
+  }
+  if (event.message !== undefined) event.message = scrubText(asText(event.message));
+  if (event.logentry) event.logentry = scrubValue(event.logentry) as ErrorEvent["logentry"];
+  if (event.transaction !== undefined) event.transaction = scrubText(asText(event.transaction));
+
+  const errors = errorsOf(thrown);
+  for (const exception of exceptions) {
+    if (exception.value !== undefined) exception.value = errorText(exception.type, exception.value, errors);
+    if (exception.type !== undefined) exception.type = className(exception.type);
     if (exception.mechanism?.data) exception.mechanism.data = scrubValue(exception.mechanism.data) as typeof exception.mechanism.data;
     scrubFrames(exception.stacktrace?.frames);
   }
   for (const thread of event.threads?.values ?? []) scrubFrames(thread.stacktrace?.frames);
 
-  if (event.extra) event.extra = scrubValue(event.extra) as ErrorEvent["extra"];
+  if (event.extra) event.extra = scrubExtra(event.extra);
   if (event.tags) event.tags = scrubValue(event.tags) as ErrorEvent["tags"];
   if (event.contexts) event.contexts = scrubValue(event.contexts) as ErrorEvent["contexts"];
   if (event.breadcrumbs) {
@@ -189,7 +335,7 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
   if (event.request) {
     const { url, method, query_string: query, headers } = event.request;
     event.request = {
-      ...(url !== undefined ? { url: scrubText(url) } : {}),
+      ...(url !== undefined ? { url: scrubText(asText(url)) } : {}),
       ...(method !== undefined ? { method } : {}),
       ...(query !== undefined ? { query_string: scrubValue(query) as typeof query } : {}),
       ...(headers
