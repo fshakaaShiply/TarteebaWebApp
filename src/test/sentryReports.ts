@@ -168,6 +168,16 @@ export function describeReports(sdk: () => Sdk, log: () => Mock) {
       const { event } = await reportOf(sdk(), () => sdk().captureException(new AggregateError(errors, "all failed")));
       expect(event.exception?.values?.map(({ type, value }) => [type, value])).toEqual([["AbortError", "[object]"], ["Error", "x"], ["AggregateError", "all failed"]]);
     });
+
+    it("does so for a chain that leads back to its start, whose report is not lost", async () => {
+      const outer = new TypeError("could not read");
+      outer.cause = errorWith({ name: "Layla Hassan", message: ["Villa 12"], cause: outer });
+      const { event, text } = await reportOf(sdk(), () => sdk().captureException(outer));
+      // The SDK goes round until its limit.
+      const values = event.exception?.values?.map(({ type, value }) => `${type}: ${value}`);
+      expect(new Set(values)).toEqual(new Set(["Error: [object]", "TypeError: could not read"]));
+      expectNothingPersonal(text);
+    });
   });
 
   describe("an error of our API client", () => {

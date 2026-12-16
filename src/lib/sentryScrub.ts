@@ -181,7 +181,7 @@ function isError(value: unknown): value is Error {
   return value instanceof Error || /^\[object (?:Error|Exception|DOMException|WebAssembly\.Exception)\]$/.test(Object.prototype.toString.call(value));
 }
 
-/** `thrown`, its causes and the errors of an AggregateError. */
+/** `thrown`, its causes and the errors of an AggregateError. `found` also ends a chain that leads back to its start. */
 function errorsOf(thrown: unknown, found = new Set<Error>()): Set<Error> {
   if (!isError(thrown) || found.has(thrown)) return found;
   found.add(thrown);
