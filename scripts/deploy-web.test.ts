@@ -4,6 +4,8 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rea
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { apiOrigin } from "../src/lib/server/apiProxy";
+import { readImgOrigins } from "../src/lib/server/csp";
 
 /*
  * scripts/deploy-web.sh and scripts/rollback-web.sh against a server that is a folder. The scripts run for real in a
@@ -21,15 +23,26 @@ exec bash -c "$*"`,
   pnpm: `echo "pnpm $* env=\${NEXT_PUBLIC_APP_ENV:-} release=\${SENTRY_RELEASE:-}" >> "$LOG"
 [ "$1" = build ] || exit 0
 [ -z "\${FAIL_BUILD:-}" ] || exit 1
-mkdir -p .next/static/chunks .next/standalone/.next; echo js > .next/static/chunks/a.js; echo server > .next/standalone/server.js
+id="build$RANDOM$RANDOM"
+mkdir -p .next/static/chunks ".next/static/$id" .next/standalone/.next; echo js > .next/static/chunks/a.js; echo server > .next/standalone/server.js
+printf '%s' "$id" > .next/standalone/.next/BUILD_ID; echo js > ".next/static/$id/_buildManifest.js"
 cp .env.production .next/standalone/.env.production`,
-  pm2: `echo "pm2 $* in $(basename "$(pwd -P)")" >> "$LOG"; [ -z "\${FAIL_PM2:-}" ] || [ "$1" != reload ]`,
+  // Knows the app once it was started, by the folder its config named then; a start or reload runs the release that
+  // folder points at.
+  pm2: `echo "pm2 $* in $(basename "$(pwd -P)")" >> "$LOG"
+case "$1" in
+  describe) [ -f "$PM2/cwd" ]; exit ;;
+  start) node -p 'require(process.argv[1]).apps[0].cwd' "$PWD/$2" > "$PM2/cwd" ;;
+  reload) [ -z "\${FAIL_PM2:-}" ] || exit 1 ;;
+  *) exit 0 ;;
+esac && readlink -f "$(cat "$PM2/cwd")" > "$PM2/runs"`,
   sudo: `echo "sudo $*" >> "$LOG"`,
   sleep: `exit 0`,
   curl: `url="\${!#}"; echo "curl $url" >> "$LOG"
 case "$url" in
-  http://127.0.0.1:3000/*) [ -z "\${FAIL_LOCAL:-}" ] ;;
-  */admin/login) echo "admin login 200" ;;
+  http://127.0.0.1:3000/_next/static/*) [ -f "$(cat "$PM2/runs")/.next/static/\${url#*/_next/static/}" ] ;;
+  http://127.0.0.1:3000/admin/login) [ -z "\${FAIL_LOCAL:-}" ] ;;
+  https://*/admin/login) [ -z "\${FAIL_SITE:-}" ] || exit 22; echo "admin login 200" ;;
   */backend/api/v1/public/health) printf '%s\\n%s' "\${HEALTH_BODY:-{\\"service\\":\\"tarteeba-api\\"\\}}" "\${HEALTH_CODE:-200}" ;;
   *) exit 7 ;;
 esac`,
@@ -44,6 +57,7 @@ let root: string;
 let repo: string;
 let web: string;
 let log: string;
+let pm2: string;
 
 function write(path: string, text: string, mode?: number) {
   mkdirSync(dirname(path), { recursive: true });
@@ -69,7 +83,7 @@ function run(script: string, args: string[], { env = {}, input = "" }: Options =
   const result = spawnSync("bash", [join(repo, "scripts", script), ...args], {
     encoding: "utf8",
     input,
-    env: { ...clean, PATH: `${join(root, "bin")}:${process.env.PATH}`, TMPDIR: join(root, "tmp"), LOG: log, TARTEEBA_ENV_DIR: join(root, "env"), ...env } as unknown as NodeJS.ProcessEnv,
+    env: { ...clean, PATH: `${join(root, "bin")}:${process.env.PATH}`, TMPDIR: join(root, "tmp"), LOG: log, PM2: pm2, TARTEEBA_ENV_DIR: join(root, "env"), ...env } as unknown as NodeJS.ProcessEnv,
   });
   return { status: result.status, out: `${result.stdout}${result.stderr}`, calls: existsSync(log) ? readFileSync(log, "utf8") : "" };
 }
@@ -80,6 +94,8 @@ const rollback = (args: string[], options?: Options) => run("rollback-web.sh", a
 function release(name: string, mark: string | null = `${name.slice(15)} 2026-12-01T00:00:00Z ci=success`) {
   write(join(web, "releases", name, "server.js"), "server");
   write(join(web, "releases", name, "REVISION"), `${name.slice(15)}\n`);
+  write(join(web, "releases", name, ".next/BUILD_ID"), name);
+  write(join(web, "releases", name, ".next/static", name, "_buildManifest.js"), "js");
   if (mark !== null) write(join(web, "releases", name, ".activated"), `${mark}\n`);
   return name;
 }
@@ -95,16 +111,18 @@ beforeEach(() => {
   repo = join(root, "repo");
   web = join(root, "web");
   log = join(root, "calls.log");
+  pm2 = join(root, "pm2");
   for (const [name, body] of Object.entries(STUBS)) write(join(root, "bin", name), `#!/usr/bin/env bash\n${body}\n`, 0o755);
   mkdirSync(join(root, "tmp"));
   mkdirSync(join(web, "releases"), { recursive: true });
   write(join(web, "shared", ".env.production"), ENV_FILE);
+  write(join(pm2, "cwd"), join(web, "current"));
   for (const target of ["staging", "production"]) {
     write(join(root, "env", `${target}.env`), `# ${target}\nDEPLOY_HOST=${target}.example.test\nDEPLOY_USER=deployer\nWEB_HOST=web.${target}.example.test\nWEB_ROOT=${web}\n`);
   }
 
   cpSync(join(import.meta.dirname, "..", "scripts"), join(repo, "scripts"), { recursive: true });
-  write(join(repo, "ecosystem.config.cjs"), "module.exports = {};\n");
+  cpSync(join(import.meta.dirname, "..", "ecosystem.config.cjs"), join(repo, "ecosystem.config.cjs"));
   write(join(repo, "public", "mark.svg"), "<svg/>");
   git("init", "-q", "-b", "main");
   git("add", "-A");
@@ -162,6 +180,28 @@ describe("deploy-web.sh: where to", () => {
     expect(calls).toBe("");
   });
 
+  it("takes production's server from its target file only, so staging's in the shell never gets a production release", () => {
+    const staging = { DEPLOY_HOST: "staging.example.test", DEPLOY_USER: "deployer", WEB_HOST: "web.staging.example.test", WEB_ROOT: web };
+    tagRelease();
+    const refused = (message: string, env: Record<string, string> = staging) => {
+      for (const script of [deploy, rollback]) {
+        const { status, out, calls } = script(["TARGET=production"], { env, input: "v1.0.0\n" });
+        expect(status).toBe(1);
+        expect(out).toContain(message);
+        expect(calls).toBe("");
+      }
+    };
+    const file = join(root, "env", "production.env");
+    rmSync(file);
+    refused(`DEPLOY_HOST is not set in ${file}`);
+    write(file, "DEPLOY_HOST=\nDEPLOY_USER=deployer\nWEB_HOST=web.production.example.test\n");
+    refused(`DEPLOY_HOST is not set in ${file}`);
+    write(file, "DEPLOY_HOST=production.example.test\nDEPLOY_USER=deployer\n");
+    refused(`WEB_HOST is not set in ${file}`, { WEB_HOST: staging.WEB_HOST });
+    write(file, "DEPLOY_HOST=production.example.test\nDEPLOY_USER=deployer\nWEB_HOST=web.production.example.test\n");
+    refused(`WEB_ROOT is '${web}' in the environment but '/var/www/tarteeba/web'`, { WEB_ROOT: web });
+  });
+
   it("refuses an address that could end up as a command on the server", () => {
     write(join(root, "env", "staging.env"), "DEPLOY_HOST=a.test;reboot\nDEPLOY_USER=deployer\nWEB_HOST=w.test\n");
     const { status, out, calls } = deploy();
@@ -192,9 +232,27 @@ describe("deploy-web.sh: staging", () => {
     expect(calls).toContain(`pnpm build env=staging release=${sha()}`);
     expect(calls).toContain(`pm2 reload ecosystem.config.cjs --update-env in ${live()}`);
     expect(calls).toContain("sudo /usr/local/sbin/tarteeba-activate web");
+    expect(calls).toContain("curl https://web.staging.example.test/admin/login");
     expect(calls).toContain("curl https://web.staging.example.test/backend/api/v1/public/health");
+    expect(existsSync(join(dir, ".unchecked"))).toBe(false);
     // Nothing of the build (with the server's settings) stays on the machine that deployed.
     expect(readdirSync(join(root, "tmp"))).toEqual([]);
+  });
+
+  it("starts the app on a server where PM2 does not know it yet, in the folder of WEB_ROOT", () => {
+    rmSync(join(pm2, "cwd"));
+    const { status, calls } = deploy();
+    expect(status).toBe(0);
+    expect(calls).toContain(`pm2 start ecosystem.config.cjs in ${live()}\npm2 save in ${live()}`);
+    expect(calls).not.toContain("pm2 reload");
+    expect(readFileSync(join(pm2, "cwd"), "utf8").trim()).toBe(join(web, "current"));
+    expect(existsSync(join(web, "current", ".activated"))).toBe(true);
+  });
+
+  it("runs from /var/www/tarteeba/web when PM2 gets no WEB_ROOT", () => {
+    const { WEB_ROOT: _, ...env } = process.env;
+    const { stdout } = spawnSync("node", ["-p", "require(process.argv[1]).apps[0].cwd", join(repo, "ecosystem.config.cjs")], { encoding: "utf8", env });
+    expect(stdout.trim()).toBe("/var/www/tarteeba/web/current");
   });
 
   it("deploys the commit it was given, not the files that happen to lie around", () => {
@@ -233,6 +291,43 @@ describe("deploy-web.sh: staging", () => {
 
   it.each(["http://127.0.0.1:8081", "http://localhost:8081", "http://[::1]:8081", "http://10.0.0.4:8081", "http://172.20.1.1", "'http://192.168.1.4:8081'"])("says nothing about API_INTERNAL_URL=%s", (url) => {
     write(join(web, "shared", ".env.production"), `API_INTERNAL_URL=${url}\nCSP_IMG_ORIGINS=https://api.example.test\n`);
+    const { status, out } = deploy();
+    expect(status).toBe(0);
+    expect(out).not.toContain("warning");
+  });
+
+  it.each(["http://127.0.0.1:8081/api", "http://127.0.0.1:8081?x=1", "http://127.0.0.1:8081#x", "http://127.0.0.1:port", "http://", "127.0.0.1:8081", "ftp://127.0.0.1:8081"])(
+    "stops before the build with API_INTERNAL_URL=%s, which the app refuses to start with",
+    (url) => {
+      expect(() => apiOrigin({ NODE_ENV: "production", API_INTERNAL_URL: url })).toThrow();
+      write(join(web, "shared", ".env.production"), `API_INTERNAL_URL=${url}\nCSP_IMG_ORIGINS=https://api.example.test\n`);
+      const { status, out, calls } = deploy();
+      expect(status).toBe(1);
+      expect(out).toContain(`is not an http(s) origin without a path: ${url}.`);
+      expect(calls).not.toContain("pnpm");
+      expect(releases()).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["tarteeba-api.example.test", "(tarteeba-api.example.test)"],
+    ["https://api.example.test, bucket.example.test,//c.test", "(bucket.example.test, //c.test)"],
+    ["https://", "(https://)"],
+    [" , ", "CSP_IMG_ORIGINS is not set"],
+  ])("warns about CSP_IMG_ORIGINS=%s, of which the app's policy leaves something out", (value, message) => {
+    const { origins, ignored } = readImgOrigins({ NODE_ENV: "production", CSP_IMG_ORIGINS: value });
+    expect(origins.length === 0 || ignored.length > 0).toBe(true);
+    write(join(web, "shared", ".env.production"), `API_INTERNAL_URL=http://127.0.0.1:8081\nCSP_IMG_ORIGINS=${value}\n`);
+    const { status, out } = deploy();
+    expect(status).toBe(0);
+    expect(out).toContain("warning: CSP_IMG_ORIGINS");
+    expect(out).toContain(message);
+  });
+
+  it("says nothing about a list of origins the app's policy takes whole", () => {
+    const value = "https://api.example.test, http://10.0.0.4:9000/photos ,https://*.bucket.example.test,";
+    expect(readImgOrigins({ NODE_ENV: "production", CSP_IMG_ORIGINS: value })).toMatchObject({ origins: { length: 3 }, ignored: [] });
+    write(join(web, "shared", ".env.production"), `API_INTERNAL_URL=http://127.0.0.1:8081/\nCSP_IMG_ORIGINS=${value}\n`);
     const { status, out } = deploy();
     expect(status).toBe(0);
     expect(out).not.toContain("warning");
@@ -296,6 +391,54 @@ describe("deploy-web.sh: when something fails", () => {
     expect(out).toContain("answered 502 without the API's health body");
     expect(out).toContain("TARGET=staging scripts/rollback-web.sh");
     expect(existsSync(join(web, "current", ".activated"))).toBe(false);
+  });
+
+  it("fails when the site does not answer from outside, although the app answers on the server", () => {
+    const { status, out } = deploy(undefined, { env: { FAIL_SITE: "1" } });
+    expect(status).toBe(1);
+    expect(out).toContain("is live but failed its check");
+    expect(live()).not.toBe(OLD);
+    expect(existsSync(join(web, "current", ".activated"))).toBe(false);
+  });
+
+  it("fails when PM2 keeps running a release from another folder", () => {
+    const elsewhere = join(root, "old-web");
+    cpSync(join(web, "releases", OLD), join(elsewhere, "current"), { recursive: true });
+    write(join(pm2, "cwd"), join(elsewhere, "current"));
+    const { status, out } = deploy();
+    expect(status).toBe(1);
+    expect(out).toMatch(/127\.0\.0\.1:3000 answers, but not with \d{14}-/);
+    expect(out).toContain(`another 'exec cwd' than ${web}/current`);
+    expect(existsSync(join(web, "current", ".activated"))).toBe(false);
+  });
+
+  it.each([
+    ["FAIL_LOCAL", { FAIL_LOCAL: "1" }],
+    ["FAIL_SITE", { FAIL_SITE: "1" }],
+    ["the API's health", { HEALTH_BODY: "<html>", HEALTH_CODE: "502" }],
+  ])("never marks a release that failed its checks, whatever is deployed after it (%s)", (_name, env: Record<string, string>) => {
+    expect(deploy(undefined, { env }).status).toBe(1);
+    const broken = live();
+    git("commit", "-q", "--allow-empty", "-m", "a fix that does not help");
+    expect(deploy(undefined, { env }).status).toBe(1);
+    expect(existsSync(join(web, "releases", broken, ".activated"))).toBe(false);
+    expect(rollback(["TARGET=staging", "--yes"]).out).toContain(`live on staging: ${OLD} (aaaaaaa)`);
+
+    git("commit", "-q", "--allow-empty", "-m", "the fix");
+    expect(deploy().status).toBe(0);
+    expect(existsSync(join(web, "releases", broken, ".activated"))).toBe(false);
+    expect(rollback(["TARGET=staging", "--yes"]).out).toContain(`live on staging: ${OLD} (aaaaaaa)`);
+  });
+
+  it("does not mark it on a new server either, where no release was ever good", () => {
+    rmSync(join(web, "current"));
+    rmSync(join(web, "releases", OLD), { recursive: true });
+    expect(deploy(undefined, { env: { FAIL_SITE: "1" } }).status).toBe(1);
+    const broken = live();
+    git("commit", "-q", "--allow-empty", "-m", "the fix");
+    expect(deploy().status).toBe(0);
+    expect(existsSync(join(web, "releases", broken, ".activated"))).toBe(false);
+    expect(rollback(["TARGET=staging", "--yes"]).out).toContain("no activated release is older than");
   });
 
   it("only warns when the API answers but reports a degraded dependency", () => {
@@ -379,6 +522,8 @@ describe("deploy-web.sh: production", () => {
     expect(production("v1.0.0\n", [], { GH_STATE: "failure" }).out).toContain("is 'failure', not 'success'");
     write(join(web, "shared", ".env.production"), "API_INTERNAL_URL=http://127.0.0.1:8081\n");
     expect(production("v1.0.0\n").out).toContain("error: CSP_IMG_ORIGINS is not set");
+    write(join(web, "shared", ".env.production"), "API_INTERNAL_URL=http://127.0.0.1:8081\nCSP_IMG_ORIGINS=api.example.test\n");
+    expect(production("v1.0.0\n").out).toContain("error: CSP_IMG_ORIGINS has entries that are not an http(s) origin (api.example.test)");
     git("commit", "-q", "--allow-empty", "-m", "two");
     expect(production("v1.0.0\n", [first]).out).toContain("production deploys HEAD only");
     expect(releases()).toEqual([]);

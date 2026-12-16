@@ -16,8 +16,8 @@
 # For source maps in Sentry, export SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT here, on the machine that builds;
 # the token never goes into the server's file.
 #
-# A failure before the swap removes the new release again. One that passed the health checks gets a file `.activated`
-# ("<tag or commit> <UTC time>"); scripts/rollback-web.sh only goes back to those.
+# A failure before the swap removes the new release again. A release arrives with a file `.unchecked`; once it passed the
+# health checks it has `.activated` instead ("<tag or commit> <UTC time>"). scripts/rollback-web.sh only goes back to those.
 set -Eeuo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -103,10 +103,13 @@ git_ archive "$COMMIT" | tar -x -C "$BUILD"
 ENV_FILE="$BUILD/.env.production"
 scp "${SSH_OPTS[@]}" -q "$USER_@$HOST:$APP_ROOT/shared/.env.production" "$ENV_FILE"
 
-# A production server without the API origin refuses to start (src/instrumentation.ts): stop before uploading.
+# How an http(s) origin starts. What the app itself refuses (apiOrigin, readImgOrigins in src/lib/server) must not pass here.
+ORIGIN='^https?://(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9*.-]+)(:[0-9]{1,5})?'
+# A production server without a usable API origin refuses to start (src/instrumentation.ts): stop before uploading.
 API_INTERNAL_URL="$(env_value API_INTERNAL_URL "$ENV_FILE")"
-[[ "$API_INTERNAL_URL" =~ ^https?://[^[:space:]/]+ ]] \
-  || die "API_INTERNAL_URL is missing from $APP_ROOT/shared/.env.production (the admin /backend proxy target)."
+[ -n "$API_INTERNAL_URL" ] || die "API_INTERNAL_URL is missing from $APP_ROOT/shared/.env.production (the admin /backend proxy target)."
+[[ "$API_INTERNAL_URL" =~ $ORIGIN/*$ ]] \
+  || die "API_INTERNAL_URL in $APP_ROOT/shared/.env.production is not an http(s) origin without a path: $API_INTERNAL_URL. The app would not start with it; use http://127.0.0.1:8081."
 # Through the public host every admin request reaches the API from this server's own address, so a lock-out or a rate
 # limit would hit all staff at once (DECISION P6-S36).
 API_HOST_PART="$(sed -E 's#^https?://(\[[^]]*\]|[^/:]*).*$#\1#' <<<"$API_INTERNAL_URL")"
@@ -114,10 +117,20 @@ case "$API_HOST_PART" in
   localhost | 127.* | '[::1]' | 10.* | 192.168.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].* | '[fc'* | '[fd'*) ;;
   *) warn "API_INTERNAL_URL points at $API_HOST_PART, not a loopback or private address. Use the API's internal listener, http://127.0.0.1:8081." ;;
 esac
-# Enforced without it, the policy blocks the photos the API signs (src/lib/server/csp.ts).
-if [ -z "$(env_value CSP_IMG_ORIGINS "$ENV_FILE")" ]; then
-  MISSING="CSP_IMG_ORIGINS is not set in $APP_ROOT/shared/.env.production: the admin's photos would be blocked"
-  if [ "$TARGET" = production ]; then die "$MISSING."; else warn "$MISSING (unless CSP_MODE=report-only)."; fi
+# Enforced without it, the policy blocks the photos the API signs; entries that are no origin are left out of the policy
+# (src/lib/server/csp.ts).
+IMG_ORIGINS=0
+NOT_ORIGINS=""
+while read -r ENTRY; do
+  if [ -z "$ENTRY" ]; then continue; fi
+  if [[ "$ENTRY" =~ $ORIGIN(/.*)?$ ]]; then IMG_ORIGINS=$((IMG_ORIGINS + 1)); else NOT_ORIGINS="${NOT_ORIGINS:+$NOT_ORIGINS, }$ENTRY"; fi
+done <<<"$(env_value CSP_IMG_ORIGINS "$ENV_FILE" | tr ',' '\n')"
+PROBLEM=""
+if [ "$IMG_ORIGINS" = 0 ]; then PROBLEM="CSP_IMG_ORIGINS is not set"; fi
+if [ -n "$NOT_ORIGINS" ]; then PROBLEM="CSP_IMG_ORIGINS has entries that are not an http(s) origin ($NOT_ORIGINS)"; fi
+if [ -n "$PROBLEM" ]; then
+  PROBLEM="$PROBLEM in $APP_ROOT/shared/.env.production: the admin's photos would be blocked"
+  if [ "$TARGET" = production ]; then die "$PROBLEM."; else warn "$PROBLEM (unless CSP_MODE=report-only)."; fi
 fi
 if [ -n "$(env_value SENTRY_AUTH_TOKEN "$ENV_FILE")" ]; then
   die "SENTRY_AUTH_TOKEN is in $APP_ROOT/shared/.env.production, which is copied into every release. Remove it there; export it on this machine instead."
@@ -143,16 +156,18 @@ cp -r "$BUILD/.next/static" "$BUILD/.next/standalone/.next/static"
 if [ -d "$BUILD/public" ]; then cp -r "$BUILD/public" "$BUILD/.next/standalone/public"; fi
 cp "$BUILD/ecosystem.config.cjs" "$BUILD/.next/standalone/"
 echo "$VERSION" > "$BUILD/.next/standalone/REVISION"
+: > "$BUILD/.next/standalone/.unchecked"
 
 echo "== upload"
 STATE=uploading
 remote "$APP_ROOT" "$RELEASE" <<<'mkdir -p "$1/releases/$2"'
 rsync -az --delete --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r -e "ssh ${SSH_OPTS[*]}" "$BUILD/.next/standalone/" "$USER_@$HOST:$APP_ROOT/releases/$RELEASE/"
-# The release that serves now passed its checks when it went live; one from before this script has no mark yet.
+# The release of the script before this one has neither file; it is live, so mark it: the first deploy needs something to go
+# back to. One of ours that is live and still `.unchecked` failed its checks and never gets the mark.
 remote "$APP_ROOT" <<'REMOTE'
 set -Eeuo pipefail
 live="$(readlink -f "$1/current" || true)"
-if [ -n "$live" ] && [ -f "$live/server.js" ] && [ ! -e "$live/.activated" ]; then
+if [ -n "$live" ] && [ -f "$live/server.js" ] && [ ! -e "$live/.activated" ] && [ ! -e "$live/.unchecked" ]; then
   echo "$(head -n 1 "$live/REVISION" 2>/dev/null || echo unknown) $(date -u -r "$live" +%Y-%m-%dT%H:%M:%SZ)" > "$live/.activated"
 fi
 REMOTE
@@ -171,6 +186,7 @@ set -Eeuo pipefail
 APP_ROOT="$1"; RELEASE="$2"; KEEP="$3"; VERSION="$4"; CI="$5"
 cd "$APP_ROOT/releases"
 echo "$VERSION $(date -u +%Y-%m-%dT%H:%M:%SZ) ci=$CI" > "$RELEASE/.activated"
+rm -f -- "$RELEASE/.unchecked"
 newest() { ls -1 | LC_ALL=C sort -r; }
 keep="$(
   basename "$(readlink -f "$APP_ROOT/current")"

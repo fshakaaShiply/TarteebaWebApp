@@ -14,6 +14,11 @@ import type { Breadcrumb, BrowserOptions, ErrorEvent } from "@sentry/nextjs";
  *   4. query parameters token, code, email, phone, password and the search terms q, search → "[filtered]";
  *   5. "Bearer <token>" → "Bearer [filtered]";
  *   6. 13–19-digit runs passing the Luhn check → "[REDACTED]", never inside a UUID or a hexadecimal token.
+ * Two more that only a browser needs, so the API does not have them:
+ *   - the parameter next of the sign-in and two-factor pages → "[filtered]": it holds the address the visitor came from,
+ *     percent-encoded with its own search ("%3Fsearch%3DLayla%2BHassan"), which rules 2 to 4 cannot read;
+ *   - the SDK's description of a page element, "[HTMLElement: button[aria-label="Open Layla Hassan"]]" → without the
+ *     element's words (withoutElementWords below).
  * Applying them twice gives the same text.
  */
 
@@ -32,7 +37,7 @@ const LABEL = "[A-Za-z0-9](?:[A-Za-z0-9\\-]*[A-Za-z0-9])?";
 const SIGNED_URL_PARAMETERS = /(?<![A-Za-z0-9_-])(X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token|signature)=[^&\s"'<>#]*/gi;
 const PHONE = /(\+|%2B)(\d{8,15})(?!\d)/gi;
 const EMAIL = new RegExp(`(?<![${LOCAL_PART}])([${LOCAL_PART}]+)(@|%40)(${LABEL}(?:\\.${LABEL})*\\.[A-Za-z]{2,})`, "g");
-const FILTERED_PARAMETERS = /((?:^|[?&])(?:token|code|email|phone|password|q|search)=)(?!\[scrubbed\]|\[filtered\])[^&\s"'<>#]*/gi;
+const FILTERED_PARAMETERS = /((?:^|[?&])(?:token|code|email|phone|password|q|search|next)=)(?!\[scrubbed\]|\[filtered\])[^&\s"'<>#]*/gi;
 const BEARER = /\b(Bearer)\s+(?!\[filtered\])[A-Za-z0-9\-._~+/|=]+/gi;
 const UUID_OR_CARD =
   /([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})|(?<![0-9A-Fa-f])(?:\d[ -]?){12,18}\d(?![0-9A-Fa-f])/g;
@@ -77,10 +82,22 @@ function passesLuhn(digits: string): boolean {
   return sum % 10 === 0;
 }
 
+/**
+ * The SDK describes a page element by its path, tag, id, classes and these attributes. aria-label, title and alt name
+ * the customer or the worker of a row ("Open Layla Hassan"), and no rule knows a name, so they go; the rest stays. After
+ * a value comes another attribute, the next element, the end of the "[HTMLElement: …]" or the end of the text; a `"]`
+ * before anything else belongs to the words.
+ */
+function withoutElementWords(description: string): string {
+  return description.replace(/\[(?:aria-label|title|alt)="[^]*?(?:"\](?=\[(?:type|name|title|alt)="| > |\]|$)|$)/g, "");
+}
+
 export function scrubText(text: string): string {
   if (text === "") return text;
   if (text.length > MAX_TEXT_LENGTH) return `[unscrubbable ${text.length} characters]`;
-  return text
+  // The arguments of a failed event listener, a promise rejected with an event, console lines.
+  const readable = text.includes("[HTMLElement: ") ? withoutElementWords(text) : text;
+  return readable
     .replace(SIGNED_URL_PARAMETERS, `$1=${SCRUBBED}`)
     .replace(PHONE, (_match, prefix: string, digits: string) => `${prefix}…${digits.slice(-4)}`)
     .replace(EMAIL, (match, local: string, at: string, domain: string) => {
@@ -112,18 +129,11 @@ export function scrubValue(value: unknown, key?: string, depth = 0): unknown {
   return value;
 }
 
-/**
- * The click and key breadcrumbs describe the element with its aria-label, title and alt text, which name the customer
- * or the worker of a row ("Open Layla Hassan"), and no rule knows a name. The tag, id, classes, type and name stay.
- */
-function withoutElementWords(message: string): string {
-  return message.replace(/\[(?:aria-label|title|alt)="[^]*?(?:"\](?=[.#[\s]|$)|$)/g, "");
-}
-
 /** When a breadcrumb is recorded: its own texts. Deeper values follow in scrubEvent(), once the SDK has flattened them. */
 export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
   const clean: Breadcrumb = { ...breadcrumb };
   if (typeof clean.message === "string") {
+    // Clicks and keys: the whole message is the element's description.
     clean.message = scrubText(clean.category?.startsWith("ui.") ? withoutElementWords(clean.message) : clean.message);
   }
   if (clean.data) {
@@ -136,12 +146,20 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
 
 type Frame = { filename?: string; abs_path?: string; vars?: unknown };
 
-/** The argument values of a frame go; its file can be the page's own address (an inline script), so that is scrubbed. */
+/**
+ * The file of a frame can be the page's own address (an inline script, an error without a stack). What follows "?" or
+ * "#" never helps to find the code, and there it is what the visitor searched for.
+ */
+function scrubFile(address: string): string {
+  return scrubText(address.replace(/[?#][^]*$/, ""));
+}
+
+/** The argument values of a frame go, and its file keeps only its path. */
 function scrubFrames(frames: Frame[] | undefined): void {
   for (const frame of frames ?? []) {
     delete frame.vars;
-    if (frame.filename !== undefined) frame.filename = scrubText(frame.filename);
-    if (frame.abs_path !== undefined) frame.abs_path = scrubText(frame.abs_path);
+    if (frame.filename !== undefined) frame.filename = scrubFile(frame.filename);
+    if (frame.abs_path !== undefined) frame.abs_path = scrubFile(frame.abs_path);
   }
 }
 

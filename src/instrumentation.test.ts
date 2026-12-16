@@ -7,6 +7,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { POST } from "@/app/monitoring/route";
 import { onRequestError, register } from "./instrumentation";
 
+// The real SDK; only how the tunnel is set up is written down.
+vi.mock("@sentry/nextjs", async (original) => {
+  const sdk = await original<typeof import("@sentry/nextjs")>();
+  return { ...sdk, serveTunnelIntegration: vi.fn(sdk.serveTunnelIntegration) };
+});
+
 // Sentry's side, on this machine: what arrives here is what would leave the server.
 type Received = { url: string; headers: IncomingHttpHeaders; body: string };
 let received: Received[] = [];
@@ -42,6 +48,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+  vi.mocked(Sentry.serveTunnelIntegration).mockClear();
 });
 
 const envelope = (to: string) => `${JSON.stringify({ event_id: "a".repeat(32), dsn: to })}\n${JSON.stringify({ type: "event" })}\n{"message":"from the browser"}\n`;
@@ -144,5 +151,36 @@ describe("with a DSN", () => {
     expect((await fromBrowser("not an envelope")).status).toBe(400);
     expect((await fromBrowser(envelope(dsn), { "content-length": String(2 * 1024 * 1024) })).status).toBe(413);
     expect(received).toEqual([]);
+  });
+});
+
+describe("with a DSN of its own for the browser", () => {
+  const withKey = (key: string) => dsn.replace("publickey", key);
+
+  /** A server start with these settings, whatever an earlier test started. */
+  async function start(env: { SENTRY_DSN?: string; NEXT_PUBLIC_SENTRY_DSN?: string }) {
+    await Sentry.close(2000);
+    for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+    await register();
+  }
+
+  it("lets both through and no third one", async () => {
+    await start({ SENTRY_DSN: withKey("serverkey"), NEXT_PUBLIC_SENTRY_DSN: withKey("browserkey") });
+    expect((await fromBrowser(envelope(withKey("browserkey")))).status).toBe(200);
+    expect((await fromBrowser(envelope(withKey("serverkey")))).status).toBe(200);
+    expect((await fromBrowser(envelope(withKey("otherkey")))).status).toBe(403);
+    expect(received.map(({ body }) => (JSON.parse(body.split("\n")[0] ?? "") as { dsn: string }).dsn)).toEqual([withKey("browserkey"), withKey("serverkey")]);
+  });
+
+  it("lets it through when the server has none", async () => {
+    await start({ NEXT_PUBLIC_SENTRY_DSN: withKey("onlybrowser") });
+    expect((await fromBrowser(envelope(withKey("onlybrowser")))).status).toBe(200);
+    expect((await fromBrowser(envelope(withKey("otherkey")))).status).toBe(403);
+    expect(received).toHaveLength(1);
+  });
+
+  it("keeps the SDK from answering /monitoring itself, which would pass the visitor's address on", async () => {
+    await start({ SENTRY_DSN: withKey("serverkey"), NEXT_PUBLIC_SENTRY_DSN: withKey("browserkey") });
+    expect(Sentry.serveTunnelIntegration).toHaveBeenCalledExactlyOnceWith({ path: "/monitoring", allowedDsns: [withKey("browserkey")], intercept: false });
   });
 });

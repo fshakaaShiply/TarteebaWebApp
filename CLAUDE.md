@@ -35,17 +35,19 @@ scripts/rollback-web.sh TARGET=staging  # put the previous release back
   HSTS, nosniff, X-Frame-Options, Referrer-Policy and Permissions-Policy are nginx's; don't set them here.
 - **Error reports:** Sentry on the server (`src/instrumentation.ts`, `SENTRY_DSN`) and in the browser
   (`src/instrumentation-client.ts`, `NEXT_PUBLIC_SENTRY_DSN`), off without a DSN. `src/lib/sentryScrub.ts` holds the same
-  rules as the API's `PersonalData` and `SentryScrubber`; change both repos together. Browser reports go through
-  `/monitoring`, our own route: `withSentryConfig`'s `tunnelRoute` stays unset because that tunnel passes the visitor's
-  address and the page's full URL on. No tracing: spans do not pass `beforeSend`.
+  rules as the API's `PersonalData` and `SentryScrubber`; change both repos together. Two rules are the browser's own: the
+  `next` parameter of the sign-in page, and the aria-label, title and alt of elements the SDK describes (they name
+  people). Browser reports go through `/monitoring`, our own route: `withSentryConfig`'s `tunnelRoute` stays unset
+  because that tunnel passes the visitor's address and the page's full URL on. No tracing: spans do not pass `beforeSend`.
 - **Dependencies:** CI fails on `pnpm audit --prod --audit-level moderate` (also every Monday) and on a gitleaks finding.
   An accepted advisory goes into `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml` with its reason; a made-up test value
   into `.gitleaks.toml`.
 - **Deploy:** `scripts/deploy-web.sh` and `scripts/rollback-web.sh` need `TARGET=staging|production`; there is no default
-  server. Addresses come from the API repo's `infra/env/<target>.env` or from `DEPLOY_HOST`, `DEPLOY_USER`, `WEB_HOST`,
-  `WEB_ROOT`. The commit's CI run must be green (`gh`, or `--skip-ci-check`); production takes only HEAD with an annotated
-  tag `vX.Y.Z` that is also on origin, and asks for the tag. Releases that passed their checks get `.activated`; a
-  rollback goes to those only. Tests: `scripts/deploy-web.test.ts` (a folder plays the server).
+  server. `DEPLOY_HOST`, `DEPLOY_USER`, `WEB_HOST` and the optional `WEB_ROOT` come from the API repo's
+  `infra/env/<target>.env`; for staging the environment does too, for production only that file. The commit's CI run
+  must be green (`gh`, or `--skip-ci-check`); production takes only HEAD with an annotated tag `vX.Y.Z` that is also on
+  origin, and asks for the tag. A release arrives with `.unchecked` and gets `.activated` instead once it passed its
+  checks; a rollback goes to those only. Tests: `scripts/deploy-web.test.ts` (a folder plays the server).
 
 ## Conventions
 - Arabic first, RTL default. Locale from the `NEXT_LOCALE` cookie (no URL prefix). Every string in

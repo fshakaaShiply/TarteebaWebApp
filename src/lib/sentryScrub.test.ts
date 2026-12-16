@@ -1,6 +1,7 @@
 // @vitest-environment node
 import type { ErrorEvent } from "@sentry/nextjs";
 import { describe, expect, it } from "vitest";
+import { loginUrl } from "./admin/session";
 import { scrubBreadcrumb, scrubEvent, scrubText, scrubValue, SENTRY_PRIVACY } from "./sentryScrub";
 
 // The same cases as the API's scrubber (TarteebaBackendApp tests/Feature/Logging/PiiScrubbingTest.php): one rule set.
@@ -54,6 +55,26 @@ describe("scrubText", () => {
     const started = performance.now();
     for (const piece of ["a", "ab.", "%40a", "1 ", "a@a.", "+9", "%2B"]) scrubText(`x@${piece.repeat(Math.floor(90_000 / piece.length))}`);
     expect(performance.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe("the address a visitor is sent back to after signing in", () => {
+  // What session.tsx does when a session ends: the list's address, with its search, goes into `next`.
+  const FROM_A_SEARCH = ["Layla Hassan", "O'Brien & Söhne", "+971501234567", "0559871234", "layla@example.com", "Villa 12, Al Wasl"].map((term) => {
+    const list = new URL(`https://web.test/admin/bookings?${new URLSearchParams({ search: term, page: "2" })}`);
+    return [term, `${list.pathname}${list.search}`] as const;
+  });
+
+  it.each(FROM_A_SEARCH)("hides the search for %s", (_term, list) => {
+    expect(scrubText(`https://web.test${loginUrl(list, "expired")}`)).toBe("https://web.test/admin/login?next=[filtered]&reason=expired");
+    expect(scrubText(`Failed to execute 'replaceState' on 'History': URL 'https://web.test${loginUrl(list)}' cannot be created.`)).toBe(
+      "Failed to execute 'replaceState' on 'History': URL 'https://web.test/admin/login?next=[filtered]' cannot be created.",
+    );
+    expect(scrubText(`/admin/two-factor?next=${encodeURIComponent(list)}`)).toBe("/admin/two-factor?next=[filtered]");
+  });
+
+  it("leaves words that only end in next", () => {
+    expect(scrubText("/admin/schedule?week_next=3 and next=up")).toBe("/admin/schedule?week_next=3 and next=up");
   });
 });
 
@@ -117,6 +138,55 @@ describe("breadcrumbs", () => {
   });
 });
 
+// The browser SDK writes an element as "[HTMLElement: <path>]" (its normalizeStringifyValue.js) wherever a value of an
+// event or a console line is one.
+describe("page elements among the values of an event", () => {
+  const ELEMENTS: [name: string, text: string, expected: string][] = [
+    ["a button with a name", '[HTMLElement: button#revbtn[aria-label="Open Layla Hassan"][title="Layla Hassan"]]', "[HTMLElement: button#revbtn]"],
+    ["a photo", '[HTMLElement: img[alt="Photo of Layla Hassan"]]', "[HTMLElement: img]"],
+    [
+      "a path, with the attributes that name nobody kept",
+      '[HTMLElement: tr#row-7[title="Layla"] > td.cell > button.icon[aria-label="Replace [VIP] "Layla" Hassan"][type="button"][name="open"][title="Layla"]]',
+      '[HTMLElement: tr#row-7 > td.cell > button.icon[type="button"][name="open"]]',
+    ],
+    ["words that look like the end of the attribute", '[HTMLElement: a[aria-label="Open "Layla"] Hassan (Villa 12)"][title="x"]]', "[HTMLElement: a]"],
+    ["a console line around it", 'no row for [HTMLElement: button[aria-label="Open Layla Hassan"]] in page 2', "no row for [HTMLElement: button] in page 2"],
+    ["two in one line", '[HTMLElement: a[title="Layla"]] [HTMLElement: b[title="Hassan"]]', "[HTMLElement: a] [HTMLElement: b]"],
+    ["a text the SDK cut", '[HTMLElement: a[aria-label="Layla Has...', "[HTMLElement: a"],
+  ];
+
+  it.each(ELEMENTS)("removes the words of %s", (_name, text, expected) => {
+    expect(scrubText(text)).toBe(expected);
+    expect(scrubText(expected)).toBe(expected);
+  });
+
+  it("reads a long line quickly", () => {
+    const started = performance.now();
+    scrubText(`[HTMLElement: ${'a[title="x" '.repeat(8_000)}`);
+    scrubText(`[HTMLElement: a${'[title="x"]'.repeat(8_000)}`);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it("removes them from a failed event listener, a promise rejected with an event and a console breadcrumb", () => {
+    const button = '[HTMLElement: button#revbtn[aria-label="Open Layla Hassan"][title="Layla Hassan"]]';
+    const clean = scrubEvent({
+      type: undefined,
+      extra: {
+        arguments: [{ type: "click", target: button, currentTarget: "[Document]", isTrusted: true }],
+        __serialized__: { type: "error", target: '[HTMLElement: img[alt="Photo of Layla Hassan"]]', currentTarget: '[HTMLElement: img[alt="Photo of Layla Hassan"]]' },
+      },
+      breadcrumbs: [{ category: "console", message: `clicked ${button}`, data: { arguments: ["clicked", button], logger: "console" } }],
+    });
+    expect(clean.extra).toEqual({
+      arguments: [{ type: "click", target: "[HTMLElement: button#revbtn]", currentTarget: "[Document]", isTrusted: true }],
+      __serialized__: { type: "error", target: "[HTMLElement: img]", currentTarget: "[HTMLElement: img]" },
+    });
+    expect(clean.breadcrumbs).toEqual([
+      { category: "console", message: "clicked [HTMLElement: button#revbtn]", data: { arguments: ["clicked", "[HTMLElement: button#revbtn]"], logger: "console" } },
+    ]);
+  });
+});
+
 describe("events", () => {
   function event(): ErrorEvent {
     return {
@@ -170,6 +240,18 @@ describe("events", () => {
     for (const secret of ["971501234567", "971559876543", "laila", "198.51.100.23", "sessioncookie123", "xsrfcookie456", "abc123", "AbCdEf", "0f1e2d3c", "AKIA"]) {
       expect(text.toLowerCase()).not.toContain(secret.toLowerCase());
     }
+  });
+
+  it("keeps only the path of a frame's file, which can be the page's own address", () => {
+    const page = `app://${loginUrl("/admin/bookings?search=Layla+Hassan", "expired")}`;
+    const frames = [{ filename: page, abs_path: page }, { filename: "https://web.test/privacy-export#Layla" }, { filename: "app:///_next/static/chunks/a.js?v=1", lineno: 3 }];
+    const clean = scrubEvent({ type: undefined, exception: { values: [{ type: "Error", value: "x", stacktrace: { frames } }] }, threads: { values: [{ stacktrace: { frames: [{ filename: page }] } }] } });
+    expect(clean.exception?.values?.[0]?.stacktrace?.frames).toEqual([
+      { filename: "app:///admin/login", abs_path: "app:///admin/login" },
+      { filename: "https://web.test/privacy-export" },
+      { filename: "app:///_next/static/chunks/a.js", lineno: 3 },
+    ]);
+    expect(clean.threads?.values?.[0]?.stacktrace?.frames).toEqual([{ filename: "app:///admin/login" }]);
   });
 
   it("keeps what a developer needs", () => {
