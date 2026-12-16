@@ -25,6 +25,8 @@ export const CODE_MESSAGES: Readonly<Record<string, string>> = {
   INVALID_CREDENTIALS: "invalidCredentials",
   INVALID_PASSWORD: "invalidPassword",
   TWO_FACTOR_INVALID: "twoFactorInvalid",
+  // The re-entry of A13 (P6-X35): the actor has two-factor on and sent no code.
+  TWO_FACTOR_REQUIRED: "twoFactorRequired",
   TWO_FACTOR_REQUIRED_FOR_ROLE: "twoFactorRequiredForRole",
   TWO_FACTOR_ALREADY_ENABLED: "twoFactorAlreadyEnabled",
   TWO_FACTOR_NOT_STARTED: "twoFactorNotStarted",

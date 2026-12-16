@@ -5,11 +5,12 @@ import type { ReactElement, ReactNode } from "react";
 import { ToastProvider } from "@/components/admin";
 import { hasAnyPermission } from "@/lib/admin/nav";
 import { AdminSessionProvider, type AdminSession } from "@/lib/admin/session";
+import type { StaffMe } from "@/lib/admin/types";
 import ar from "@/messages/ar.json";
 import en from "@/messages/en.json";
 
 /** A signed-in staff session holding `permissions` (for screens behind RequirePermission). */
-export function testSession(permissions: readonly string[]): AdminSession {
+export function testSession(permissions: readonly string[], me: Partial<StaffMe> = {}): AdminSession {
   return {
     me: {
       id: 1,
@@ -20,6 +21,7 @@ export function testSession(permissions: readonly string[]): AdminSession {
       permissions: [...permissions],
       two_factor_enabled: true,
       two_factor_setup_required: false,
+      ...me,
     },
     can: (permission) => permissions.includes(permission),
     canAny: (wanted) => hasAnyPermission([...permissions], wanted),
@@ -34,13 +36,13 @@ export function testSession(permissions: readonly string[]): AdminSession {
  */
 export function renderWithProviders(
   ui: ReactElement,
-  { locale = "en", permissions, ...options }: { locale?: "ar" | "en"; permissions?: readonly string[] } & RenderOptions = {},
+  { locale = "en", permissions, me, ...options }: { locale?: "ar" | "en"; permissions?: readonly string[]; /** Overrides of the signed-in person (e.g. two-factor off). */ me?: Partial<StaffMe> } & RenderOptions = {},
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   function Wrapper({ children }: { children: ReactNode }) {
-    const content = permissions ? <AdminSessionProvider session={testSession(permissions)}>{children}</AdminSessionProvider> : children;
+    const content = permissions ? <AdminSessionProvider session={testSession(permissions, me)}>{children}</AdminSessionProvider> : children;
     return (
       <NextIntlClientProvider locale={locale} messages={locale === "ar" ? ar : en} timeZone="Asia/Dubai">
         <QueryClientProvider client={queryClient}>

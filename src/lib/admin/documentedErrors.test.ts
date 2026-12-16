@@ -9,6 +9,7 @@ import { CODE_MESSAGES } from "./errors";
 import { FINANCE_ERROR_CODES } from "./finance/errors";
 import { LEGAL_ERROR_CODES } from "./legal/errors";
 import { QUALITY_ERROR_CODES } from "./quality/errors";
+import { USERS_ERROR_CODES } from "./users/errors";
 import { WAITLIST_ERROR_CODES, WORKFORCE_ERROR_CODES } from "./workforce/errors";
 
 /*
@@ -49,6 +50,8 @@ const SCREENS: { name: string; prefixes: string[]; own: readonly string[]; ownNa
   { name: "A10 quality", prefixes: ["admin.quality."], own: QUALITY_ERROR_CODES, ownNamespace: "admin.quality.errors" },
   // P6 (A6): the audit log's three reads. AUDIT_PERIOD_TOO_LONG reads as the API's own sentence, with ours when it has none.
   { name: "A13 audit log", prefixes: ["admin.audit."], own: AUDIT_ERROR_CODES, ownNamespace: "admin.audit.errors" },
+  // P6 (A5): staff users, roles and permissions of API slice A2. The re-entry codes are worded at their field (admin.errors.*).
+  { name: "A13 users and roles", prefixes: ["admin.identity.staff-users.", "admin.identity.roles.", "admin.identity.permissions."], own: USERS_ERROR_CODES, ownNamespace: "admin.users.errors" },
   { name: "A11 settings", prefixes: ["admin.settings.update"], own: [], ownNamespace: "admin.errors" },
   { name: "A03 reschedule", prefixes: ["admin.booking.bookings.reschedule"], own: [], ownNamespace: "admin.errors" },
 ];
@@ -65,6 +68,8 @@ const OWN_COMPONENT: Record<string, string> = {
   // The manual booking's phone lookup (GET /admin/customers/lookup) words the countries served itself.
   PHONE_COUNTRY_NOT_SUPPORTED: "admin.manual.phoneCountry",
   RATE_LIMITED: "admin.errors.rateLimited",
+  // The re-entry dialog words a locked account at its password field (admin.errors.accountLocked, with the minutes).
+  ACCOUNT_LOCKED: "admin.errors.accountLocked",
   // POST /admin/exports for the audit log (a text search over 31 days): the API's own sentence, ours when it has none (useExport).
   AUDIT_PERIOD_TOO_LONG: "admin.audit.errors.AUDIT_PERIOD_TOO_LONG_plain",
 };

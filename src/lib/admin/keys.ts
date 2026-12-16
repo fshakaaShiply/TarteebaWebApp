@@ -1,7 +1,7 @@
 // React Query keys for the admin panel. Everything starts with "admin" so the whole area can be invalidated
 // (e.g. after a language switch, since the API localizes labels) or cleared on sign-out in one call.
 
-export type StaffUserFilters = { search: string; role: string; status: string; page: number; perPage: number };
+export type StaffUserFilters = { search: string; role: string; status: string; twoFactor: string; page: number; perPage: number };
 
 /** A11 list filters; empty strings mean "no filter". */
 export type CatalogListFilters = {

@@ -4415,11 +4415,30 @@ export interface paths {
         };
         get: operations["admin.identity.roles.index"];
         put?: never;
-        post?: never;
+        /** POST /admin/roles → 201 */
+        post: operations["admin.identity.roles.store"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/roles/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** DELETE /admin/roles/{name} (If-Match) → 204 */
+        delete: operations["admin.identity.roles.destroy"];
+        options?: never;
+        head?: never;
+        /** PATCH /admin/roles/{name} (If-Match) */
+        patch: operations["admin.identity.roles.update"];
         trace?: never;
     };
     "/v1/admin/roles/{name}/permissions": {
@@ -4430,6 +4449,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** PUT /admin/roles/{name}/permissions (If-Match) */
         put: operations["admin.identity.roles.permissions"];
         post?: never;
         delete?: never;
@@ -4912,6 +4932,7 @@ export interface paths {
         };
         get: operations["admin.identity.staff-users.index"];
         put?: never;
+        /** POST /admin/staff-users → 201 */
         post: operations["admin.identity.staff-users.store"];
         delete?: never;
         options?: never;
@@ -4932,6 +4953,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** PATCH /admin/staff-users/{staffUser} (If-Match) */
         patch: operations["admin.identity.staff-users.update"];
         trace?: never;
     };
@@ -4944,6 +4966,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** POST /admin/staff-users/{staffUser}/suspend */
         post: operations["admin.identity.staff-users.suspend"];
         delete?: never;
         options?: never;
@@ -4975,8 +4998,94 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** PUT /admin/staff-users/{staffUser}/roles (If-Match) */
         put: operations["admin.identity.staff-users.roles"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/staff-users/{staffUser}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** PUT /admin/staff-users/{staffUser}/permissions (If-Match): the permissions the person holds on top of their roles */
+        put: operations["admin.identity.staff-users.permissions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/staff-users/{staffUser}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /admin/staff-users/{staffUser}/invitation → 202: the mail is queued */
+        post: operations["admin.identity.staff-users.invitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/staff-users/{staffUser}/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /admin/staff-users/{staffUser}/password-reset: the password stops working at once; a link to a new one is mailed */
+        post: operations["admin.identity.staff-users.password-reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/staff-users/{staffUser}/two-factor/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /admin/staff-users/{staffUser}/two-factor/reset */
+        post: operations["admin.identity.staff-users.two-factor-reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/staff-users/{staffUser}/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /admin/staff-users/{staffUser}/sign-out: every admin web session and every driver-app token ends */
+        post: operations["admin.identity.staff-users.sign-out"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12565,9 +12674,27 @@ export interface components {
         RoleResource: {
             name: string;
             label: string;
+            labels: {
+                ar: string;
+                en: string;
+            };
+            description: {
+                ar: string | null;
+                en: string | null;
+            } | null;
             is_system: boolean;
-            permissions: unknown[];
-            users_count?: number;
+            /** @description Seeded: never renamed or deleted. Immutable: its permissions cannot change either. */
+            is_seeded: boolean;
+            is_immutable: boolean;
+            /** @description Staff notifications go to the seeded roles only (DECISION P6-A23). */
+            receives_notifications: boolean;
+            requires_two_factor: boolean;
+            /** @description A to Z */
+            permissions: string[];
+            /** @description Everyone who holds it, suspended people included (they keep it from being deleted), and the active ones. */
+            users_count: number;
+            active_users_count: number;
+            version: number;
         };
         /**
          * SendOtpRequest
@@ -12928,6 +13055,13 @@ export interface components {
                 ];
             }[];
             permissions: unknown[];
+            /**
+             * @description The admin client warns before this idle sign-out (WCAG 2.2.1, P6-U17). Always in [5, 240] (the setting's
+             *     range): it cannot be switched off, so the clamp only guards a value written outside the API.
+             */
+            session: {
+                idle_timeout_minutes: number;
+            };
             two_factor_enabled: boolean;
             /** @description A role in Settings auth.two_factor_required_roles: two-factor cannot be turned off. */
             two_factor_required: boolean;
@@ -13002,6 +13136,15 @@ export interface components {
         StaffRenewRequest: {
             expected_amount_fils: number;
         };
+        /**
+         * StaffSecurityActionRequest
+         * @description POST /admin/staff-users/{id}/password-reset and /two-factor/reset (A13): a reason and the acting admin's re-entry.
+         */
+        StaffSecurityActionRequest: {
+            reason: string;
+            current_password?: string | null;
+            two_factor_code?: string | null;
+        };
         /** StaffUserResource */
         StaffUserResource: {
             id: number;
@@ -13010,23 +13153,48 @@ export interface components {
             phone: string | null;
             locale: string;
             status: string;
-            roles: {
-                relations: [
-                    "roles"
-                ];
-            }[];
+            /** @description the roles' names, A to Z */
+            roles: string[];
+            /** @description the same roles as people read them, in the request's language */
+            role_labels: string[];
+            /** @description permissions this person holds on top of their roles */
+            direct_permissions: string[];
             two_factor_enabled: boolean;
+            /** @description Required and not enabled: the next admin request answers 403 TWO_FACTOR_SETUP_REQUIRED. */
+            two_factor_required: boolean;
             locked_until: string | null;
             last_login_at: string | null;
+            invitation_pending: boolean;
+            invited_at: string | null;
+            password_set_at: string | null;
+            /** @description An administrator reset the password and the person has not chosen a new one yet. */
+            password_reset_pending: boolean;
             created_at: string | null;
             version: number;
+            is_self: boolean;
+            can: {
+                edit: boolean;
+                suspend: boolean;
+                activate: boolean;
+                /**
+                 * @description Roles can always be added; what may not be taken away (one's own system_admin, the last one) is refused
+                 *     when it is tried.
+                 */
+                change_roles: boolean;
+                change_permissions: boolean;
+                resend_invitation: boolean;
+                reset_password: boolean;
+                reset_two_factor: boolean;
+                sign_out: boolean;
+            };
         };
         /**
          * StaffUserStatusRequest
-         * @description POST /admin/staff-users/{id}/suspend (reason required) and /activate (reason optional).
+         * @description POST /admin/staff-users/{id}/suspend (reason required, `version` optional), /activate and /sign-out (reason optional).
          */
         StaffUserStatusRequest: {
             reason?: string | null;
+            version?: number;
         };
         /**
          * StartCheckoutRequest
@@ -13126,6 +13294,24 @@ export interface components {
             reason?: string | null;
         };
         /**
+         * StoreRoleRequest
+         * @description POST /admin/roles (A13): a label in both languages, an optional description, and the permissions, or `copy_from` (a
+         *     role's name) to start from another role's. Whether a label is free is checked by CreateRole under its lock.
+         */
+        StoreRoleRequest: {
+            labels: {
+                ar: string;
+                en: string;
+            };
+            description?: {
+                ar?: string | null;
+                en?: string | null;
+            };
+            /** @description May be empty, but not forgotten: without copy_from a role with no permissions has to be meant. */
+            permissions?: ("bookings.view" | "bookings.create_manual" | "bookings.confirm" | "bookings.reject" | "bookings.propose_alternative" | "bookings.reschedule" | "bookings.cancel" | "assignments.manage" | "capacity.override" | "schedule.view" | "waitlist.manage" | "workers.view" | "workers.manage" | "workers.documents" | "leave.manage" | "attendance.manage" | "incentives.approve" | "incentives.view" | "fleet.manage" | "trips.manage" | "customers.view" | "customers.notes" | "customers.block" | "customers.privacy_requests" | "subscriptions.view" | "subscriptions.manage" | "payments.view" | "refunds.create" | "invoices.manage" | "reconciliation.run" | "complaints.manage" | "compensation.approve" | "catalog.manage" | "settings.manage" | "reports.view.operations" | "reports.view.finance" | "reports.view.staff" | "reports.export" | "users.manage" | "audit.view" | "trips.own")[];
+            copy_from?: string | null;
+        };
+        /**
          * StoreRoundRequest
          * @description POST /admin/rounds (A06, manual round): date, slot, kind, van, optional driver and zone, optional departure (an
          *     ISO-8601 instant with its offset, like every API instant, spec §4.1) and the visits in driving order.
@@ -13157,7 +13343,7 @@ export interface components {
         };
         /**
          * StoreStaffUserRequest
-         * @description POST /admin/staff-users (A13).
+         * @description POST /admin/staff-users (A13); with the acting admin's re-entry for an account that needs it (CreateStaffUser).
          */
         StoreStaffUserRequest: {
             name: string;
@@ -13167,6 +13353,8 @@ export interface components {
             /** @enum {string} */
             locale?: "ar" | "en";
             roles: string[];
+            current_password?: string | null;
+            two_factor_code?: string | null;
         };
         /**
          * StoreSubZoneRequest
@@ -13693,12 +13881,26 @@ export interface components {
             version?: number;
         };
         /**
+         * SyncStaffUserPermissionsRequest
+         * @description PUT /admin/staff-users/{id}/permissions (A13): the person's extra permissions; the same body as a role's.
+         */
+        SyncStaffUserPermissionsRequest: {
+            permissions: ("bookings.view" | "bookings.create_manual" | "bookings.confirm" | "bookings.reject" | "bookings.propose_alternative" | "bookings.reschedule" | "bookings.cancel" | "assignments.manage" | "capacity.override" | "schedule.view" | "waitlist.manage" | "workers.view" | "workers.manage" | "workers.documents" | "leave.manage" | "attendance.manage" | "incentives.approve" | "incentives.view" | "fleet.manage" | "trips.manage" | "customers.view" | "customers.notes" | "customers.block" | "customers.privacy_requests" | "subscriptions.view" | "subscriptions.manage" | "payments.view" | "refunds.create" | "invoices.manage" | "reconciliation.run" | "complaints.manage" | "compensation.approve" | "catalog.manage" | "settings.manage" | "reports.view.operations" | "reports.view.finance" | "reports.view.staff" | "reports.export" | "users.manage" | "audit.view" | "trips.own")[];
+            version?: number;
+            reason?: string | null;
+            current_password?: string | null;
+            two_factor_code?: string | null;
+        };
+        /**
          * SyncStaffUserRolesRequest
-         * @description PUT /admin/staff-users/{id}/roles (A13).
+         * @description PUT /admin/staff-users/{id}/roles (A13); with the acting admin's re-entry when `system_admin` is added.
          */
         SyncStaffUserRolesRequest: {
             roles: string[];
             version?: number;
+            reason?: string | null;
+            current_password?: string | null;
+            two_factor_code?: string | null;
         };
         /**
          * TwoFactorCodeRequest
@@ -13842,10 +14044,30 @@ export interface components {
         };
         /**
          * UpdateRolePermissionsRequest
-         * @description PUT /admin/roles/{name}/permissions (A13).
+         * @description PUT /admin/roles/{name}/permissions (A13); send the loaded version as If-Match or `version`. The acting admin confirms
+         *     it is them when the list adds a permission that makes two-factor required (DECISION A2-19, ReadsStaffReentry).
          */
         UpdateRolePermissionsRequest: {
-            permissions: string[];
+            permissions: ("bookings.view" | "bookings.create_manual" | "bookings.confirm" | "bookings.reject" | "bookings.propose_alternative" | "bookings.reschedule" | "bookings.cancel" | "assignments.manage" | "capacity.override" | "schedule.view" | "waitlist.manage" | "workers.view" | "workers.manage" | "workers.documents" | "leave.manage" | "attendance.manage" | "incentives.approve" | "incentives.view" | "fleet.manage" | "trips.manage" | "customers.view" | "customers.notes" | "customers.block" | "customers.privacy_requests" | "subscriptions.view" | "subscriptions.manage" | "payments.view" | "refunds.create" | "invoices.manage" | "reconciliation.run" | "complaints.manage" | "compensation.approve" | "catalog.manage" | "settings.manage" | "reports.view.operations" | "reports.view.finance" | "reports.view.staff" | "reports.export" | "users.manage" | "audit.view" | "trips.own")[];
+            version?: number;
+            reason?: string | null;
+            current_password?: string | null;
+            two_factor_code?: string | null;
+        };
+        /**
+         * UpdateRoleRequest
+         * @description PATCH /admin/roles/{name} (A13): both labels, the description (null clears it), or both; If-Match or `version`.
+         */
+        UpdateRoleRequest: {
+            labels?: {
+                ar?: string;
+                en?: string;
+            };
+            description?: {
+                ar?: string | null;
+                en?: string | null;
+            };
+            version?: number;
         };
         /**
          * UpdateRoundRequest
@@ -13890,14 +14112,19 @@ export interface components {
         };
         /**
          * UpdateStaffUserRequest
-         * @description PATCH /admin/staff-users/{id} (A13); send the loaded version as If-Match or `version`.
+         * @description PATCH /admin/staff-users/{id} (A13); send the loaded version as If-Match or `version`. A changed `email` also needs the
+         *     acting admin's re-entry (P6-X35).
          */
         UpdateStaffUserRequest: {
             name?: string;
+            /** Format: email */
+            email?: string;
             phone?: string | null;
             /** @enum {string} */
             locale?: "ar" | "en";
             version?: number;
+            current_password?: string | null;
+            two_factor_code?: string | null;
         };
         /**
          * UpdateSubZoneRequest
@@ -16103,8 +16330,90 @@ export interface operations {
                     };
                 };
             };
+            /** @description `SESSION_UNAVAILABLE`: the request does not come from the admin web. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "SESSION_UNAVAILABLE";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
             401: components["responses"]["AdminSessionExpired"];
-            422: components["responses"]["ValidationException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `INVALID_CREDENTIALS`
+             *
+             *     `TWO_FACTOR_REQUIRED`: the password is right and the account has two-factor on: send `code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_CREDENTIALS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
             429: components["responses"]["ThrottleRequestsException"];
             500: components["responses"]["ServerError"];
             503: components["responses"]["ServiceMisconfigured"];
@@ -16152,8 +16461,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /** @constant */
-                            message: "إذا كان هناك حساب مرتبط بهذا البريد الإلكتروني، فقد أرسلنا إليه رابطًا لإعادة تعيين كلمة المرور.";
+                            message: string;
                         };
                     };
                 };
@@ -16185,14 +16493,43 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /** @constant */
-                            message: "أُعيد تعيين كلمة المرور. يمكنك تسجيل الدخول الآن.";
+                            message: string;
                         };
                     };
                 };
             };
             401: components["responses"]["AdminSessionExpired"];
-            422: components["responses"]["ValidationException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `RESET_TOKEN_INVALID`: the link was used, replaced, has expired, or belongs to another address.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RESET_TOKEN_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
             429: components["responses"]["ThrottleRequestsException"];
             500: components["responses"]["ServerError"];
             503: components["responses"]["ServiceMisconfigured"];
@@ -16219,12 +16556,78 @@ export interface operations {
                     "application/json": {
                         data: {
                             token: string;
-                            user: unknown[];
+                            user: components["schemas"]["App.Modules.Identity.Http.Resources.DriverResource"];
                         };
                     };
                 };
             };
-            422: components["responses"]["ValidationException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `INVALID_CREDENTIALS`
+             *
+             *     `TWO_FACTOR_REQUIRED`: the password is right and the account has two-factor on: send `code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_CREDENTIALS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
             429: components["responses"]["ThrottleRequestsException"];
             500: components["responses"]["ServerError"];
             503: components["responses"]["ServiceMisconfigured"];
@@ -31213,6 +31616,8 @@ export interface operations {
                             name: string;
                             group: string;
                             label: string;
+                            reserved_for: string[];
+                            sensitive: boolean;
                         }[];
                     };
                 };
@@ -36156,6 +36561,256 @@ export interface operations {
             503: components["responses"]["ServiceMisconfigured"];
         };
     };
+    "admin.identity.roles.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description `RoleResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["RoleResource"];
+                        meta: {
+                            two_factor_now_required: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `PERMISSION_RESERVED`: the request, or the role it copies, names a permission only other roles may hold.
+             *
+             *     `ROLES_LIMIT_REACHED`: there are as many custom roles as config identity.roles.max_custom allows.
+             *
+             *     `ROLE_NOT_FOUND`: `copy_from` names no role.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PERMISSION_RESERVED";
+                            message: string;
+                            details: {
+                                permissions: string[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ROLES_LIMIT_REACHED";
+                            message: string;
+                            details: {
+                                max: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ROLE_NOT_FOUND";
+                            message: string;
+                            details: {
+                                roles: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.identity.roles.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `ROLE_IN_USE`: people hold it, suspended ones included, or a setting names it.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ROLE_IN_USE";
+                            message: string;
+                            details: {
+                                users_count: number;
+                                settings: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description `ROLE_SEEDED`: one of the six built-in roles. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ROLE_SEEDED";
+                            message: string;
+                            details: {
+                                role: string;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.identity.roles.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UpdateRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description `RoleResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["RoleResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `ROLE_SEEDED`: one of the six built-in roles.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ROLE_SEEDED";
+                            message: string;
+                            details: {
+                                role: string;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
     "admin.identity.roles.permissions": {
         parameters: {
             query?: never;
@@ -36179,13 +36834,122 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["RoleResource"];
+                        meta: {
+                            two_factor_now_required: boolean;
+                        };
                     };
                 };
             };
             401: components["responses"]["AdminUnauthenticated"];
             403: components["responses"]["AdminForbidden"];
             404: components["responses"]["NotFoundHttpException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `ROLE_IMMUTABLE`: the system administrator or the driver role.
+             *
+             *     `PERMISSION_RESERVED`: the request names a permission only other roles may hold.
+             *
+             *     `INVALID_PASSWORD`: a permission that requires two-factor is added and `current_password` is missing or wrong.
+             *
+             *     `TWO_FACTOR_REQUIRED`: a permission that requires two-factor is added and the acting admin has two-factor on: send `two_factor_code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ROLE_IMMUTABLE";
+                            message: string;
+                            details: {
+                                role: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PERMISSION_RESERVED";
+                            message: string;
+                            details: {
+                                permissions: string[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_PASSWORD";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes from the acting admin. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
             429: components["responses"]["ThrottleRequestsException"];
             500: components["responses"]["ServerError"];
             503: components["responses"]["ServiceMisconfigured"];
@@ -40043,7 +40807,8 @@ export interface operations {
         parameters: {
             query?: {
                 role?: string | null;
-                status?: "active" | "suspended" | null;
+                status?: "active" | "suspended" | "locked" | "invited" | null;
+                two_factor?: "on" | "off" | "setup_required" | null;
                 search?: string | null;
                 page?: number | null;
                 per_page?: number | null;
@@ -40060,7 +40825,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown[];
+                        data: components["schemas"]["StaffUserResource"][];
                         meta: {
                             current_page: number;
                             per_page: number;
@@ -40099,12 +40864,92 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["StaffUserResource"];
+                        meta: {
+                            two_factor_now_required: boolean;
+                        };
                     };
                 };
             };
             401: components["responses"]["AdminUnauthenticated"];
             403: components["responses"]["AdminForbidden"];
-            422: components["responses"]["ValidationException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `ROLE_NOT_FOUND`: a role was deleted while the request was under way.
+             *
+             *     `INVALID_PASSWORD`: a role is system_admin or makes two-factor required, and `current_password` is missing or wrong.
+             *
+             *     `TWO_FACTOR_REQUIRED`: as above, and the acting admin has two-factor on: send `two_factor_code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ROLE_NOT_FOUND";
+                            message: string;
+                            details: {
+                                roles: string[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_PASSWORD";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes from the acting admin. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
             429: components["responses"]["ThrottleRequestsException"];
             500: components["responses"]["ServerError"];
             503: components["responses"]["ServiceMisconfigured"];
@@ -40171,7 +41016,91 @@ export interface operations {
             401: components["responses"]["AdminUnauthenticated"];
             403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `INVALID_PASSWORD`: `email` changes and `current_password` is missing or wrong.
+             *
+             *     `TWO_FACTOR_REQUIRED`: `email` changes and the acting admin has two-factor on: send `two_factor_code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_PASSWORD";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes from the acting admin. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
             429: components["responses"]["ThrottleRequestsException"];
             500: components["responses"]["ServerError"];
             503: components["responses"]["ServiceMisconfigured"];
@@ -40207,7 +41136,64 @@ export interface operations {
             401: components["responses"]["AdminUnauthenticated"];
             403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `CANNOT_SUSPEND_SELF`
+             *
+             *     `LAST_SYSTEM_ADMIN`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CANNOT_SUSPEND_SELF";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "LAST_SYSTEM_ADMIN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
             429: components["responses"]["ThrottleRequestsException"];
             500: components["responses"]["ServerError"];
             503: components["responses"]["ServiceMisconfigured"];
@@ -40279,7 +41265,655 @@ export interface operations {
             401: components["responses"]["AdminUnauthenticated"];
             403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `CANNOT_REMOVE_OWN_ADMIN`
+             *
+             *     `LAST_SYSTEM_ADMIN`
+             *
+             *     `ROLE_NOT_FOUND`: a role was deleted while the request was under way.
+             *
+             *     `INVALID_PASSWORD`: a role that requires two-factor (`system_admin` among them) is added and `current_password` is missing or wrong.
+             *
+             *     `TWO_FACTOR_REQUIRED`: a role that requires two-factor (`system_admin` among them) is added and the acting admin has two-factor on: send `two_factor_code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CANNOT_REMOVE_OWN_ADMIN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "LAST_SYSTEM_ADMIN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ROLE_NOT_FOUND";
+                            message: string;
+                            details: {
+                                roles: string[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_PASSWORD";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes from the acting admin. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.identity.staff-users.permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The staff user ID */
+                staffUser: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncStaffUserPermissionsRequest"];
+            };
+        };
+        responses: {
+            /** @description `StaffUserResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["StaffUserResource"];
+                        meta: {
+                            two_factor_now_required: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `PERMISSION_RESERVED`: the request names a permission only some roles may hold.
+             *
+             *     `CANNOT_TARGET_SELF`
+             *
+             *     `INVALID_PASSWORD`: a permission that requires two-factor is added and `current_password` is missing or wrong.
+             *
+             *     `TWO_FACTOR_REQUIRED`: a permission that requires two-factor is added and the acting admin has two-factor on: send `two_factor_code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PERMISSION_RESERVED";
+                            message: string;
+                            details: {
+                                permissions: string[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CANNOT_TARGET_SELF";
+                            message: string;
+                            details: {
+                                action: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_PASSWORD";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes from the acting admin. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.identity.staff-users.invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The staff user ID */
+                staffUser: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `StaffUserResource` */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["StaffUserResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["ModelNotFoundException"];
+            /**
+             * @description `INVITATION_NOT_PENDING`: the person has chosen a password already.
+             *
+             *     `STAFF_USER_SUSPENDED`
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVITATION_NOT_PENDING";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "STAFF_USER_SUSPENDED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.identity.staff-users.password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The staff user ID */
+                staffUser: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffSecurityActionRequest"];
+            };
+        };
+        responses: {
+            /** @description `StaffUserResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["StaffUserResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["ModelNotFoundException"];
+            /**
+             * @description `INVITATION_PENDING`: there is no password to reset yet: send the invitation again.
+             *
+             *     `STAFF_USER_SUSPENDED`
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVITATION_PENDING";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "STAFF_USER_SUSPENDED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `CANNOT_TARGET_SELF`
+             *
+             *     `INVALID_PASSWORD`: `current_password` is missing or wrong.
+             *
+             *     `TWO_FACTOR_REQUIRED`: the acting admin has two-factor on: send `two_factor_code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CANNOT_TARGET_SELF";
+                            message: string;
+                            details: {
+                                action: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_PASSWORD";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes from the acting admin. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.identity.staff-users.two-factor-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The staff user ID */
+                staffUser: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffSecurityActionRequest"];
+            };
+        };
+        responses: {
+            /** @description `StaffUserResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["StaffUserResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["ModelNotFoundException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `TWO_FACTOR_NOT_ENABLED`
+             *
+             *     `CANNOT_TARGET_SELF`
+             *
+             *     `INVALID_PASSWORD`: `current_password` is missing or wrong.
+             *
+             *     `TWO_FACTOR_REQUIRED`: the acting admin has two-factor on: send `two_factor_code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_NOT_ENABLED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CANNOT_TARGET_SELF";
+                            message: string;
+                            details: {
+                                action: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_PASSWORD";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes from the acting admin. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.identity.staff-users.sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The staff user ID */
+                staffUser: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StaffUserStatusRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            tokens_revoked: number;
+                            sessions_revoked: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["ModelNotFoundException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `CANNOT_TARGET_SELF`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CANNOT_TARGET_SELF";
+                            message: string;
+                            details: {
+                                action: string;
+                            };
+                        };
+                    };
+                };
+            };
             429: components["responses"]["ThrottleRequestsException"];
             500: components["responses"]["ServerError"];
             503: components["responses"]["ServiceMisconfigured"];

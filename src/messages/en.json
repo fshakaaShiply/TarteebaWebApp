@@ -320,7 +320,8 @@
       "emailMissing": "This customer has no email address on their profile, so the invoice can't be emailed.",
       "invoicePdfUnavailable": "The PDF isn't available right now. Try again in a few minutes.",
       "billingDocumentRefused": "This document still can't be issued: the records don't support it yet. Check the reasons, correct the records, then try again.",
-      "idempotencyKeyRequired": "This request was sent without its safety key. Reload the page and try again."
+      "idempotencyKeyRequired": "This request was sent without its safety key. Reload the page and try again.",
+      "twoFactorRequired": "Enter the six-digit code from your authenticator app."
     },
     "login": {
       "brandSuffix": "Operations",
@@ -1319,12 +1320,20 @@
         "role": "Role",
         "allRoles": "All roles",
         "status": "Status",
-        "allStatuses": "All statuses"
+        "allStatuses": "All statuses",
+        "twoFactor": "Two-factor",
+        "anyTwoFactor": "Any",
+        "twoFactorOptions": {
+          "on": "On",
+          "off": "Off",
+          "setup_required": "Required, not set up"
+        }
       },
       "status": {
         "active": "Active",
         "suspended": "Suspended",
-        "locked": "Locked"
+        "locked": "Locked",
+        "invited": "Invitation pending"
       },
       "columns": {
         "name": "Name",
@@ -1360,7 +1369,8 @@
         "localeInvalid": "Choose a language.",
         "roles": "Roles",
         "rolesHint": "A user can have more than one role.",
-        "rolesRequired": "Choose at least one role."
+        "rolesRequired": "Choose at least one role.",
+        "emailHint": "Changing the address asks for your password and signs the person out."
       },
       "locales": {
         "ar": "Arabic",
@@ -1369,9 +1379,12 @@
       "createdAt": "Added",
       "lockedUntil": "Locked until",
       "stale": {
-        "title": "This user was changed",
-        "body": "Someone else saved changes to this user. Reload to see the latest details, then try again.",
-        "reload": "Reload"
+        "reload": "Reload",
+        "userTitle": "This user was changed",
+        "userBody": "Someone else saved changes to this user. Reload to see the latest details, then try again.",
+        "roleTitle": "This role was changed",
+        "roleBody": "Someone else saved changes to this role, so nothing was saved. Reloading shows the current role and drops the change you were making.",
+        "reloaded": "The latest version is loaded. Your unsaved change was dropped."
       },
       "detailsTitle": "Details",
       "detailsSaved": "Details saved.",
@@ -1403,7 +1416,6 @@
       "reasonLength": "Keep the reason under 500 characters.",
       "suspended": "User suspended.",
       "activated": "Access restored.",
-      "rolesReadOnly": "Permissions per role are shown for reference. Assign roles to users from the Users tab.",
       "rolesCaption": "Permissions granted to each role",
       "permission": "Permission",
       "usersCount": "{count, plural, one {# user} other {# users}}",
@@ -1433,6 +1445,162 @@
         "reports": "Reports",
         "users": "Users",
         "audit": "Audit log"
+      },
+      "twoFactorRequired": "Required, not set up",
+      "invitationPending": "Invitation pending",
+      "invitedAt": "Invitation sent",
+      "drawerLoading": "Loading user",
+      "rolesIntro": "Each column is a role and each row a permission. Open a role to change its name or its permissions, or add a new role.",
+      "errors": {
+        "CANNOT_TARGET_SELF": "This can't be done to your own account.",
+        "PERMISSION_RESERVED": "One of these permissions is reserved for another role and can't be given here.",
+        "ROLE_NOT_FOUND": "One of the roles no longer exists. Reload the page.",
+        "ROLES_LIMIT_REACHED": "The limit of {max, plural, one {# custom role} other {# custom roles}} has been reached. Delete one first.",
+        "ROLE_SEEDED": "This is a built-in role. It can't be renamed or deleted.",
+        "ROLE_IN_USE": "{count, plural, one {# person holds} other {# people hold}} this role. Move them to another role first.",
+        "ROLE_IN_USE_SETTING": "A setting still names this role (roles that must use two-factor). Remove it there first.",
+        "ROLE_IN_USE_BOTH": "{count, plural, one {# person holds} other {# people hold}} this role, and a setting still names it (roles that must use two-factor). Move the people and remove it from the setting first.",
+        "INVITATION_NOT_PENDING": "This person has already chosen a password, so there is no invitation to send.",
+        "INVITATION_PENDING": "This person has not chosen a password yet. Send the invitation again instead.",
+        "STAFF_USER_SUSPENDED": "This account is suspended. Reactivate it first."
+      },
+      "reentry": {
+        "legend": "Confirm it is you",
+        "why": "This change can take an account over, so we ask for your own password again.",
+        "password": "Your current password",
+        "passwordRequired": "Enter your current password.",
+        "code": "Verification code",
+        "codeHint": "The six digits shown in your authenticator app. Each code works once.",
+        "codeRequired": "Enter the six-digit code.",
+        "inviteTitle": "Confirm it is you to invite this person",
+        "inviteBody": "A role with administrator rights, or one that needs two-factor, asks for your password before the invitation is sent.",
+        "emailTitle": "Change the e-mail address of {name}?",
+        "emailBody": "The old address is told, the person is signed out, and a person who has not accepted the invitation needs a new one.",
+        "rolesTitle": "Confirm it is you to change the roles of {name}",
+        "rolesBody": "These roles give rights that need your password."
+      },
+      "twoFactorNow": {
+        "title": "Two-step verification is now required",
+        "role": "People with this role will be asked to turn on two-step verification at their next action.",
+        "person": "This person will be asked to turn on two-step verification at their next action.",
+        "dismiss": "Dismiss"
+      },
+      "security": {
+        "title": "Security",
+        "twoFactor": "Two-factor",
+        "twoFactorRequiredBody": "Their role or permissions require two-factor. They will be asked to set it up at their next sign-in.",
+        "passwordResetPending": "A password reset is pending: the person has not chosen a new password yet.",
+        "resendInvitation": "Send the invitation again",
+        "invitationSent": "A new invitation was sent to {email}.",
+        "resetTwoFactor": "Reset two-factor",
+        "resetTwoFactorTitle": "Reset two-factor for {name}?",
+        "resetTwoFactorBody": "Their authenticator is removed and they are signed out everywhere. They set it up again at their next sign-in. They are told by e-mail.",
+        "twoFactorWasReset": "Two-factor was reset for {name}.",
+        "forcePasswordReset": "Force a password change",
+        "forcePasswordResetTitle": "Force a new password for {name}?",
+        "forcePasswordResetBody": "The current password stops working now, they are signed out everywhere, and they get a link by e-mail to choose a new one.",
+        "passwordWasReset": "{name} must choose a new password. A link was sent.",
+        "signOut": "Sign out everywhere",
+        "signOutTitle": "Sign {name} out everywhere?",
+        "signOutBody": "Every browser session and app session of this person ends now. They can sign in again.",
+        "signedOut": "{name} was signed out: {sessions, plural, one {# browser session} other {# browser sessions}} and {tokens, plural, one {# app session} other {# app sessions}} ended.",
+        "reason": "Reason",
+        "reasonOptional": "Reason (optional)",
+        "reasonHint": "It is recorded in the audit log.",
+        "reasonRequired": "Enter the reason. It's recorded in the audit log.",
+        "reasonLength": "Keep the reason under 500 characters."
+      },
+      "permissions": {
+        "title": "Extra permissions",
+        "intro": "Permissions this person holds on top of their roles. Permissions reserved for other roles are not offered.",
+        "readOnly": "Extra permissions can't be changed for this person. The ones they hold are listed.",
+        "none": "No extra permissions.",
+        "sensitive": "Sensitive",
+        "save": "Save permissions",
+        "saved": "Permissions saved.",
+        "reentryTitle": "Confirm it is you to change the permissions of {name}",
+        "reentryBody": "These permissions need your password.",
+        "confirmTitle": "Change the extra permissions of {name}?",
+        "confirmBody": "The change applies from their next action.",
+        "added": "Add: {permission}",
+        "removed": "Remove: {permission}",
+        "sensitiveWarning": "A sensitive permission is being given. Make sure this person needs it."
+      },
+      "invitationOffer": {
+        "title": "The invitation link was cancelled",
+        "body": "This person has not accepted the invitation, and its link no longer works because the address changed. Send a new invitation to {email}?",
+        "send": "Send the invitation again",
+        "later": "Not now",
+        "sent": "A new invitation was sent to {email}."
+      },
+      "activity": {
+        "title": "Activity",
+        "intro": "What was changed about this person, and what they changed, in the audit log.",
+        "madeBy": "Changes made by this person"
+      },
+      "recent": {
+        "title": "Recent activity",
+        "subtitle": "The latest changes of the last 30 days.",
+        "search": "Search the log",
+        "searchPlaceholder": "User, action or reference",
+        "searchSubmit": "Search",
+        "fullLog": "Full log",
+        "empty": "No activity in the last 30 days"
+      },
+      "newRole": {
+        "open": "New role",
+        "title": "New role",
+        "body": "Name the role in both languages. Choose its permissions next.",
+        "labelAr": "Name in Arabic",
+        "labelEn": "Name in English",
+        "labelInvalid": "Enter a name of 2 to 60 characters.",
+        "descriptionAr": "Description in Arabic (optional)",
+        "descriptionEn": "Description in English (optional)",
+        "descriptionInvalid": "Keep the description under 300 characters.",
+        "copyFrom": "Start from a role (optional)",
+        "copyFromHint": "Copies that role's permissions. Without one the new role starts with none.",
+        "copyFromNone": "No role, start empty",
+        "copyFromInvalid": "Choose a role from the list.",
+        "cancel": "Cancel",
+        "submit": "Create the role",
+        "created": "The role {name} was created."
+      },
+      "deleteRole": {
+        "title": "Delete the role {name}?",
+        "body": "The role is removed for good. Its name stays in the audit log.",
+        "confirm": "Delete the role",
+        "deleted": "The role {name} was deleted.",
+        "inUse": "{count, plural, one {# person holds} other {# people hold}} this role. The role can't be deleted until they have another one."
+      },
+      "roleEditor": {
+        "edit": "Edit",
+        "view": "View",
+        "editLabel": "Edit the role {name}",
+        "people": "{count, plural, one {# person} other {# people}}, {active} active",
+        "immutableBadge": "Fixed",
+        "seededBadge": "Built-in",
+        "twoFactorBadge": "Requires two-factor",
+        "delete": "Delete this role",
+        "namesTitle": "Names",
+        "saveNames": "Save names",
+        "namesSaved": "Names saved.",
+        "permissionsTitle": "Permissions",
+        "immutableNote": "This role is fixed. Its permissions can't be changed.",
+        "seededNote": "This is a built-in role: its name stays, and its permissions can be changed.",
+        "noNotifications": "This role does not receive staff alerts.",
+        "sensitive": "Sensitive",
+        "reservedFor": "Only for {roles}",
+        "savePermissions": "Save permissions",
+        "permissionsSaved": "Permissions saved.",
+        "reentryTitle": "Confirm it is you to change the role {name}",
+        "reentryBody": "These permissions need your password.",
+        "confirmTitle": "Change the permissions of {name}?",
+        "confirmBody": "{count, plural, one {This touches # person.} other {This touches # people.}} The change applies from their next action.",
+        "added": "Add: {permission}",
+        "removed": "Remove: {permission}",
+        "sensitiveWarningTitle": "Sensitive permission",
+        "sensitiveWarning": "This role gains {permissions}. Everyone holding it will have it. Make sure that is intended.",
+        "viewLabel": "View the role {name}"
       }
     },
     "catalog": {
