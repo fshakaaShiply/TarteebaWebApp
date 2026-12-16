@@ -4,16 +4,17 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, Minus, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Fragment, useMemo, useState } from "react";
-import { Button, Card, ErrorState, LoadingBlock, Notice, StatusBadge, useToast } from "@/components/admin";
+import { Button, Card, ErrorState, LoadingBlock, Notice, StatusBadge } from "@/components/admin";
 import { fetchPermissions } from "@/lib/admin/endpoints";
 import { adminKeys } from "@/lib/admin/keys";
 import type { Permission } from "@/lib/admin/types";
+import { useUsersError } from "@/lib/admin/users/errors";
 import { DeleteRoleDialog } from "./DeleteRoleDialog";
 import { NewRoleDialog } from "./NewRoleDialog";
 import { RoleEditorDrawer } from "./RoleEditorDrawer";
 import { TwoFactorNowRequiredNotice } from "./TwoFactorNowRequiredNotice";
 import { groupPermissions } from "./permissionGroups";
-import { useRoles } from "./shared";
+import { loadFailed, useRoles } from "./shared";
 
 /**
  * A13 roles and their permissions (spec §5.1): the matrix of every role against every permission, with the editor of
@@ -22,24 +23,24 @@ import { useRoles } from "./shared";
  */
 export function RolesPanel() {
   const t = useTranslations("admin.users");
-  const toast = useToast();
+  const describe = useUsersError();
   const roles = useRoles();
   const permissions = useQuery({ queryKey: adminKeys.permissions(), queryFn: fetchPermissions, staleTime: 5 * 60_000 });
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
-  const [twoFactorNow, setTwoFactorNow] = useState(false);
+  // The role whose people now have to turn two-factor on (P6-X34), until it is dismissed. Kept here, above the editor: the
+  // notice is in the open editor, and on the tab once that is closed.
+  const [twoFactorNow, setTwoFactorNow] = useState<string | null>(null);
 
   const groups = useMemo(() => groupPermissions(permissions.data ?? []), [permissions.data]);
 
-  // After a stale 409: read the roles again; the editor remounts with the current role, so the unsaved change is gone, and we say so.
+  // After a stale 409: throws when the roles could not be read, so that nobody is told the latest version is loaded.
   const reload = async () => {
-    await roles.refetch();
-    toast.info(t("stale.reloaded"));
+    await roles.refetch({ throwOnError: true });
   };
 
-  if (roles.isPending || permissions.isPending) return <LoadingBlock lines={8} className="rounded-lg bg-surface p-5 shadow-card" />;
-  if (roles.isError || permissions.isError) {
+  if (loadFailed(roles) || loadFailed(permissions)) {
     return (
       <Card>
         <ErrorState
@@ -53,8 +54,12 @@ export function RolesPanel() {
     );
   }
 
+  if (!roles.data || !permissions.data) return <LoadingBlock lines={8} className="rounded-lg bg-surface p-5 shadow-card" />;
+
   const editingRole = roles.data.find((r) => r.name === editing) ?? null;
   const deletingRole = roles.data.find((r) => r.name === deleting) ?? null;
+  // Gone again when a later change means that the role no longer needs it.
+  const twoFactorRole = roles.data.find((r) => r.name === twoFactorNow && r.requires_two_factor) ?? null;
 
   return (
     <Card>
@@ -66,7 +71,20 @@ export function RolesPanel() {
           {t("newRole.open")}
         </Button>
       </div>
-      {twoFactorNow && <TwoFactorNowRequiredNotice scope="role" onDismiss={() => setTwoFactorNow(false)} />}
+      {roles.isError && (
+        <Notice
+          tone="danger"
+          title={t("rolesRefreshFailed")}
+          action={
+            <Button variant="secondary" size="sm" className="self-start" onClick={() => void roles.refetch()} loading={roles.isFetching}>
+              {t("refreshRetry")}
+            </Button>
+          }
+        >
+          {describe(roles.error)}
+        </Notice>
+      )}
+      {twoFactorRole && twoFactorRole !== editingRole && <TwoFactorNowRequiredNotice role={twoFactorRole.label} onDismiss={() => setTwoFactorNow(null)} />}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse text-sm">
           <caption className="sr-only">{t("rolesCaption")}</caption>
@@ -128,22 +146,27 @@ export function RolesPanel() {
       {creating && (
         <NewRoleDialog
           roles={roles.data}
+          permissions={permissions.data}
           onClose={() => setCreating(false)}
           onCreated={(role, twoFactorNowRequired) => {
             setCreating(false);
             setEditing(role.name);
-            if (twoFactorNowRequired) setTwoFactorNow(true);
+            if (twoFactorNowRequired) setTwoFactorNow(role.name);
           }}
         />
       )}
       {editingRole && (
         <RoleEditorDrawer
+          key={editingRole.name}
           role={editingRole}
           roles={roles.data}
           permissions={permissions.data}
           onClose={() => setEditing(null)}
-          onReload={() => void reload()}
+          onReload={reload}
           onDelete={() => setDeleting(editingRole.name)}
+          twoFactorNow={twoFactorRole === editingRole}
+          onTwoFactorNowRequired={() => setTwoFactorNow(editingRole.name)}
+          onTwoFactorNowDismiss={() => setTwoFactorNow(null)}
         />
       )}
       {deletingRole && (
@@ -154,7 +177,7 @@ export function RolesPanel() {
             setDeleting(null);
             setEditing(null);
           }}
-          onReload={() => void reload()}
+          onReload={reload}
         />
       )}
     </Card>

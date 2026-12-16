@@ -1381,10 +1381,13 @@
       "stale": {
         "reload": "Reload",
         "userTitle": "This user was changed",
-        "userBody": "Someone else saved changes to this user. Reload to see the latest details, then try again.",
+        "userBody": "Someone else saved changes to this user, so nothing was saved. Reloading shows the current details and drops the change you were making.",
+        "userRetry": "Someone else saved changes to this user, so nothing was done. Reload to see the latest details, then try again.",
         "roleTitle": "This role was changed",
         "roleBody": "Someone else saved changes to this role, so nothing was saved. Reloading shows the current role and drops the change you were making.",
-        "reloaded": "The latest version is loaded. Your unsaved change was dropped."
+        "roleRetry": "Someone else saved changes to this role, so it was not deleted. Reload to see the current role, then try again.",
+        "reloaded": "The latest version is loaded. Your unsaved change was dropped.",
+        "latest": "The latest version is loaded. Check it, then confirm again."
       },
       "detailsTitle": "Details",
       "detailsSaved": "Details saved.",
@@ -1427,8 +1430,10 @@
         "assignments": "Assignments",
         "capacity": "Capacity",
         "schedule": "Schedule",
+        "waitlist": "Waitlist",
         "workers": "Cleaners",
         "leave": "Leave",
+        "attendance": "Attendance",
         "incentives": "Incentives",
         "fleet": "Fleet",
         "trips": "Trips",
@@ -1450,6 +1455,8 @@
       "invitationPending": "Invitation pending",
       "invitedAt": "Invitation sent",
       "drawerLoading": "Loading user",
+      "rolesRefreshFailed": "The roles couldn't be refreshed. What you see may be out of date.",
+      "refreshRetry": "Try again",
       "rolesIntro": "Each column is a role and each row a permission. Open a role to change its name or its permissions, or add a new role.",
       "errors": {
         "CANNOT_TARGET_SELF": "This can't be done to your own account.",
@@ -1481,7 +1488,7 @@
       },
       "twoFactorNow": {
         "title": "Two-step verification is now required",
-        "role": "People with this role will be asked to turn on two-step verification at their next action.",
+        "role": "People with the role {name} will be asked to turn on two-step verification at their next action.",
         "person": "This person will be asked to turn on two-step verification at their next action.",
         "dismiss": "Dismiss"
       },
@@ -1576,7 +1583,7 @@
         "edit": "Edit",
         "view": "View",
         "editLabel": "Edit the role {name}",
-        "people": "{count, plural, one {# person} other {# people}}, {active} active",
+        "people": "{count, plural, =0 {Nobody holds it} one {# person, {active} active} other {# people, {active} active}}",
         "immutableBadge": "Fixed",
         "seededBadge": "Built-in",
         "twoFactorBadge": "Requires two-factor",

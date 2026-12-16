@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useId } from "react";
 import { useForm } from "react-hook-form";
@@ -10,9 +10,9 @@ import { Button, Dialog, Notice, Select, TextArea, TextField, useToast } from "@
 import { AdminApiError } from "@/lib/admin/client";
 import { createRole } from "@/lib/admin/endpoints";
 import { applyFieldErrors, useServerFieldMessage } from "@/lib/admin/errors";
-import { adminKeys } from "@/lib/admin/keys";
-import type { Role } from "@/lib/admin/types";
+import type { Permission, Role } from "@/lib/admin/types";
 import { useUsersError } from "@/lib/admin/users/errors";
+import { useApplyRole } from "./shared";
 
 const schema = z.object({
   labelAr: z.string().trim().min(2).max(60),
@@ -27,14 +27,17 @@ const FIELDS = ["labelAr", "labelEn", "descriptionAr", "descriptionEn", "copyFro
 
 /**
  * A new custom role (P6-A20): its name in both languages, an optional description and, optionally, a role to start from.
- * Without one it starts with no permissions, which the person chooses next in the editor. The API makes the key.
+ * Without one it starts with no permissions, which the person chooses next in the editor. The API makes the key. A role that
+ * holds a permission reserved for it (the administrator's, the driver's) is not offered: the API refuses to copy one.
  */
 export function NewRoleDialog({
   roles,
+  permissions,
   onClose,
   onCreated,
 }: {
   roles: readonly Role[];
+  permissions: readonly Permission[];
   onClose: () => void;
   onCreated: (role: Role, twoFactorNowRequired: boolean) => void;
 }) {
@@ -42,8 +45,10 @@ export function NewRoleDialog({
   const describe = useUsersError();
   const serverMessage = useServerFieldMessage();
   const toast = useToast();
-  const queryClient = useQueryClient();
+  const applyRole = useApplyRole();
   const formId = useId();
+  const reserved = new Set(permissions.filter((p) => p.reserved_for.length > 0).map((p) => p.name));
+  const copyable = roles.filter((r) => !r.permissions.some((name) => reserved.has(name)));
   const {
     register,
     handleSubmit,
@@ -62,7 +67,7 @@ export function NewRoleDialog({
         ...(v.copyFrom ? { copy_from: v.copyFrom } : { permissions: [] }),
       }),
     onSuccess: (saved) => {
-      void queryClient.invalidateQueries({ queryKey: adminKeys.roles() });
+      applyRole({ saved: saved.role });
       toast.success(t("created", { name: saved.role.label }));
       onCreated(saved.role, saved.twoFactorNowRequired);
     },
@@ -111,7 +116,7 @@ export function NewRoleDialog({
             label={t("copyFrom")}
             hint={t("copyFromHint")}
             placeholder={t("copyFromNone")}
-            options={roles.map((r) => ({ value: r.name, label: r.label }))}
+            options={copyable.map((r) => ({ value: r.name, label: r.label }))}
             error={fieldError("copyFrom", t("copyFromInvalid"))}
             {...register("copyFrom")}
           />

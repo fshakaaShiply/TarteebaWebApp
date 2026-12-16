@@ -38,6 +38,7 @@ const api = vi.hoisted(() => ({
   fetchRoles: vi.fn(),
   fetchPermissions: vi.fn(),
   inviteStaffUser: vi.fn(),
+  suspendStaffUser: vi.fn(),
   fetchAuditLogs: vi.fn(),
   fetchAuditLog: vi.fn(),
 }));
@@ -119,9 +120,12 @@ describe("the users list", () => {
     expect(api.fetchStaffUsers).not.toHaveBeenCalled();
   });
 
-  it("is denied without users.manage", async () => {
-    renderWithProviders(<UsersScreen />, { permissions: ["bookings.view"] });
-    expect(screen.queryByText("Dima")).toBeNull();
+  it.each(["", "tab=roles", "user=7"])("is denied without users.manage, and reads nothing (?%s)", async (params) => {
+    nav.set(params);
+    renderWithProviders(<UsersScreen />, { permissions: ["bookings.view", "audit.view"] });
+    expect(await screen.findByText("You don't have access to this page")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Invite a user" })).toBeNull();
+    for (const read of [api.fetchStaffUsers, api.fetchStaffUser, api.fetchRoles, api.fetchPermissions, api.fetchAuditLogs]) expect(read).not.toHaveBeenCalled();
   });
 });
 
@@ -142,12 +146,31 @@ describe("the recent activity card", () => {
     expect(api.fetchAuditLogs).not.toHaveBeenCalled();
   });
 
-  it("searches by opening the full log with the text", async () => {
+  it("searches by opening the full log with the text over the card's own 30 days, a reference over the whole log", async () => {
     const user = userEvent.setup();
     renderWithProviders(<UsersScreen />, { permissions: MANAGER_AUDITOR });
-    await user.type(await screen.findByLabelText("Search the log"), "refund");
+    const box = await screen.findByLabelText("Search the log");
+    await user.type(box, "Dima");
     await user.click(screen.getByRole("button", { name: "Search" }));
-    expect(nav.push).toHaveBeenCalledWith("/admin/audit?q=refund");
+    // Without a period the API would look at the last 7 days only, and miss what the card itself lists.
+    expect(nav.push).toHaveBeenLastCalledWith("/admin/audit?from=2026-09-24&q=Dima");
+    await user.clear(box);
+    await user.type(box, "TRB-2610-0042{Enter}");
+    expect(nav.push).toHaveBeenLastCalledWith("/admin/audit?q=TRB-2610-0042");
+  });
+
+  it("reads the log again after a save, so that it shows what was just done", async () => {
+    const user = userEvent.setup();
+    api.fetchStaffUser.mockResolvedValue(staffUser());
+    api.suspendStaffUser.mockResolvedValue(staffUser({ status: "suspended", version: 4, can: { suspend: false, activate: true } }));
+    renderWithProviders(<UsersScreen />, { permissions: MANAGER_AUDITOR });
+    await user.click(await screen.findByRole("button", { name: "Manage Dima" }));
+    await user.click(await screen.findByRole("button", { name: "Suspend" }));
+    const dialog = screen.getByRole("alertdialog");
+    await user.type(within(dialog).getByLabelText(/Reason/), "Left the company");
+    expect(api.fetchAuditLogs).toHaveBeenCalledTimes(1);
+    await user.click(within(dialog).getByRole("button", { name: "Suspend" }));
+    await waitFor(() => expect(api.fetchAuditLogs).toHaveBeenCalledTimes(2));
   });
 
   it("says there is no activity, with Latin digits in Arabic too", async () => {
@@ -187,7 +210,30 @@ describe("inviting a person", () => {
     expect(await screen.findByText("Invitation sent to layla@tarteeba.test.")).toBeInTheDocument();
   });
 
-  it("asks first for the administrator role and for a role the API says needs two-factor, then shows the notice", async () => {
+  it("reads the log again after an invitation", async () => {
+    const user = userEvent.setup();
+    api.inviteStaffUser.mockResolvedValue({ user: staffUser({ email: "layla@tarteeba.test" }), twoFactorNowRequired: false });
+    renderWithProviders(<UsersScreen />, { permissions: MANAGER_AUDITOR });
+    await screen.findByText("Dima");
+    await waitFor(() => expect(api.fetchAuditLogs).toHaveBeenCalledTimes(1));
+    await fillInvite(user, "Human resources");
+    await waitFor(() => expect(api.fetchAuditLogs).toHaveBeenCalledTimes(2));
+  });
+
+  it("asks first for the system administrator role by its name, whatever its two-factor flag says", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<UsersScreen />, { permissions: MANAGER });
+    await screen.findByText("Dima");
+    await fillInvite(user, "System administrator");
+    const dialog = await screen.findByRole("alertdialog", { name: /Confirm it is you to invite/ });
+    expect(api.inviteStaffUser).not.toHaveBeenCalled();
+    // Cancelled: back in the form, as typed, on the button that was pressed.
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send the invitation" })).toHaveFocus());
+    expect(screen.getByLabelText(/Full name/)).toHaveValue("Layla");
+  });
+
+  it("asks first for a role the API says needs two-factor, then shows the notice", async () => {
     const user = userEvent.setup();
     api.inviteStaffUser.mockResolvedValue({ user: staffUser({ email: "layla@tarteeba.test" }), twoFactorNowRequired: true });
     renderWithProviders(<UsersScreen />, { permissions: MANAGER });

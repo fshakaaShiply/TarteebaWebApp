@@ -82,7 +82,7 @@ export function UsersScreen() {
           </Button>
         }
       />
-      {notice && <TwoFactorNowRequiredNotice scope="person" onDismiss={() => setNotice(false)} />}
+      {notice && <TwoFactorNowRequiredNotice onDismiss={() => setNotice(false)} />}
       <Tabs
         id={TABS_ID}
         label={t("tabsLabel")}

@@ -3,13 +3,13 @@
 import { useMutation } from "@tanstack/react-query";
 import { KeyRound, LogOut, MailPlus, ShieldX } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { Button, ConfirmDialog, Notice, TextArea, useToast } from "@/components/admin";
+import { useRef, useState } from "react";
+import { Button, ConfirmDialog, Notice, TextArea, showFieldError, useToast, type FocusTarget } from "@/components/admin";
 import { forceStaffPasswordReset, resendStaffInvitation, resetStaffTwoFactor, signOutStaffUser } from "@/lib/admin/endpoints";
 import type { StaffUser } from "@/lib/admin/types";
 import { useUsersError } from "@/lib/admin/users/errors";
 import { ReentryDialog } from "./ReentryDialog";
-import { TwoFactorBadge, useApplyUser } from "./shared";
+import { TwoFactorBadge, useApplyUser, useSectionFocus } from "./shared";
 
 const REASON_MAX = 500;
 
@@ -26,6 +26,8 @@ export function SecuritySection({ user }: { user: StaffUser }) {
   const describe = useUsersError();
   const toast = useToast();
   const applyUser = useApplyUser();
+  // A done action takes its own button away (the flag of `can` turns false): focus then goes to the heading.
+  const { headingRef, returnFocusTo } = useSectionFocus();
   const [action, setAction] = useState<Action | null>(null);
 
   const invitation = useMutation({
@@ -41,7 +43,7 @@ export function SecuritySection({ user }: { user: StaffUser }) {
 
   return (
     <section aria-labelledby={`security-${user.id}`} className="flex flex-col gap-3 border-t border-line pt-5">
-      <h3 id={`security-${user.id}`} className="text-base font-bold text-ink-900">
+      <h3 ref={headingRef} tabIndex={-1} id={`security-${user.id}`} className="text-base font-bold text-ink-900">
         {t("title")}
       </h3>
       <div className="flex items-center gap-2 text-sm">
@@ -76,30 +78,41 @@ export function SecuritySection({ user }: { user: StaffUser }) {
       )}
       {invitation.error && <Notice tone="danger">{describe(invitation.error)}</Notice>}
       {(action === "reset_two_factor" || action === "reset_password") && (
-        <TakeoverActionDialog key={action} user={user} action={action} onClose={() => setAction(null)} />
+        <TakeoverActionDialog key={action} user={user} action={action} onClose={() => setAction(null)} returnFocusTo={returnFocusTo} />
       )}
-      {action === "sign_out" && <SignOutDialog user={user} onClose={() => setAction(null)} />}
+      {action === "sign_out" && <SignOutDialog user={user} onClose={() => setAction(null)} returnFocusTo={returnFocusTo} />}
     </section>
   );
 }
 
 /** Two-factor reset and forced password reset: a reason, THE re-entry, then the request. */
-function TakeoverActionDialog({ user, action, onClose }: { user: StaffUser; action: "reset_two_factor" | "reset_password"; onClose: () => void }) {
+function TakeoverActionDialog({
+  user,
+  action,
+  onClose,
+  returnFocusTo,
+}: {
+  user: StaffUser;
+  action: "reset_two_factor" | "reset_password";
+  onClose: () => void;
+  returnFocusTo: FocusTarget;
+}) {
   const t = useTranslations("admin.users.security");
   const toast = useToast();
   const applyUser = useApplyUser();
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
   const resetTwoFactor = action === "reset_two_factor";
 
   const validate = () => {
     const trimmed = reason.trim();
     if (trimmed === "") {
-      setReasonError(t("reasonRequired"));
+      showFieldError(() => setReasonError(t("reasonRequired")), reasonRef.current);
       return false;
     }
     if (trimmed.length > REASON_MAX) {
-      setReasonError(t("reasonLength"));
+      showFieldError(() => setReasonError(t("reasonLength")), reasonRef.current);
       return false;
     }
     return true;
@@ -113,6 +126,7 @@ function TakeoverActionDialog({ user, action, onClose }: { user: StaffUser; acti
       tone="danger"
       validate={validate}
       onClose={onClose}
+      returnFocusTo={returnFocusTo}
       onSubmit={async (reentry) => {
         const updated = resetTwoFactor
           ? await resetStaffTwoFactor(user.id, reason.trim(), reentry)
@@ -123,6 +137,7 @@ function TakeoverActionDialog({ user, action, onClose }: { user: StaffUser; acti
       }}
     >
       <TextArea
+        ref={reasonRef}
         label={t("reason")}
         required
         rows={3}
@@ -139,13 +154,14 @@ function TakeoverActionDialog({ user, action, onClose }: { user: StaffUser; acti
   );
 }
 
-function SignOutDialog({ user, onClose }: { user: StaffUser; onClose: () => void }) {
+function SignOutDialog({ user, onClose, returnFocusTo }: { user: StaffUser; onClose: () => void; returnFocusTo: FocusTarget }) {
   const t = useTranslations("admin.users.security");
   const describe = useUsersError();
   const toast = useToast();
   const applyUser = useApplyUser();
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
 
   const signOut = useMutation({
     mutationFn: () => signOutStaffUser(user.id, reason.trim()),
@@ -166,15 +182,17 @@ function SignOutDialog({ user, onClose }: { user: StaffUser; onClose: () => void
       confirmLabel={t("signOut")}
       tone="danger"
       pending={signOut.isPending}
+      returnFocusTo={returnFocusTo}
       onConfirm={() => {
         if (reason.trim().length > REASON_MAX) {
-          setReasonError(t("reasonLength"));
+          showFieldError(() => setReasonError(t("reasonLength")), reasonRef.current);
           return;
         }
         signOut.mutate();
       }}
     >
       <TextArea
+        ref={reasonRef}
         label={t("reasonOptional")}
         rows={3}
         maxLength={REASON_MAX}

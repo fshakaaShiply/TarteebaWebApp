@@ -1,17 +1,24 @@
 "use client";
 
 import { useCallback, useState, type ReactNode } from "react";
+import type { FocusTarget } from "@/components/admin";
 import { asksForReentry, type Reentry } from "@/lib/admin/users/reentry";
 import { ReentryDialog } from "./ReentryDialog";
 
 /** One save that may need the re-entry. */
 export type SecuredSave = {
-  /** True where the design asks before sending (the security actions, a changed address, an admin role); false: send first, ask when the API says so. */
+  /**
+   * True when what is being saved is known to need the re-entry: a changed address, a protected role, a `sensitive` permission.
+   * Asking first matters: the API counts a save sent without it as a failed sign-in of the acting person (A2-01).
+   * False: send first, ask when the API says so.
+   */
   askFirst: boolean;
   title: ReactNode;
   description: ReactNode;
   confirmLabel: ReactNode;
   tone?: "primary" | "danger";
+  /** Where focus goes when the dialog closes: the confirm dialog before it is gone, so there is no opener to return to. */
+  returnFocusTo?: FocusTarget;
   /** Sends the save (with the re-entry when there is one) and handles its success; throws what the API answered. */
   run: (reentry: Reentry | null) => Promise<void>;
   /** An answer that is not the re-entry's own: the caller shows it where the form is. Returns true when it dealt with it. */
@@ -51,6 +58,7 @@ export function useSecuredSave() {
       description={save.description}
       confirmLabel={save.confirmLabel}
       tone={save.tone}
+      returnFocusTo={save.returnFocusTo}
       onClose={() => setSave(null)}
       onSubmit={async (reentry) => {
         await save.run(reentry);

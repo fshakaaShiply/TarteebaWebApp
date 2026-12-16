@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { Button, Card, EmptyState, TextField } from "@/components/admin";
-import { EMPTY_AUDIT_FILTERS, auditApiQuery, auditFiltersToParams, searchValid } from "@/lib/admin/audit/query";
+import { EMPTY_AUDIT_FILTERS, auditApiQuery, auditFiltersToParams, looksLikeReference, searchValid } from "@/lib/admin/audit/query";
 import type { AuditRow } from "@/lib/admin/audit/types";
 import { fetchAuditLogs } from "@/lib/admin/endpoints";
 import { addDaysIso, businessToday } from "@/lib/admin/format";
@@ -37,7 +37,9 @@ export function RecentActivityCard() {
     e.preventDefault();
     const q = text.trim();
     if (q === "" || !searchValid(q)) return;
-    router.push(`/admin/audit?${auditFiltersToParams({ ...EMPTY_AUDIT_FILTERS, q }).toString()}`);
+    // A text search without a period covers the API's default 7 days only: it takes the card's own 30. A reference is
+    // searched in the whole log.
+    router.push(`/admin/audit?${auditFiltersToParams({ ...EMPTY_AUDIT_FILTERS, q, from: looksLikeReference(q) ? "" : from }).toString()}`);
   };
 
   return (

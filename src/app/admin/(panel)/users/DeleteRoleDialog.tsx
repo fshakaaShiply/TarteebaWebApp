@@ -1,32 +1,42 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { ConfirmDialog, Notice, useToast } from "@/components/admin";
 import { deleteRole } from "@/lib/admin/endpoints";
-import { adminKeys } from "@/lib/admin/keys";
 import type { Role } from "@/lib/admin/types";
 import { isStale, useUsersError } from "@/lib/admin/users/errors";
 import { StaleNotice } from "./StaleNotice";
+import { useApplyRole } from "./shared";
 
 /**
  * Deleting a custom role. A role somebody holds, or one a setting names, is refused by the API (409 ROLE_IN_USE) and the
- * answer's numbers are put into a sentence. A stale version (409) offers a reload of the roles.
+ * answer's numbers are put into a sentence. A stale version (409) offers a reload of the roles, after which the dialog says
+ * that the role as it is now can be deleted.
  */
-export function DeleteRoleDialog({ role, onClose, onDeleted, onReload }: { role: Role; onClose: () => void; onDeleted: () => void; onReload: () => void }) {
+export function DeleteRoleDialog({ role, onClose, onDeleted, onReload }: { role: Role; onClose: () => void; onDeleted: () => void; onReload: () => Promise<void> }) {
   const t = useTranslations("admin.users.deleteRole");
+  const tStale = useTranslations("admin.users.stale");
   const describe = useUsersError();
   const toast = useToast();
-  const queryClient = useQueryClient();
+  const applyRole = useApplyRole();
+  const [reloaded, setReloaded] = useState(false);
 
   const remove = useMutation({
     mutationFn: () => deleteRole(role.name, role.version),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: adminKeys.roles() });
+      applyRole({ deleted: role.name });
       toast.success(t("deleted", { name: role.label }));
       onDeleted();
     },
   });
+
+  const reload = async () => {
+    await onReload();
+    remove.reset();
+    setReloaded(true);
+  };
 
   return (
     <ConfirmDialog
@@ -37,14 +47,18 @@ export function DeleteRoleDialog({ role, onClose, onDeleted, onReload }: { role:
       confirmLabel={t("confirm")}
       tone="danger"
       pending={remove.isPending}
-      onConfirm={() => remove.mutate()}
+      onConfirm={() => {
+        setReloaded(false);
+        remove.mutate();
+      }}
     >
       {role.users_count > 0 && <Notice tone="warning">{t("inUse", { count: role.users_count })}</Notice>}
       {isStale(remove.error) ? (
-        <StaleNotice subject="role" onReload={onReload} />
+        <StaleNotice subject="role" keepsInput onReload={reload} />
       ) : remove.error ? (
         <Notice tone="danger">{describe(remove.error)}</Notice>
       ) : null}
+      {reloaded && <Notice tone="info">{tStale("latest")}</Notice>}
     </ConfirmDialog>
   );
 }

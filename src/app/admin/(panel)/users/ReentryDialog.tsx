@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ConfirmDialog, Notice, TextField } from "@/components/admin";
+import { ConfirmDialog, Notice, TextField, type FocusTarget } from "@/components/admin";
 import { AdminApiError } from "@/lib/admin/client";
 import { cleanCode, reentryFieldCode, type Reentry } from "@/lib/admin/users/reentry";
 import { useAdminSession } from "@/lib/admin/session";
@@ -21,7 +21,8 @@ import { useUsersError } from "@/lib/admin/users/errors";
  * `onSubmit` sends the save with the re-entry and throws what the API answered. The four answers of the re-entry
  * (INVALID_PASSWORD, TWO_FACTOR_REQUIRED, TWO_FACTOR_INVALID, ACCOUNT_LOCKED) stay here, each with its own sentence at its
  * own field; anything else goes to `onOtherError`, which returns true when it dealt with it (closed the dialog and said
- * so), else the sentence shows in the dialog.
+ * so), else the sentence shows in the dialog. Each refusal is a live region of its own: when it was sent with Enter,
+ * focus is in the field already and nothing else would say why the field was emptied.
  */
 export function ReentryDialog({
   title,
@@ -33,6 +34,7 @@ export function ReentryDialog({
   onSubmit,
   onClose,
   onOtherError,
+  returnFocusTo,
 }: {
   title: ReactNode;
   description: ReactNode;
@@ -45,6 +47,8 @@ export function ReentryDialog({
   onSubmit: (reentry: Reentry) => Promise<void>;
   onClose: () => void;
   onOtherError?: (error: unknown) => boolean;
+  /** Where focus goes on close when what had it at opening is gone (see useReturnFocus). */
+  returnFocusTo?: FocusTarget;
 }) {
   const t = useTranslations("admin.users.reentry");
   const errors = useTranslations("admin.errors");
@@ -58,6 +62,8 @@ export function ReentryDialog({
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [codeError, setCodeError] = useState<string | null>(null);
   const [otherError, setOtherError] = useState<string | null>(null);
+  // Counts the submits: the same sentence twice in a row is a new live region, so it is said again.
+  const [attempt, setAttempt] = useState(0);
   const passwordRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const showCode = me.two_factor_enabled || codeAsked;
@@ -69,6 +75,7 @@ export function ReentryDialog({
 
   const submit = async () => {
     if (validate && !validate()) return;
+    setAttempt((n) => n + 1);
     setPasswordError(null);
     setCodeError(null);
     setOtherError(null);
@@ -108,6 +115,13 @@ export function ReentryDialog({
     }
   };
 
+  const spoken = (sentence: string | null) =>
+    sentence && (
+      <span key={attempt} role="alert">
+        {sentence}
+      </span>
+    );
+
   return (
     <ConfirmDialog
       open
@@ -124,6 +138,7 @@ export function ReentryDialog({
       tone={tone}
       pending={pending}
       onConfirm={() => void submit()}
+      returnFocusTo={returnFocusTo}
     >
       {children}
       <fieldset className="flex flex-col gap-3 rounded-md border border-line p-3">
@@ -140,7 +155,7 @@ export function ReentryDialog({
             setPassword(e.target.value);
             setPasswordError(null);
           }}
-          error={passwordError}
+          error={spoken(passwordError)}
         />
         {showCode && (
           <TextField
@@ -158,7 +173,7 @@ export function ReentryDialog({
               setCode(cleanCode(e.target.value));
               setCodeError(null);
             }}
-            error={codeError}
+            error={spoken(codeError)}
           />
         )}
       </fieldset>

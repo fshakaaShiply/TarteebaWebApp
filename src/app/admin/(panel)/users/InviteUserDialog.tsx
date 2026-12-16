@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -10,9 +9,8 @@ import { Button, Checkbox, CheckboxGroup, Dialog, LoadingBlock, Notice, Select, 
 import { AdminApiError } from "@/lib/admin/client";
 import { inviteStaffUser } from "@/lib/admin/endpoints";
 import { applyFieldErrors, useServerFieldMessage } from "@/lib/admin/errors";
-import { adminKeys } from "@/lib/admin/keys";
 import { useUsersError } from "@/lib/admin/users/errors";
-import { useRoles } from "./shared";
+import { loadFailed, useApplyInvitation, useRoles, useSectionFocus } from "./shared";
 import { useSecuredSave } from "./useSecuredSave";
 
 const schema = z.object({
@@ -38,10 +36,11 @@ export function InviteUserDialog({ onClose, onCreated }: { onClose: () => void; 
   const describe = useUsersError();
   const serverMessage = useServerFieldMessage();
   const toast = useToast();
-  const queryClient = useQueryClient();
+  const applyInvitation = useApplyInvitation();
   const roles = useRoles();
   const formId = useId();
   const secured = useSecuredSave();
+  const { buttonRef, returnFocusTo } = useSectionFocus();
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
@@ -61,10 +60,10 @@ export function InviteUserDialog({ onClose, onCreated }: { onClose: () => void; 
       title: t("reentry.inviteTitle"),
       description: t("reentry.inviteBody"),
       confirmLabel: t("inviteSubmit"),
+      returnFocusTo,
       run: async (reentry) => {
         const saved = await inviteStaffUser({ ...values, phone: values.phone || null }, reentry);
-        void queryClient.invalidateQueries({ queryKey: adminKeys.staffUsers() });
-        void queryClient.invalidateQueries({ queryKey: adminKeys.roles() });
+        applyInvitation();
         toast.success(t("invited", { email: saved.user.email }));
         onCreated?.(saved.twoFactorNowRequired);
         onClose();
@@ -96,7 +95,7 @@ export function InviteUserDialog({ onClose, onCreated }: { onClose: () => void; 
             <Button variant="outline" onClick={onClose} disabled={secured.pending}>
               {t("cancel")}
             </Button>
-            <Button type="submit" form={formId} loading={secured.pending}>
+            <Button ref={buttonRef} type="submit" form={formId} loading={secured.pending}>
               {t("inviteSubmit")}
             </Button>
           </>
@@ -135,10 +134,10 @@ export function InviteUserDialog({ onClose, onCreated }: { onClose: () => void; 
             {...register("locale")}
           />
           <div className="sm:col-span-2">
-            {roles.isPending ? (
-              <LoadingBlock lines={3} />
-            ) : roles.isError ? (
+            {loadFailed(roles) ? (
               <Notice tone="danger">{describe(roles.error)}</Notice>
+            ) : !roles.data ? (
+              <LoadingBlock lines={3} />
             ) : (
               <CheckboxGroup legend={t("form.roles")} hint={t("form.rolesHint")} error={fieldError("roles", t("form.rolesRequired"))}>
                 <div className="grid gap-2 sm:grid-cols-2">

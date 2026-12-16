@@ -5,7 +5,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { MailPlus, ShieldOff, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import {
@@ -20,6 +20,7 @@ import {
   Select,
   TextArea,
   TextField,
+  showFieldError,
   useToast,
 } from "@/components/admin";
 import { AuditTrailLink } from "@/components/admin/AuditTrailLink";
@@ -35,13 +36,17 @@ import { PermissionsSection } from "./PermissionsSection";
 import { SecuritySection } from "./SecuritySection";
 import { StaleNotice } from "./StaleNotice";
 import { TwoFactorNowRequiredNotice } from "./TwoFactorNowRequiredNotice";
-import { TwoFactorBadge, UserStatusBadge, isLocked, useApplyUser, useRoles } from "./shared";
+import { TwoFactorBadge, UserStatusBadge, isLocked, loadFailed, useApplyUser, useRoles, useSectionFocus } from "./shared";
+import { useListDraft } from "./useListDraft";
 import { useSecuredSave } from "./useSecuredSave";
 
 /*
  * A13 user detail: edit name, e-mail, phone and language, change roles, the security actions, extra permissions,
  * suspend (reason required) or reactivate, and a way to the person's trail in the audit log. Every button follows the
  * `can` flags of the API (P6-A50). Edits send the loaded version (If-Match); STALE_VERSION offers a reload.
+ *
+ * Details, roles and extra permissions are three forms over one record and one version. A save of one keeps what is typed
+ * or ticked in the others (see useListDraft for the rules).
  */
 export function UserDrawer({ userId, initial, onClose }: { userId: number; initial?: StaffUser; onClose: () => void }) {
   const t = useTranslations("admin.users");
@@ -55,6 +60,12 @@ export function UserDrawer({ userId, initial, onClose }: { userId: number; initi
   // An invited person whose address was changed: the old link is dead, so the drawer offers a new one.
   const [offerInvitation, setOfferInvitation] = useState(false);
   const [twoFactorNow, setTwoFactorNow] = useState(false);
+
+  // Throws when it fails, so that a stale notice never says "loaded" about a person who was not read.
+  const reload = async () => {
+    await query.refetch({ throwOnError: true });
+  };
+  const requireTwoFactor = () => setTwoFactorNow(true);
 
   return (
     <Drawer
@@ -115,14 +126,14 @@ export function UserDrawer({ userId, initial, onClose }: { userId: number; initi
           </dl>
 
           {offerInvitation && <InvitationOffer user={user} onDone={() => setOfferInvitation(false)} />}
-          {twoFactorNow && <TwoFactorNowRequiredNotice scope="person" onDismiss={() => setTwoFactorNow(false)} />}
+          {/* Someone who has two-factor on already is asked for nothing: "now required" alone does not say that they still have to turn it on. */}
+          {twoFactorNow && user.two_factor_required && !user.two_factor_enabled && <TwoFactorNowRequiredNotice onDismiss={() => setTwoFactorNow(false)} />}
 
-          {/* Remount the forms with fresh values whenever the record changes. */}
-          <DetailsForm key={`d${user.version}`} user={user} onReload={() => void query.refetch()} onInvitationInvalidated={() => setOfferInvitation(true)} />
-          <RolesForm key={`r${user.version}`} user={user} onReload={() => void query.refetch()} onTwoFactorNowRequired={() => setTwoFactorNow(true)} />
-          <PermissionsSection key={`p${user.version}`} user={user} onReload={() => void query.refetch()} onTwoFactorNowRequired={() => setTwoFactorNow(true)} />
+          <DetailsForm user={user} onReload={reload} onInvitationInvalidated={() => setOfferInvitation(true)} />
+          <RolesForm user={user} onReload={reload} onTwoFactorNowRequired={requireTwoFactor} />
+          <PermissionsSection user={user} onReload={reload} onTwoFactorNowRequired={requireTwoFactor} />
           <SecuritySection user={user} />
-          <StatusSection user={user} />
+          <StatusSection user={user} onReload={reload} />
           <ActivitySection user={user} />
         </>
       )}
@@ -175,28 +186,46 @@ const detailsSchema = z.object({
 });
 type DetailsValues = z.infer<typeof detailsSchema>;
 
-function DetailsForm({ user, onReload, onInvitationInvalidated }: { user: StaffUser; onReload: () => void; onInvitationInvalidated: () => void }) {
+const detailsOf = (user: StaffUser): DetailsValues => ({
+  name: user.name,
+  email: user.email,
+  phone: user.phone ?? "",
+  locale: user.locale === "en" ? "en" : "ar",
+});
+const sameDetails = (a: StaffUser, b: StaffUser) => a.name === b.name && a.email === b.email && a.phone === b.phone && a.locale === b.locale;
+
+function DetailsForm({ user, onReload, onInvitationInvalidated }: { user: StaffUser; onReload: () => Promise<void>; onInvitationInvalidated: () => void }) {
   const t = useTranslations("admin.users");
   const describe = useUsersError();
   const serverMessage = useServerFieldMessage();
   const toast = useToast();
   const applyUser = useApplyUser();
   const secured = useSecuredSave();
+  const { headingRef, buttonRef, returnFocusTo } = useSectionFocus();
   const [error, setError_] = useState<unknown>(null);
+  // The person the form was filled from, followed by the rules of useListDraft.
+  const [base, setBase] = useState(user);
   const {
     register,
     handleSubmit,
     setError,
+    reset,
     formState: { errors, isDirty },
-  } = useForm<DetailsValues>({
-    resolver: zodResolver(detailsSchema),
-    defaultValues: { name: user.name, email: user.email, phone: user.phone ?? "", locale: user.locale === "en" ? "en" : "ar" },
-  });
+  } = useForm<DetailsValues>({ resolver: zodResolver(detailsSchema), values: detailsOf(base) });
+  if (base !== user && (!isDirty || sameDetails(base, user))) setBase(user);
   const editable = user.can.edit;
+
+  const reload = async () => {
+    await onReload();
+    headingRef.current?.focus();
+    reset();
+    setError_(null);
+    toast.info(t("stale.reloaded"));
+  };
 
   const submit = (v: DetailsValues) => {
     setError_(null);
-    const emailChanged = v.email.trim().toLowerCase() !== user.email.toLowerCase();
+    const emailChanged = v.email.trim().toLowerCase() !== base.email.toLowerCase();
     const wasInvited = user.invitation_pending;
     return secured.start({
       // The address is the one thing here that takes an account over: the re-entry is asked before the request.
@@ -204,10 +233,12 @@ function DetailsForm({ user, onReload, onInvitationInvalidated }: { user: StaffU
       title: t("reentry.emailTitle", { name: user.name }),
       description: t("reentry.emailBody"),
       confirmLabel: t("saveDetails"),
+      returnFocusTo,
       run: async (reentry) => {
         const { email, ...rest } = v;
-        const updated = await updateStaffUser(user.id, { ...rest, phone: v.phone || null, ...(emailChanged ? { email: email.trim() } : {}) }, user.version, reentry);
+        const updated = await updateStaffUser(user.id, { ...rest, phone: v.phone || null, ...(emailChanged ? { email: email.trim() } : {}) }, base.version, reentry);
         applyUser(updated);
+        reset(detailsOf(updated));
         toast.success(t("detailsSaved"));
         if (emailChanged && wasInvited) onInvitationInvalidated();
       },
@@ -226,7 +257,7 @@ function DetailsForm({ user, onReload, onInvitationInvalidated }: { user: StaffU
 
   return (
     <section aria-labelledby={`details-${user.id}`} className="flex flex-col gap-3">
-      <h3 id={`details-${user.id}`} className="text-base font-bold text-ink-900">
+      <h3 ref={headingRef} tabIndex={-1} id={`details-${user.id}`} className="text-base font-bold text-ink-900">
         {t("detailsTitle")}
       </h3>
       <form noValidate onSubmit={handleSubmit(submit)} className="flex flex-col gap-3">
@@ -263,9 +294,9 @@ function DetailsForm({ user, onReload, onInvitationInvalidated }: { user: StaffU
           ]}
           {...register("locale")}
         />
-        {isStale(error) ? <StaleNotice onReload={onReload} /> : error ? <Notice tone="danger">{describe(error)}</Notice> : null}
+        {isStale(error) ? <StaleNotice onReload={reload} /> : error ? <Notice tone="danger">{describe(error)}</Notice> : null}
         {editable && (
-          <Button type="submit" variant="secondary" loading={secured.pending} disabled={!isDirty} className="self-start">
+          <Button ref={buttonRef} type="submit" variant="secondary" loading={secured.pending} disabled={!isDirty} className="self-start">
             {t("saveDetails")}
           </Button>
         )}
@@ -275,23 +306,31 @@ function DetailsForm({ user, onReload, onInvitationInvalidated }: { user: StaffU
   );
 }
 
-function RolesForm({ user, onReload, onTwoFactorNowRequired }: { user: StaffUser; onReload: () => void; onTwoFactorNowRequired: () => void }) {
+const rolesOf = (user: StaffUser) => user.roles;
+
+function RolesForm({ user, onReload, onTwoFactorNowRequired }: { user: StaffUser; onReload: () => Promise<void>; onTwoFactorNowRequired: () => void }) {
   const t = useTranslations("admin.users");
   const describe = useUsersError();
   const toast = useToast();
   const applyUser = useApplyUser();
   const secured = useSecuredSave();
+  const { headingRef, buttonRef, returnFocusTo } = useSectionFocus();
   const roles = useRoles();
-  const [selected, setSelected] = useState<string[]>(user.roles);
+  const { selected, added, removed, changed, version, toggle, clear } = useListDraft(user, rolesOf);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   const roleLabel = (name: string) => roles.data?.find((r) => r.name === name)?.label ?? name;
-  const added = selected.filter((r) => !user.roles.includes(r));
-  const removed = user.roles.filter((r) => !selected.includes(r));
-  const changed = added.length > 0 || removed.length > 0;
   // Known before the request: the system administrator role and a role the API marks as requiring two-factor.
   const addsProtected = added.some((name) => name === "system_admin" || roles.data?.find((r) => r.name === name)?.requires_two_factor === true);
+
+  const reload = async () => {
+    await onReload();
+    headingRef.current?.focus();
+    clear();
+    setError(null);
+    toast.info(t("stale.reloaded"));
+  };
 
   const save = () => {
     setError(null);
@@ -301,9 +340,11 @@ function RolesForm({ user, onReload, onTwoFactorNowRequired }: { user: StaffUser
       title: t("reentry.rolesTitle", { name: user.name }),
       description: t("reentry.rolesBody"),
       confirmLabel: t("saveRoles"),
+      returnFocusTo,
       run: async (reentry) => {
-        const updated = await setStaffUserRoles(user.id, selected, user.version, reentry);
+        const updated = await setStaffUserRoles(user.id, [...selected], version, reentry);
         applyUser(updated);
+        clear();
         toast.success(t("rolesSaved"));
         // The API's own flag: this change made two-factor required for the person (P6-X34).
         if (updated.two_factor_required && !user.two_factor_required) onTwoFactorNowRequired();
@@ -317,13 +358,13 @@ function RolesForm({ user, onReload, onTwoFactorNowRequired }: { user: StaffUser
 
   return (
     <section aria-labelledby={`roles-${user.id}`} className="flex flex-col gap-3 border-t border-line pt-5">
-      <h3 id={`roles-${user.id}`} className="text-base font-bold text-ink-900">
+      <h3 ref={headingRef} tabIndex={-1} id={`roles-${user.id}`} className="text-base font-bold text-ink-900">
         {t("rolesTitle")}
       </h3>
-      {roles.isPending ? (
-        <LoadingBlock lines={3} />
-      ) : roles.isError ? (
+      {loadFailed(roles) ? (
         <ErrorState error={roles.error} onRetry={() => void roles.refetch()} />
+      ) : !roles.data ? (
+        <LoadingBlock lines={3} />
       ) : (
         <CheckboxGroup legend={<span className="sr-only">{t("rolesTitle")}</span>} hint={t("rolesHint")}>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -333,15 +374,15 @@ function RolesForm({ user, onReload, onTwoFactorNowRequired }: { user: StaffUser
                 label={role.label}
                 disabled={!user.can.change_roles}
                 checked={selected.includes(role.name)}
-                onChange={(e) => setSelected((list) => (e.target.checked ? [...list, role.name] : list.filter((r) => r !== role.name)))}
+                onChange={(e) => toggle(role.name, e.target.checked)}
               />
             ))}
           </div>
         </CheckboxGroup>
       )}
-      {isStale(error) ? <StaleNotice onReload={onReload} /> : error ? <Notice tone="danger">{describe(error)}</Notice> : null}
+      {isStale(error) ? <StaleNotice onReload={reload} /> : error ? <Notice tone="danger">{describe(error)}</Notice> : null}
       {user.can.change_roles && (
-        <Button variant="secondary" className="self-start" disabled={!changed} loading={secured.pending} onClick={() => setConfirming(true)}>
+        <Button ref={buttonRef} variant="secondary" className="self-start" disabled={!changed} loading={secured.pending} onClick={() => setConfirming(true)}>
           {t("saveRoles")}
         </Button>
       )}
@@ -375,7 +416,7 @@ function RolesForm({ user, onReload, onTwoFactorNowRequired }: { user: StaffUser
 const REASON_MAX = 500;
 
 /** Suspend, reactivate or unlock: shown by the API's `can.suspend` and `can.activate`, never by a rule of ours. */
-function StatusSection({ user }: { user: StaffUser }) {
+function StatusSection({ user, onReload }: { user: StaffUser; onReload: () => Promise<void> }) {
   const t = useTranslations("admin.users");
   const describe = useUsersError();
   const toast = useToast();
@@ -383,6 +424,10 @@ function StatusSection({ user }: { user: StaffUser }) {
   const [dialog, setDialog] = useState<"suspend" | "activate" | null>(null);
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const { headingRef, returnFocusTo } = useSectionFocus();
+  // After a stale 409 was reloaded: the dialog says so and keeps the reason.
+  const [reloaded, setReloaded] = useState(false);
 
   const suspended = user.status === "suspended";
   const locked = isLocked(user);
@@ -401,32 +446,45 @@ function StatusSection({ user }: { user: StaffUser }) {
     change.reset();
     setReason("");
     setReasonError(null);
+    setReloaded(false);
     setDialog(action);
   };
   function close() {
     setDialog(null);
   }
 
+  const reload = async () => {
+    await onReload();
+    change.reset();
+    setReloaded(true);
+  };
+  // The person as read again may be suspended already (or active again): there is nothing left to confirm then.
+  if (dialog !== null && !(dialog === "suspend" ? user.can.suspend : user.can.activate)) setDialog(null);
+
   const confirm = () => {
     const trimmed = reason.trim();
     if (dialog === "suspend" && trimmed === "") {
-      setReasonError(t("reasonRequired"));
+      showFieldError(() => setReasonError(t("reasonRequired")), reasonRef.current);
       return;
     }
     if (trimmed.length > REASON_MAX) {
-      setReasonError(t("reasonLength"));
+      showFieldError(() => setReasonError(t("reasonLength")), reasonRef.current);
       return;
     }
+    setReloaded(false);
     if (dialog) change.mutate(dialog);
   };
 
-  if (!user.can.suspend && !user.can.activate && !suspended && !locked) return null;
+  // One's own record: the API never allows suspending it, so the section says why the button is missing.
+  const own = user.is_self && !user.can.suspend;
+  if (!user.can.suspend && !user.can.activate && !suspended && !locked && !own) return null;
 
   return (
     <section aria-labelledby={`status-${user.id}`} className="flex flex-col gap-3 border-t border-line pt-5">
-      <h3 id={`status-${user.id}`} className="text-base font-bold text-ink-900">
+      <h3 ref={headingRef} tabIndex={-1} id={`status-${user.id}`} className="text-base font-bold text-ink-900">
         {t("statusTitle")}
       </h3>
+      {own && <p className="text-sm/6 text-ink-600">{t("cannotSuspendSelf")}</p>}
       {(suspended || locked) && <p className="text-sm/6 text-ink-600">{suspended ? t("suspendedBody") : t("lockedBody")}</p>}
       {user.can.activate && (
         <Button variant="secondary" className="self-start" onClick={() => open("activate")} icon={<UserCheck aria-hidden className="size-4" />}>
@@ -451,8 +509,10 @@ function StatusSection({ user }: { user: StaffUser }) {
         tone={dialog === "suspend" ? "danger" : "primary"}
         pending={change.isPending}
         onConfirm={confirm}
+        returnFocusTo={returnFocusTo}
       >
         <TextArea
+          ref={reasonRef}
           label={dialog === "suspend" ? t("reason") : t("reasonOptional")}
           required={dialog === "suspend"}
           rows={3}
@@ -465,7 +525,8 @@ function StatusSection({ user }: { user: StaffUser }) {
           error={reasonError}
         />
         {change.error &&
-          (isStale(change.error) ? <Notice tone="warning">{describe(change.error)}</Notice> : <Notice tone="danger">{describe(change.error)}</Notice>)}
+          (isStale(change.error) ? <StaleNotice keepsInput onReload={reload} /> : <Notice tone="danger">{describe(change.error)}</Notice>)}
+        {reloaded && <Notice tone="info">{t("stale.latest")}</Notice>}
       </ConfirmDialog>
     </section>
   );
