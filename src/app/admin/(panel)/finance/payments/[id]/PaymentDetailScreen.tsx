@@ -1,5 +1,6 @@
 "use client";
 
+import { AuditTrailLink } from "@/components/admin/AuditTrailLink";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, Undo2 } from "lucide-react";
 import Link from "next/link";
@@ -128,6 +129,7 @@ function PaymentView({ payment, refundKeys }: { payment: AdminPaymentDetail; ref
               </StatusBadge>
               {payment.needs_review && <ReviewBadge />}
             </span>
+            <AuditTrailLink subjectType="payment" subjectId={payment.id} />
             <p className="text-sm text-ink-600">
               {t("summary", { amount: text.money(payment.amount_fils), date: text.dateTime(payment.created_at) })}
             </p>

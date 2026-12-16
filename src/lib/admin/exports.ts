@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useToast } from "@/components/admin/Toast";
 import { AdminApiError } from "./client";
 import { useAdminErrorMessage } from "./errors";
+import { isPeriodTooLong, useAuditError } from "./audit/errors";
 import { useFinanceError } from "./finance/errors";
 import { createExport, fetchExport, fetchExportUrl } from "./finance/endpoints";
 import type { Ok, Schemas } from "./schemaTypes";
@@ -29,7 +30,7 @@ export type ExportUrl = Ok<"admin.reporting.exports.url">["data"];
 export const EXPORT_STATUSES = ["queued", "running", "ready", "failed", "expired"] as const satisfies readonly ExportStatus[];
 export const EXPORT_FAILURES = ["too_large", "internal_error", "worker_lost"] as const satisfies readonly NonNullable<ExportRecord["failure_code"]>[];
 
-/** The nine reports and the formats each offers (A1b §3.2); the page shows only what the report supports. */
+/** The ten reports and the formats each offers (A1b §3.2); the page shows only what the report supports. */
 export const EXPORT_REPORTS = {
   payments: ["xlsx", "csv"],
   refunds: ["xlsx", "csv"],
@@ -40,6 +41,8 @@ export const EXPORT_REPORTS = {
   reconciliation_runs: ["xlsx", "csv"],
   reconciliation_items: ["xlsx", "csv"],
   wallet_transactions: ["xlsx", "csv"],
+  // A13 (A6): the audit log, for system admins; the download is itself recorded in the log.
+  audit_logs: ["xlsx", "csv"],
 } as const satisfies Record<string, readonly ExportFormat[]>;
 
 export type ExportReportKey = keyof typeof EXPORT_REPORTS;
@@ -108,6 +111,8 @@ export function useExport() {
   const toast = useToast();
   const describe = useAdminErrorMessage();
   const financeError = useFinanceError();
+  // The audit log's export answers AUDIT_PERIOD_TOO_LONG (a text search over 31 days): the API's own sentence.
+  const auditError = useAuditError();
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
   useEffect(() => {
@@ -134,12 +139,12 @@ export function useExport() {
         }
       } catch (error) {
         if (error instanceof ExportStillRunning) toast.info(t("stillRunning"));
-        else toast.error(error instanceof AdminApiError ? financeError(error) : describe(error));
+        else toast.error(error instanceof AdminApiError ? (isPeriodTooLong(error) ? auditError(error) : financeError(error)) : describe(error));
       } finally {
         if (alive.current) setBusy(false);
       }
     },
-    [t, toast, describe, financeError],
+    [t, toast, describe, financeError, auditError],
   );
 
   return { start, busy };

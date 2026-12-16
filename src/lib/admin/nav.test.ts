@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ADMIN_NAV,
+  AUDIT_PATH,
   CANCEL_REVIEWS_PATH,
   activeChildHref,
   activeNavHref,
@@ -66,6 +67,21 @@ describe("ADMIN_NAV", () => {
     expect(fleet.children!.map((c) => c.href)).toEqual(["/admin/fleet/vehicles", "/admin/fleet/drivers", "/admin/trips", "/admin/trips/reports"]);
     expect(ADMIN_NAV.find((m) => m.code === "A04")!.children!.map((c) => c.href)).toEqual(["/admin/schedule", "/admin/capacity", "/admin/waitlist"]);
     expect(ADMIN_NAV.find((m) => m.code === "A05")!.children!.map((c) => c.href)).toEqual(["/admin/workers", "/admin/workers/attendance", "/admin/workers/incentives"]);
+  });
+});
+
+describe("A13 audit log (A6)", () => {
+  it("is built: the entry opens /admin/audit for audit.view and is not marked as coming later", () => {
+    const users = ADMIN_NAV.find((m) => m.code === "A13")!;
+    expect(users.children!.map((c) => `${c.id}:${c.href}:${c.built ? "built" : "later"}`)).toEqual(["staffUsers:/admin/users:built", "audit:/admin/audit:built"]);
+    expect(AUDIT_PATH).toBe("/admin/audit");
+  });
+
+  it("sends a user whose only permission is audit.view to the log, and keeps every earlier destination first", () => {
+    expect(firstAccessiblePath(["audit.view"])).toBe("/admin/audit");
+    expect(firstAccessiblePath(["users.manage", "audit.view"])).toBe("/admin/users");
+    expect(firstAccessiblePath(["incentives.view", "audit.view"])).toBe("/admin/finance/incentive-postings");
+    expect(firstAccessiblePath(["bookings.view", "audit.view"])).toBe("/admin/overview");
   });
 });
 

@@ -161,4 +161,10 @@ export const adminKeys = {
   /** The same event, audience and channel in both languages. */
   notificationTemplateSiblings: (eventKey: string, audience: string, channel: string) =>
     ["admin", "notification-templates", "siblings", eventKey, audience, channel] as const,
+
+  // A13 audit log: every key sits under ["admin", "audit"]. The list is read for a filter set, an entry by id.
+  audit: () => ["admin", "audit"] as const,
+  auditList: (query: Record<string, unknown>) => ["admin", "audit", "list", query] as const,
+  auditEntry: (id: number) => ["admin", "audit", "entry", id] as const,
+  auditFilterOptions: () => ["admin", "audit", "filter-options"] as const,
 };

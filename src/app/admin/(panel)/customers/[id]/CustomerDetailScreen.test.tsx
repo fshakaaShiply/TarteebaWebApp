@@ -57,6 +57,18 @@ beforeEach(() => {
   finance.fetchCustomerWallet.mockResolvedValue(walletPage());
 });
 
+describe("A13 activity link (P6-A43)", () => {
+  it("opens the customer's change history for audit.view, by the customer's ULID, and is hidden without it", async () => {
+    const { unmount } = open([...COORDINATOR, "audit.view"]);
+    const link = await screen.findByRole("link", { name: "Change history" });
+    expect(link).toHaveAttribute("href", `/admin/audit?subject_type=customer&subject_id=${CUSTOMER_ULID}`);
+    unmount();
+    open();
+    await screen.findByRole("heading", { level: 1, name: "Sara Ahmed" });
+    expect(screen.queryByRole("link", { name: "Change history" })).toBeNull();
+  });
+});
+
 describe("A07 profile", () => {
   it("shows who she is: status, contact, the design's profile card and every figure from the API", async () => {
     open();

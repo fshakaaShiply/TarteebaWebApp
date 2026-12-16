@@ -16,7 +16,7 @@ describe("reports and formats", () => {
   it("offers the VAT summary as a PDF too, and the other reports as Excel and CSV", () => {
     expect(EXPORT_REPORTS.vat_summary).toEqual(["xlsx", "csv", "pdf"]);
     for (const [report, formats] of Object.entries(EXPORT_REPORTS)) if (report !== "vat_summary") expect(formats).toEqual(["xlsx", "csv"]);
-    expect(Object.keys(EXPORT_REPORTS)).toHaveLength(9);
+    expect(Object.keys(EXPORT_REPORTS)).toHaveLength(10);
   });
 });
 

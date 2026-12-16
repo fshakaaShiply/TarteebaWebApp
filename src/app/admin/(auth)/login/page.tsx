@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { LOGIN_REASONS } from "@/lib/admin/login-machine";
 import { LoginForm } from "./LoginForm";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -18,7 +19,7 @@ export default async function AdminLoginPage({ searchParams }: PageProps<"/admin
   return (
     <>
       <h1 className="text-[28px]/[38px] font-bold">{t("title")}</h1>
-      <LoginForm next={first(params.next)} reason={reason === "expired" || reason === "signed_out" ? reason : null} />
+      <LoginForm next={first(params.next)} reason={LOGIN_REASONS.find((r) => r === reason) ?? null} />
       <p className="rounded-md bg-neutral-100 px-3.5 py-3 text-[13px]/5 font-medium text-ink-600">{t("lockoutNote")}</p>
     </>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { AuditTrailLink } from "@/components/admin/AuditTrailLink";
 import { useQuery } from "@tanstack/react-query";
 import { Ban, CalendarX2, Check, ChevronRight, CreditCard, RefreshCw, Snowflake, SunMedium, Undo2, UserRoundCog, X } from "lucide-react";
 import Link from "next/link";
@@ -163,6 +164,7 @@ function SubscriptionView({ subscription, handoff, onStale }: { subscription: Su
               <StatusChip status={subscription.status} label={subscription.status_label} pausedTo={subscription.freeze?.to ?? null} />
               <HealthChip health={subscription.payment_health} />
             </div>
+            <AuditTrailLink subjectType="subscription" subjectId={subscription.id} name={subscription.reference} />
             <p className="text-sm text-ink-600">
               {text.type(subscription.type)} · {text.name(subscription.plan_label) || text.name(subscription.service.name)} ·{" "}
               <CustomerLink customer={{ id: subscription.customer.ulid, name: subscription.customer.name }}>{subscription.customer.name ?? t("noName")}</CustomerLink> · {text.name(subscription.zone.name)}

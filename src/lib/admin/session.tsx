@@ -6,12 +6,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AdminApiError, setAdminAuthHandler } from "./client";
 import { fetchMe, logout as logoutRequest } from "./endpoints";
 import { adminKeys } from "./keys";
+import { type LoginReason } from "./login-machine";
 import { TWO_FACTOR_PATH, hasAnyPermission } from "./nav";
 import type { StaffMe } from "./types";
 
 /*
  * The signed-in admin (A01). Loads GET /admin/me once (React Query) and:
- *   - 401 from any admin call (UNAUTHENTICATED, or SESSION_EXPIRED after the idle timeout) → clear every cache and go
+ *   - 401 from any admin call (UNAUTHENTICATED, SESSION_EXPIRED after the idle timeout, or SESSION_REVOKED when an administrator signed the person out) → clear every cache and go
  *     to /admin/login?next=<current path>, with the "session ended" notice when a session existed;
  *   - 403 TWO_FACTOR_SETUP_REQUIRED, or me.two_factor_setup_required → the two-factor enrolment page (P1-10);
  *   - exposes `can()` for hiding what the user lacks. The API still checks every permission.
@@ -28,7 +29,13 @@ export type AdminSession = {
 
 const SessionContext = createContext<AdminSession | null>(null);
 
-export function loginUrl(next: string | null, reason?: "expired" | "signed_out"): string {
+/** The reason a 401 gives: SESSION_REVOKED says an administrator acted, so it never reads as "you were idle". */
+export function sessionEndReason(code: string, hadSession: boolean): LoginReason | undefined {
+  if (code === "SESSION_REVOKED") return "revoked";
+  return hadSession || code === "SESSION_EXPIRED" ? "expired" : undefined;
+}
+
+export function loginUrl(next: string | null, reason?: LoginReason): string {
   const params = new URLSearchParams();
   if (next) params.set("next", next);
   if (reason) params.set("reason", reason);
@@ -81,8 +88,7 @@ export function useAdminSessionGate(): SessionGate {
     () =>
       setAdminAuthHandler((event) => {
         if (event.type === "unauthenticated") {
-          const expired = hadSession.current || event.code === "SESSION_EXPIRED";
-          leaveTo(loginUrl(`${window.location.pathname}${window.location.search}`, expired ? "expired" : undefined));
+          leaveTo(loginUrl(`${window.location.pathname}${window.location.search}`, sessionEndReason(event.code, hadSession.current)));
         } else {
           void queryClient.invalidateQueries({ queryKey: adminKeys.me() });
           if (window.location.pathname !== TWO_FACTOR_PATH) router.replace(TWO_FACTOR_PATH);
@@ -139,6 +145,11 @@ export function useAdminSessionGate(): SessionGate {
 
 export function AdminSessionProvider({ session, children }: { session: AdminSession; children: ReactNode }) {
   return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
+}
+
+/** The session when there is one (a component that also renders outside the panel, or in a test without a session). */
+export function useOptionalAdminSession(): AdminSession | null {
+  return useContext(SessionContext);
 }
 
 export function useAdminSession(): AdminSession {

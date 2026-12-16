@@ -1,5 +1,6 @@
 "use client";
 
+import { AuditTrailLink } from "@/components/admin/AuditTrailLink";
 import { useQuery } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -147,6 +148,7 @@ function SettingRow({ setting, onEdit }: { setting: Setting; onEdit: () => void 
         <code dir="ltr" className="self-start font-latin text-xs text-ink-600">
           {setting.key}
         </code>
+        <AuditTrailLink subjectType="setting" subjectId={setting.key} name={label} />
       </div>
       <div className="flex min-w-[200px] flex-col items-start gap-1">
         <SettingValue setting={setting} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { AuditTrailLink } from "@/components/admin/AuditTrailLink";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, RefreshCw, X } from "lucide-react";
 import Link from "next/link";
@@ -151,6 +152,7 @@ function CaseBody({ c, compact, onClose, onDraftChange, fetching, refreshFailed,
               <SlaChip sla={c.sla} />
               {c.customer_replied && <StatusBadge tone="pending">{t("customerReplied")}</StatusBadge>}
             </div>
+            {!compact && <AuditTrailLink subjectType="complaint" subjectId={c.id} name={c.reference} />}
             {c.status === "closed" && c.close_reason && (
               <p className="text-sm text-ink-600">{t("closedWith", { reason: text.closeReason(c.close_reason, c.close_reason_label), time: text.dateTime(c.closed_at) })}</p>
             )}

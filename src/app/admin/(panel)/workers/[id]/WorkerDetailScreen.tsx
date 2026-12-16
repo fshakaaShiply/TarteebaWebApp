@@ -1,5 +1,6 @@
 "use client";
 
+import { AuditTrailLink } from "@/components/admin/AuditTrailLink";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -163,6 +164,7 @@ function WorkerDetail({ id, tabs, initialTab }: { id: number | null; tabs: reado
             <StatusBadge tone={employmentTone[worker.employment_status] ?? "neutral"}>{text.employmentStatus(worker.employment_status)}</StatusBadge>
             {worker.on_leave_until && <StatusBadge tone="pending">{t("onLeaveUntil", { date: text.dateShort(worker.on_leave_until) })}</StatusBadge>}
             {worker.can_live_out && <StatusBadge tone="confirmed">{t("liveOut")}</StatusBadge>}
+            <AuditTrailLink subjectType="worker" subjectId={worker.id} name={worker.display_name} />
           </div>
         }
       />

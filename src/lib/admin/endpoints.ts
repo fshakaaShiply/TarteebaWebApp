@@ -1,5 +1,6 @@
 import { adminApi, backgroundPoll, unwrap, type ReadOptions } from "./client";
 import type { Ok } from "./schemaTypes";
+import type { AuditDetail, AuditFilterOptions, AuditList } from "./audit/types";
 import { withForce, type ForceInput, type OverridePayload } from "./ops/capacity";
 import type { DriverPayload, VehiclePayload } from "./ops/fleet";
 import type { BlackoutPayload, SlotRulePayload, SlotTemplatePayload } from "./ops/scheduling";
@@ -2106,5 +2107,24 @@ export async function previewNotificationTemplate(id: number, input: TemplatePre
 /** POST /public/zones/check: which zone covers a point (the API checks it again on save). */
 export async function checkZone(lat: number, lng: number): Promise<ZoneCheck> {
   const body = await unwrap(adminApi.POST("/v1/public/zones/check", { body: { lat, lng } as never }));
+  return body.data;
+}
+
+// A13 audit log (audit.view): the list with its filters, one entry with its differences, and the filter choices.
+
+/** GET /admin/audit-logs: `query` is built by lib/admin/audit/query.ts auditApiQuery (the array parameter is `action[]`). */
+export async function fetchAuditLogs(query: Record<string, unknown>, opts: ReadOptions = {}): Promise<AuditList> {
+  return unwrap(adminApi.GET("/v1/admin/audit-logs", { params: { query: query as never }, headers: backgroundPoll(opts.background) }));
+}
+
+/** GET /admin/audit-logs/{id}: the entry, its field-by-field changes, the stored (masked) JSON and the technical details. */
+export async function fetchAuditLog(id: number): Promise<AuditDetail> {
+  const body = await unwrap(adminApi.GET("/v1/admin/audit-logs/{id}", { params: { path: { id } } }));
+  return body.data;
+}
+
+/** GET /admin/audit-logs/filters: actions (virtual ones marked), groups, record types and every staff member. */
+export async function fetchAuditFilterOptions(): Promise<AuditFilterOptions> {
+  const body = await unwrap(adminApi.GET("/v1/admin/audit-logs/filters"));
   return body.data;
 }

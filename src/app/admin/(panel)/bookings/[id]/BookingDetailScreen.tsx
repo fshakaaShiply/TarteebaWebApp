@@ -1,5 +1,6 @@
 "use client";
 
+import { AuditTrailLink } from "@/components/admin/AuditTrailLink";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, RefreshCw } from "lucide-react";
 import Link from "next/link";
@@ -142,6 +143,7 @@ function BookingView({ booking, onStale }: { booking: BookingDetail; onStale: ()
               paymentLabel={booking.payment_status_label}
               series={booking.subscription}
             />
+            <AuditTrailLink subjectType="booking" subjectId={booking.id} name={booking.reference} />
             <p className="text-sm text-ink-600">
               {text.name(booking.service.name)} · {text.dateShort(booking.service_date)} · <SlotLabel name={booking.slot.name} start={booking.slot.start} end={booking.slot.end} /> ·{" "}
               {text.name(booking.zone.name)}

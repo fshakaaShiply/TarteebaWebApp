@@ -1,5 +1,6 @@
 "use client";
 
+import { AuditTrailLink } from "@/components/admin/AuditTrailLink";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, RefreshCw } from "lucide-react";
 import Link from "next/link";
@@ -137,6 +138,7 @@ function CustomerView({ customer, refreshFailed }: { customer: CustomerDetail; r
             <div className="flex flex-wrap items-center gap-1.5">
               <StatusBadge tone={customerToneOf(customer.status)}>{text.status(customer.status, customer.status_label)}</StatusBadge>
             </div>
+            <AuditTrailLink subjectType="customer" subjectId={customer.id} />
             {(customer.phone || customer.email) && (
               <p className="text-sm text-ink-600">
                 {customer.phone && <Ltr>{customer.phone}</Ltr>}

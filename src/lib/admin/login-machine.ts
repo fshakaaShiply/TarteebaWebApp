@@ -81,3 +81,7 @@ export function loginReducer(state: LoginState, event: LoginEvent): LoginState {
       return initialLoginState;
   }
 }
+
+/** Why the sign-in page is shown (its `reason` parameter): an idle timeout, a sign-out, or an administrator ending the session (P6-A45). */
+export const LOGIN_REASONS = ["expired", "signed_out", "revoked"] as const;
+export type LoginReason = (typeof LOGIN_REASONS)[number];

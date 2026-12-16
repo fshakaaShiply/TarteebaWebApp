@@ -12,6 +12,8 @@ import { lockoutMinutes } from "./login-machine";
  */
 export const CODE_MESSAGES: Readonly<Record<string, string>> = {
   NETWORK_ERROR: "network",
+  // 503 from the production check (ops:preflight), documented on every admin route since API wave W1: try again later.
+  SERVICE_MISCONFIGURED: "server",
   FORBIDDEN: "forbidden",
   NOT_FOUND: "notFound",
   STALE_VERSION: "staleVersion",

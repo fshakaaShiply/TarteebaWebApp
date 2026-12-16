@@ -206,4 +206,15 @@ describe("LoginForm", () => {
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/admin"));
   });
+
+  it("tells a person an administrator ended the session, not that she was idle (P6-A45)", () => {
+    renderWithProviders(<LoginForm next="/admin/audit" reason="revoked" />);
+    expect(screen.getByText("An administrator signed you out. Sign in again.")).toBeInTheDocument();
+    expect(screen.queryByText(/Your session ended/)).toBeNull();
+  });
+
+  it("says it in Arabic", () => {
+    renderWithProviders(<LoginForm next={null} reason="revoked" />, { locale: "ar" });
+    expect(screen.getByText("سجّل المسؤول خروجك. سجّل الدخول من جديد.")).toBeInTheDocument();
+  });
 });

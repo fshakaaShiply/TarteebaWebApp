@@ -348,7 +348,8 @@
         "rateLimited": "Too many attempts from this device. Try again in {seconds, plural, one {# second} other {# seconds}}.",
         "network": "We couldn't reach the server. Check your connection and try again.",
         "generic": "Sign-in failed. Please try again."
-      }
+      },
+      "sessionRevoked": "An administrator signed you out. Sign in again."
     },
     "forgot": {
       "title": "Reset your password",
@@ -8990,6 +8991,134 @@
         "blocked": "Account blocked",
         "pending_deletion": "Account being closed",
         "other": "Account not active"
+      }
+    },
+    "audit": {
+      "title": "Audit log",
+      "subtitle": "Who changed what, and when. Entries cannot be edited or deleted.",
+      "caption": "Audit log entries",
+      "showing": "Showing {from} to {to}",
+      "showingAll": "Showing the whole history",
+      "filters": {
+        "search": "Search the log",
+        "searchPlaceholder": "Person, action or reference",
+        "searchHint": "A reference such as TRB-… opens that record's history. Any other text searches people and actions.",
+        "searchShort": "Type at least 2 characters to search.",
+        "from": "From date",
+        "to": "To date",
+        "periodTextLimit": "A text search covers at most {days} days. Choose a shorter period, or search by a reference.",
+        "person": "Person",
+        "allPeople": "Everyone",
+        "group": "Group",
+        "allGroups": "All groups",
+        "securityLog": "Security log",
+        "action": "Action",
+        "allActions": "All actions",
+        "actionsSelected": "{count} actions selected",
+        "subjectType": "Record type",
+        "allSubjectTypes": "All record types",
+        "subjectId": "Record",
+        "subjectIdPlaceholder": "Number, reference or setting key",
+        "requestId": "Request id",
+        "requestIdPlaceholder": "One request",
+        "optionsFailed": "The filter choices could not be loaded.",
+        "optionsRetry": "Try again",
+        "rangeInvalid": "The end date is before the start date.",
+        "chips": {
+          "label": "Filters set by a link",
+          "actorId": "Person: {id}",
+          "actorType": "Actor type: {type}",
+          "clear": "Remove this filter"
+        }
+      },
+      "columns": {
+        "time": "Time",
+        "person": "Person",
+        "action": "Action",
+        "record": "Record",
+        "before": "Before",
+        "after": "After",
+        "open": "Details"
+      },
+      "openEntry": "Details of {action}, {time}",
+      "empty": "No matching entries",
+      "emptyBody": "Change the filters or choose a longer period.",
+      "emptyPlain": "No entries in this period",
+      "referenceNotFound": "No log for this reference",
+      "referenceNotFoundBody": "Check the reference, or search for a person or an action instead.",
+      "resolved": "Showing the history of {label}, with its related records.",
+      "periodError": "This period is too long",
+      "noValue": "(empty)",
+      "noReference": "No reference",
+      "missingRecord": "This record no longer exists.",
+      "drawer": {
+        "loadFailed": "This entry could not be loaded.",
+        "retry": "Try again",
+        "when": "When",
+        "person": "Person",
+        "record": "Record",
+        "group": "Group",
+        "reason": "Reason",
+        "reasonErased": "Removed at the customer's request",
+        "changes": "Changes",
+        "noChanges": "No field changes were recorded for this entry.",
+        "showUnchanged": "Show unchanged fields ({count})",
+        "hideUnchanged": "Hide unchanged fields",
+        "onlyUnchanged": "No field changed.",
+        "truncated": "This entry changed more fields than are shown here. The raw data below holds all of them.",
+        "before": "Before",
+        "after": "After",
+        "kind": {
+          "added": "Added",
+          "removed": "Removed",
+          "changed": "Changed",
+          "unchanged": "Unchanged"
+        },
+        "added": "Added: {items}",
+        "removed": "Removed: {items}",
+        "raw": "Raw data",
+        "showRaw": "Show raw data",
+        "hideRaw": "Hide raw data",
+        "rawNote": "Sensitive values are masked, exactly as the server sends them.",
+        "rawBefore": "Before (stored)",
+        "rawAfter": "After (stored)",
+        "rawNone": "none",
+        "technical": "Technical details",
+        "ip": "IP address",
+        "device": "Device",
+        "requestId": "Request id",
+        "sameRequest": "{count, plural, one {# entry in the same request} other {# entries in the same request}}",
+        "showSameRequest": "Show the entries of this request",
+        "notRecorded": "Not recorded"
+      },
+      "export": {
+        "button": "Export",
+        "title": "Export the audit log",
+        "intro": "The file holds the entries that match the filters on screen, in the period you choose below.",
+        "recorded": "This download is recorded in the audit log: who exported it, when, and with which filters.",
+        "period": "Period",
+        "from": "From date",
+        "to": "To date",
+        "periodTextLimit": "A text search covers at most {days} days. Choose a shorter period, or search by a reference.",
+        "periodRequired": "Choose both dates.",
+        "format": "File format",
+        "formats": {
+          "xlsx": "Excel (.xlsx)",
+          "csv": "CSV (.csv)"
+        },
+        "confirm": "Export and record it",
+        "cancel": "Cancel",
+        "rangeInvalid": "The end date is before the start date.",
+        "periodTooLong": "The period cannot be longer than {days} days."
+      },
+      "errors": {
+        "AUDIT_PERIOD_TOO_LONG": "The log period cannot be longer than {days} days.",
+        "AUDIT_PERIOD_TOO_LONG_plain": "The period is too long. Choose a shorter one."
+      },
+      "trail": {
+        "link": "Change history",
+        "label": "Change history of {name}",
+        "generic": "Open the change history of this record in the audit log"
       }
     }
   },
