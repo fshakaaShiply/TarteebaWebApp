@@ -5487,48 +5487,6 @@
         "EXPORT_NOT_READY": "الملف ليس جاهزًا بعد. حاول بعد لحظات.",
         "EXPORT_EXPIRED": "انتهت صلاحية هذا الملف. اطلب التصدير من جديد."
       },
-      "exports": {
-        "button": "تصدير",
-        "formatsLabel": "صيغة الملف",
-        "formats": {
-          "xlsx": "Excel (.xlsx)",
-          "csv": "CSV (.csv)",
-          "pdf": "PDF (.pdf)"
-        },
-        "preparing": "جارٍ تجهيز ملفك…",
-        "ready": "ملفك جاهز: {file}",
-        "expired": "انتهت صلاحية الملف قبل تنزيله. اطلب التصدير من جديد.",
-        "stillRunning": "يستغرق تجهيز الملف وقتًا أطول من المعتاد. سيظهر في صفحة التصدير عند جاهزيته.",
-        "failure": {
-          "too_large": "عدد الصفوف أكبر من أن يُصدَّر في ملف واحد. ضيّق عوامل التصفية وحاول من جديد.",
-          "internal_error": "تعذّر تجهيز الملف. حاول من جديد.",
-          "worker_lost": "لم يكتمل تجهيز الملف في الوقت المناسب. حاول من جديد."
-        },
-        "status": {
-          "queued": "بالانتظار",
-          "running": "قيد التجهيز",
-          "ready": "جاهز",
-          "failed": "تعذّر",
-          "expired": "منتهي الصلاحية"
-        },
-        "title": "التصدير",
-        "subtitle": "الملفات التي طلبتها خلال الأيام الأخيرة. يُحتفظ بالملف الجاهز يومًا واحدًا.",
-        "caption": "عمليات التصدير",
-        "columns": {
-          "report": "التقرير",
-          "format": "الصيغة",
-          "created": "وقت الطلب",
-          "status": "الحالة",
-          "size": "الحجم",
-          "expires": "متاح حتى",
-          "download": "التنزيل"
-        },
-        "rows": "{count, plural, zero {لا صفوف} one {صف واحد} two {صفان} few {# صفوف} many {# صفًا} other {# صف}}",
-        "download": "تنزيل",
-        "downloadLabel": "تنزيل {file}",
-        "empty": "لا توجد عمليات تصدير بعد.",
-        "emptyBody": "استخدم زر التصدير في أي قائمة لتجهيز ملف."
-      },
       "reconciliation": {
         "title": "التسوية",
         "subtitle": "تقارير تسوية مزود الدفع مقابل مدفوعاتنا واستردادنا، تسوية واحدة لكل يوم.",
@@ -6026,6 +5984,48 @@
           "noteField": "ملاحظة (للموظفين فقط)"
         }
       }
+    },
+    "exports": {
+      "button": "تصدير",
+      "formatsLabel": "صيغة الملف",
+      "formats": {
+        "xlsx": "Excel (.xlsx)",
+        "csv": "CSV (.csv)",
+        "pdf": "PDF (.pdf)"
+      },
+      "preparing": "جارٍ تجهيز ملفك…",
+      "ready": "ملفك جاهز: {file}",
+      "expired": "انتهت صلاحية الملف قبل تنزيله. اطلب التصدير من جديد.",
+      "stillRunning": "يستغرق تجهيز الملف وقتًا أطول من المعتاد. سيظهر في صفحة التصدير عند جاهزيته.",
+      "failure": {
+        "too_large": "عدد الصفوف أكبر من أن يُصدَّر في ملف واحد. ضيّق عوامل التصفية وحاول من جديد.",
+        "internal_error": "تعذّر تجهيز الملف. حاول من جديد.",
+        "worker_lost": "لم يكتمل تجهيز الملف في الوقت المناسب. حاول من جديد."
+      },
+      "status": {
+        "queued": "بالانتظار",
+        "running": "قيد التجهيز",
+        "ready": "جاهز",
+        "failed": "تعذّر",
+        "expired": "منتهي الصلاحية"
+      },
+      "title": "التصدير",
+      "subtitle": "الملفات التي طلبتها خلال الأيام الأخيرة. يُحتفظ بالملف الجاهز يومًا واحدًا.",
+      "caption": "عمليات التصدير",
+      "columns": {
+        "report": "التقرير",
+        "format": "الصيغة",
+        "created": "وقت الطلب",
+        "status": "الحالة",
+        "size": "الحجم",
+        "expires": "متاح حتى",
+        "download": "التنزيل"
+      },
+      "rows": "{count, plural, zero {لا صفوف} one {صف واحد} two {صفان} few {# صفوف} many {# صفًا} other {# صف}}",
+      "download": "تنزيل",
+      "downloadLabel": "تنزيل {file}",
+      "empty": "لا توجد عمليات تصدير بعد.",
+      "emptyBody": "استخدم زر التصدير في أي قائمة لتجهيز ملف."
     },
     "notificationTemplates": {
       "title": "قوالب الإشعارات",
@@ -9313,6 +9313,190 @@
       "trail": {
         "link": "سجل التغييرات",
         "label": "سجل التغييرات في {name}"
+      }
+    },
+    "reports": {
+      "title": "التقارير",
+      "subtitle": "مؤشرات الأداء مع تعريف طريقة الاحتساب",
+      "tabsLabel": "أنواع التقارير",
+      "refresh": "تحديث",
+      "print": "طباعة",
+      "madeAt": "أُعدّ في {time}",
+      "updating": "جارٍ تحديث الأرقام…",
+      "period": "من {from} إلى {to}، {days, plural, zero {لا أيام} one {يوم واحد} two {يومان} few {# أيام} many {# يومًا} other {# يوم}}",
+      "compareWith": "مقارنةً بالفترة من {from} إلى {to}",
+      "compareNone": "دون مقارنة بفترة أخرى",
+      "periodDiffers": "الأرقام المعروضة للفترة من {from} إلى {to}. صحّح التواريخ لتحديثها.",
+      "filtersLabel": "عوامل تصفية التقرير",
+      "filters": {
+        "from": "من",
+        "to": "إلى",
+        "zone": "المنطقة",
+        "allZones": "كل المناطق",
+        "service": "الخدمة",
+        "allServices": "كل الخدمات",
+        "channel": "القناة",
+        "allChannels": "كل القنوات",
+        "worker": "العاملة",
+        "allWorkers": "كل العاملات",
+        "driver": "السائق",
+        "allDrivers": "كل السائقين",
+        "compare": "المقارنة مع",
+        "clear": "مسح عوامل التصفية",
+        "unknownChoice": "#{id}"
+      },
+      "presets": {
+        "label": "الفترة",
+        "this_week": "هذا الأسبوع",
+        "last_7_days": "آخر 7 أيام",
+        "this_month": "هذا الشهر",
+        "last_month": "الشهر الماضي",
+        "last_90_days": "آخر 90 يومًا",
+        "this_year": "هذه السنة",
+        "custom": "فترة مخصصة"
+      },
+      "compare": {
+        "previous_period": "الفترة السابقة",
+        "previous_year": "الفترة نفسها من السنة الماضية",
+        "none": "دون مقارنة"
+      },
+      "errors": {
+        "period_order": "تاريخ النهاية يسبق تاريخ البداية.",
+        "period_too_long": "لا يمكن أن تزيد الفترة على {days} يومًا.",
+        "future_date": "لا يمكن أن يكون تاريخ النهاية في المستقبل.",
+        "occupancy_future": "في تقرير الإشغال، يجوز أن يتأخر تاريخ النهاية عن اليوم حتى {days} يومًا فقط.",
+        "refusedTitle": "تعذّر عرض التقرير بعوامل التصفية هذه",
+        "refusedBody": "رفضت خدمة التقارير عوامل التصفية. غيّرها وحاول من جديد.",
+        "loadTitle": "تعذّر تحميل التقرير",
+        "refreshFailed": "تعذّر تحديث الأرقام. الأرقام المعروضة أُعدّت في {time}."
+      },
+      "units": {
+        "minutes": "{value} دقيقة",
+        "points": "{value} نقطة"
+      },
+      "card": {
+        "definitionOf": "طريقة احتساب {label}",
+        "previous": "السابق: {value}",
+        "previousMissing": "السابق: لا يوجد رقم",
+        "partsOf": "{numerator} من {denominator}",
+        "eligible": "العملاء المستحقون للقياس: {count}",
+        "up": "ارتفاع عن الفترة السابقة",
+        "down": "انخفاض عن الفترة السابقة",
+        "same": "لا تغيّر عن الفترة السابقة",
+        "changeMissing": "لا يوجد رقم للتغيّر",
+        "cardsLabel": "المؤشرات الرئيسية"
+      },
+      "nullReasons": {
+        "not_recorded": "غير مسجل",
+        "no_data": "لا توجد بيانات كافية",
+        "not_applicable": "لا ينطبق مع عوامل التصفية هذه",
+        "tooEarly": "الوقت مبكر"
+      },
+      "definitions": {
+        "printTitle": "التعريفات"
+      },
+      "chart": {
+        "title": "{title} عبر الزمن",
+        "alt": "رسم بياني: {title}. {points, plural, zero {لا نقاط} one {نقطة واحدة} two {نقطتان} few {# نقاط} many {# نقطة} other {# نقطة}}. الأرقام نفسها في الجدول أسفله.",
+        "loading": "جارٍ تحميل الرسم البياني…",
+        "seriesLabel": "الخطوط المعروضة",
+        "tableCaption": "{title}: الأرقام خلف الرسم البياني",
+        "period": "الفترة",
+        "groups": {
+          "count": "الأعداد",
+          "fils": "المبالغ (د.إ)",
+          "percent": "النسب (%)",
+          "minutes": "الدقائق",
+          "x100": "التقييمات والمتوسطات"
+        }
+      },
+      "table": {
+        "total": "الإجمالي",
+        "sortBy": "ترتيب حسب {column}",
+        "ascending": "مرتب تصاعديًا",
+        "descending": "مرتب تنازليًا",
+        "empty": "لا توجد صفوف في هذه الفترة.",
+        "expand": "عرض {name}",
+        "collapse": "إخفاء {name}",
+        "sectionsLabel": "التفصيلات"
+      },
+      "breakdowns": {
+        "series": "عبر الزمن",
+        "by_payable_type": "حسب سبب الدفع",
+        "by_service": "حسب الخدمة",
+        "by_channel": "حسب القناة",
+        "by_zone": "حسب المنطقة",
+        "by_worker": "حسب العاملة",
+        "by_slot": "حسب الموعد",
+        "exclusions": "أسباب عدم توفر الفترات",
+        "cohorts": "حسب شهر أول زيارة",
+        "by_first_kind": "حسب نوع أول حجز",
+        "reasons_by_zone": "أسباب الشكاوى حسب المنطقة",
+        "reasons_by_service": "أسباب الشكاوى حسب الخدمة",
+        "reasons_by_worker": "أسباب الشكاوى حسب العاملة",
+        "rating_distribution": "التقييمات حسب النجوم",
+        "cancellations_by_reason": "الإلغاءات حسب السبب",
+        "by_vehicle": "حسب السيارة",
+        "by_driver": "حسب السائق",
+        "by_type": "حسب نوع الاشتراك",
+        "by_status": "حسب الحالة"
+      },
+      "rowLabel": {
+        "by_payable_type": "سبب الدفع",
+        "by_service": "الخدمة",
+        "by_channel": "القناة",
+        "by_zone": "المنطقة",
+        "by_worker": "العاملة",
+        "by_slot": "الموعد",
+        "exclusions": "السبب",
+        "cohorts": "الشهر",
+        "by_first_kind": "أول حجز",
+        "reasons_by_zone": "المنطقة",
+        "reasons_by_service": "الخدمة",
+        "reasons_by_worker": "العاملة",
+        "rating_distribution": "النجوم",
+        "cancellations_by_reason": "السبب",
+        "by_vehicle": "السيارة",
+        "by_driver": "السائق",
+        "by_type": "النوع",
+        "by_status": "الحالة"
+      },
+      "notes": {
+        "title": "عن هذه الأرقام",
+        "grace_minutes": "تُحتسب الزيارة في موعدها إذا وصلت العاملة خلال {minutes, plural, zero {لحظات} one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}} من بدايتها.",
+        "incentive_periods": "الحوافز تخص الأشهر: {months}.",
+        "live_dates": "{scope, select, period {الفترة} comparison {فترة المقارنة} other {الأرقام}}: حُسبت أرقام {dates} مباشرة لعدم وجود أرقام محفوظة لها بعد.",
+        "approximate_dates": "{scope, select, period {الفترة} comparison {فترة المقارنة} other {الأرقام}}: أرقام الفترة من {from} إلى {to} تقريبية، فقد أُكملت لاحقًا من بيانات العاملات الحالية.",
+        "approximate_history": "السجل قبل {date} تقريبي.",
+        "document_gap": "هناك مستندات ناقصة: مبلغ {amount} من المدفوعات والمبالغ المستردة لا فاتورة ضريبية له ولا إشعار دائن بعد.",
+        "unpriced_visits": "الإيراد لا يشمل الزيارات التي لم تُسعَّر فترة اشتراكها بعد:",
+        "unpricedVisit": "الزيارة {id}",
+        "transport_not_recorded": "الكيلومترات والوقود وتكلفة الحجز الواحد غير مسجلة بعد.",
+        "domain_pending": "هذا التقرير ليس جاهزًا بعد."
+      },
+      "aggregates": {
+        "title": "الأرقام المحفوظة",
+        "builtThrough": "محفوظة حتى {date}.",
+        "notBuilt": "لم يُحفظ أي يوم بعد.",
+        "approximate": "{count, plural, zero {لا أيام محفوظة تقريبية: {dates}.} one {يوم محفوظ واحد تقريبي: {dates}.} two {يومان محفوظان تقريبيان: {dates}.} few {# أيام محفوظة تقريبية: {dates}.} many {# يومًا محفوظًا تقريبية: {dates}.} other {# يوم محفوظ تقريبية: {dates}.}}",
+        "lastCheck": "آخر فحص: {date}، {status}.",
+        "noCheck": "لم يُفحص بعد."
+      },
+      "empty": {
+        "title": "لا توجد بيانات في هذه الفترة",
+        "body": "جرّب فترة أخرى أو عوامل تصفية أقل. عوامل التصفية محفوظة."
+      },
+      "export": {
+        "group": "تصدير الجدول",
+        "label": "تصدير"
+      },
+      "printing": {
+        "title": "تقرير {domain}",
+        "filters": "عوامل التصفية",
+        "noFilters": "بلا عوامل تصفية",
+        "generated": "تاريخ الإعداد: {time}",
+        "version": "إصدار التعريفات {version}",
+        "period": "الفترة"
       }
     }
   },

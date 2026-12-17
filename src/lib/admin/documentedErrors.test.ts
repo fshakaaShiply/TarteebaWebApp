@@ -50,6 +50,7 @@ const SCREENS: { name: string; prefixes: string[]; own: readonly string[]; ownNa
   { name: "A10 quality", prefixes: ["admin.quality."], own: QUALITY_ERROR_CODES, ownNamespace: "admin.quality.errors" },
   // P6 (A6): the audit log's three reads. AUDIT_PERIOD_TOO_LONG reads as the API's own sentence, with ours when it has none.
   { name: "A13 audit log", prefixes: ["admin.audit."], own: AUDIT_ERROR_CODES, ownNamespace: "admin.audit.errors" },
+  { name: "A12 reports", prefixes: ["admin.reporting.reports."], own: [], ownNamespace: "admin.errors" },
   // P6 (A5): staff users, roles and permissions of API slice A2. The re-entry codes are worded at their field (admin.errors.*).
   { name: "A13 users and roles", prefixes: ["admin.identity.staff-users.", "admin.identity.roles.", "admin.identity.permissions."], own: USERS_ERROR_CODES, ownNamespace: "admin.users.errors" },
   { name: "A11 settings", prefixes: ["admin.settings.update"], own: [], ownNamespace: "admin.errors" },

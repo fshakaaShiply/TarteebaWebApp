@@ -27,7 +27,7 @@ type Props = {
  * button, closes on Escape, on a click outside and after a choice, and returns focus to the button.
  */
 export function ExportButton({ report, filters, formats, label, variant = "outline", className }: Props) {
-  const t = useTranslations("admin.finance.exports");
+  const t = useTranslations("admin.exports");
   const { can } = useAdminSession();
   const { start, busy } = useExport();
   const [open, setOpen] = useState(false);

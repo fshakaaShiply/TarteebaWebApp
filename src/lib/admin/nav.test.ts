@@ -3,6 +3,8 @@ import {
   ADMIN_NAV,
   AUDIT_PATH,
   CANCEL_REVIEWS_PATH,
+  REPORTS_PATH,
+  REPORTS_READ,
   activeChildHref,
   activeNavHref,
   filterNav,
@@ -82,6 +84,25 @@ describe("A13 audit log (A6)", () => {
     expect(firstAccessiblePath(["users.manage", "audit.view"])).toBe("/admin/users");
     expect(firstAccessiblePath(["incentives.view", "audit.view"])).toBe("/admin/finance/incentive-postings");
     expect(firstAccessiblePath(["bookings.view", "audit.view"])).toBe("/admin/overview");
+  });
+});
+
+describe("A12 reports (W1)", () => {
+  it("is built: the entry opens /admin/reports for any one reports.view.* permission", () => {
+    const reports = ADMIN_NAV.find((m) => m.code === "A12")!;
+    expect(reports.built).toBe(true);
+    expect(reports.href).toBe(REPORTS_PATH);
+    expect(REPORTS_PATH).toBe("/admin/reports");
+    for (const permission of REPORTS_READ) expect(ids([permission])).toContain("reports");
+  });
+
+  it("sends a user with only reports.view.* to the reports, ahead of the audit log only, and keeps every earlier destination first", () => {
+    for (const permission of REPORTS_READ) expect(firstAccessiblePath([permission])).toBe("/admin/reports");
+    expect(firstAccessiblePath(["reports.view.finance", "audit.view"])).toBe("/admin/reports");
+    expect(firstAccessiblePath(["audit.view"])).toBe("/admin/audit");
+    expect(firstAccessiblePath(["incentives.view", "reports.view.staff"])).toBe("/admin/finance/incentive-postings");
+    expect(firstAccessiblePath(["bookings.view", "reports.view.operations"])).toBe("/admin/overview");
+    expect(firstAccessiblePath(["reports.export"])).not.toBe("/admin/reports");
   });
 });
 

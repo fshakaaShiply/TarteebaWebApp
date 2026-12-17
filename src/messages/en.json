@@ -5487,48 +5487,6 @@
         "EXPORT_NOT_READY": "This file isn't ready yet. Try again in a moment.",
         "EXPORT_EXPIRED": "This file has expired. Ask for the export again."
       },
-      "exports": {
-        "button": "Export",
-        "formatsLabel": "File format",
-        "formats": {
-          "xlsx": "Excel (.xlsx)",
-          "csv": "CSV (.csv)",
-          "pdf": "PDF (.pdf)"
-        },
-        "preparing": "Preparing your file…",
-        "ready": "Your file is ready: {file}",
-        "expired": "This file expired before it could be downloaded. Ask for the export again.",
-        "stillRunning": "The file is taking longer than usual. It will appear on the Exports page when it is ready.",
-        "failure": {
-          "too_large": "There are too many rows to export in one file. Narrow the filters and try again.",
-          "internal_error": "The file couldn't be prepared. Try again.",
-          "worker_lost": "The file wasn't finished in time. Try again."
-        },
-        "status": {
-          "queued": "Waiting",
-          "running": "Preparing",
-          "ready": "Ready",
-          "failed": "Failed",
-          "expired": "Expired"
-        },
-        "title": "Exports",
-        "subtitle": "The files you asked for in the last days. A ready file is kept for a day.",
-        "caption": "Exports",
-        "columns": {
-          "report": "Report",
-          "format": "Format",
-          "created": "Requested",
-          "status": "Status",
-          "size": "Size",
-          "expires": "Available until",
-          "download": "Download"
-        },
-        "rows": "{count, plural, one {# row} other {# rows}}",
-        "download": "Download",
-        "downloadLabel": "Download {file}",
-        "empty": "No exports yet.",
-        "emptyBody": "Use the Export button on a list to prepare a file."
-      },
       "reconciliation": {
         "title": "Reconciliation",
         "subtitle": "The payment provider's settlement reports against our payments and refunds, one run per day.",
@@ -6026,6 +5984,48 @@
           "noteField": "Note (staff only)"
         }
       }
+    },
+    "exports": {
+      "button": "Export",
+      "formatsLabel": "File format",
+      "formats": {
+        "xlsx": "Excel (.xlsx)",
+        "csv": "CSV (.csv)",
+        "pdf": "PDF (.pdf)"
+      },
+      "preparing": "Preparing your file…",
+      "ready": "Your file is ready: {file}",
+      "expired": "This file expired before it could be downloaded. Ask for the export again.",
+      "stillRunning": "The file is taking longer than usual. It will appear on the Exports page when it is ready.",
+      "failure": {
+        "too_large": "There are too many rows to export in one file. Narrow the filters and try again.",
+        "internal_error": "The file couldn't be prepared. Try again.",
+        "worker_lost": "The file wasn't finished in time. Try again."
+      },
+      "status": {
+        "queued": "Waiting",
+        "running": "Preparing",
+        "ready": "Ready",
+        "failed": "Failed",
+        "expired": "Expired"
+      },
+      "title": "Exports",
+      "subtitle": "The files you asked for in the last days. A ready file is kept for a day.",
+      "caption": "Exports",
+      "columns": {
+        "report": "Report",
+        "format": "Format",
+        "created": "Requested",
+        "status": "Status",
+        "size": "Size",
+        "expires": "Available until",
+        "download": "Download"
+      },
+      "rows": "{count, plural, one {# row} other {# rows}}",
+      "download": "Download",
+      "downloadLabel": "Download {file}",
+      "empty": "No exports yet.",
+      "emptyBody": "Use the Export button on a list to prepare a file."
     },
     "notificationTemplates": {
       "title": "Notification templates",
@@ -9313,6 +9313,190 @@
       "trail": {
         "link": "Change history",
         "label": "Change history of {name}"
+      }
+    },
+    "reports": {
+      "title": "Reports",
+      "subtitle": "Performance figures, each with how it is worked out",
+      "tabsLabel": "Report types",
+      "refresh": "Refresh",
+      "print": "Print",
+      "madeAt": "Made {time}",
+      "updating": "Updating the figures…",
+      "period": "{from} to {to}, {days, plural, one {# day} other {# days}}",
+      "compareWith": "Compared with {from} to {to}",
+      "compareNone": "Not compared with another period",
+      "periodDiffers": "The figures shown are for {from} to {to}. Correct the dates to update them.",
+      "filtersLabel": "Report filters",
+      "filters": {
+        "from": "From",
+        "to": "To",
+        "zone": "Zone",
+        "allZones": "All zones",
+        "service": "Service",
+        "allServices": "All services",
+        "channel": "Channel",
+        "allChannels": "All channels",
+        "worker": "Cleaner",
+        "allWorkers": "All cleaners",
+        "driver": "Driver",
+        "allDrivers": "All drivers",
+        "compare": "Compare with",
+        "clear": "Clear filters",
+        "unknownChoice": "#{id}"
+      },
+      "presets": {
+        "label": "Period",
+        "this_week": "This week",
+        "last_7_days": "Last 7 days",
+        "this_month": "This month",
+        "last_month": "Last month",
+        "last_90_days": "Last 90 days",
+        "this_year": "This year",
+        "custom": "Custom"
+      },
+      "compare": {
+        "previous_period": "Previous period",
+        "previous_year": "Same dates last year",
+        "none": "No comparison"
+      },
+      "errors": {
+        "period_order": "The end date is before the start date.",
+        "period_too_long": "The period can be at most {days} days.",
+        "future_date": "The end date can't be in the future.",
+        "occupancy_future": "For occupancy, the end date can be at most {days} days from today.",
+        "refusedTitle": "The report can't be shown for these filters",
+        "refusedBody": "The report service refused the filters. Change them and try again.",
+        "loadTitle": "The report couldn't be loaded",
+        "refreshFailed": "The figures couldn't be refreshed. The ones shown were made {time}."
+      },
+      "units": {
+        "minutes": "{value} min",
+        "points": "{value} pts"
+      },
+      "card": {
+        "definitionOf": "How {label} is worked out",
+        "previous": "Previous: {value}",
+        "previousMissing": "Previous: no figure",
+        "partsOf": "{numerator} of {denominator}",
+        "eligible": "Eligible customers: {count}",
+        "up": "up on the previous period",
+        "down": "down on the previous period",
+        "same": "no change on the previous period",
+        "changeMissing": "No change figure",
+        "cardsLabel": "Key figures"
+      },
+      "nullReasons": {
+        "not_recorded": "Not recorded",
+        "no_data": "Not enough data",
+        "not_applicable": "Not applicable with these filters",
+        "tooEarly": "Too early"
+      },
+      "definitions": {
+        "printTitle": "Definitions"
+      },
+      "chart": {
+        "title": "{title} over time",
+        "alt": "Chart: {title}. {points, plural, one {# point} other {# points}}. The same figures are in the table below.",
+        "loading": "Loading the chart…",
+        "seriesLabel": "Lines shown",
+        "tableCaption": "{title}: the figures behind the chart",
+        "period": "Period",
+        "groups": {
+          "count": "Counts",
+          "fils": "Amounts (AED)",
+          "percent": "Rates (%)",
+          "minutes": "Minutes",
+          "x100": "Ratings and averages"
+        }
+      },
+      "table": {
+        "total": "Total",
+        "sortBy": "Sort by {column}",
+        "ascending": "sorted ascending",
+        "descending": "sorted descending",
+        "empty": "No rows in this period.",
+        "expand": "Show {name}",
+        "collapse": "Hide {name}",
+        "sectionsLabel": "Breakdowns"
+      },
+      "breakdowns": {
+        "series": "Over time",
+        "by_payable_type": "By what was paid for",
+        "by_service": "By service",
+        "by_channel": "By channel",
+        "by_zone": "By zone",
+        "by_worker": "By cleaner",
+        "by_slot": "By time slot",
+        "exclusions": "Why slots were not available",
+        "cohorts": "By month of first visit",
+        "by_first_kind": "By first booking type",
+        "reasons_by_zone": "Complaint reasons by zone",
+        "reasons_by_service": "Complaint reasons by service",
+        "reasons_by_worker": "Complaint reasons by cleaner",
+        "rating_distribution": "Ratings by stars",
+        "cancellations_by_reason": "Cancellations by reason",
+        "by_vehicle": "By vehicle",
+        "by_driver": "By driver",
+        "by_type": "By subscription type",
+        "by_status": "By status"
+      },
+      "rowLabel": {
+        "by_payable_type": "Paid for",
+        "by_service": "Service",
+        "by_channel": "Channel",
+        "by_zone": "Zone",
+        "by_worker": "Cleaner",
+        "by_slot": "Time slot",
+        "exclusions": "Reason",
+        "cohorts": "Month",
+        "by_first_kind": "First booking",
+        "reasons_by_zone": "Zone",
+        "reasons_by_service": "Service",
+        "reasons_by_worker": "Cleaner",
+        "rating_distribution": "Stars",
+        "cancellations_by_reason": "Reason",
+        "by_vehicle": "Vehicle",
+        "by_driver": "Driver",
+        "by_type": "Type",
+        "by_status": "Status"
+      },
+      "notes": {
+        "title": "About these figures",
+        "grace_minutes": "On time means arriving within {minutes, plural, one {# minute} other {# minutes}} of the visit's start.",
+        "incentive_periods": "Incentives are for the months {months}.",
+        "live_dates": "{scope, select, period {Period} comparison {Comparison period} other {Figures}}: the figures for {dates} were worked out live because no stored figures exist for them yet.",
+        "approximate_dates": "{scope, select, period {Period} comparison {Comparison period} other {Figures}}: the figures from {from} to {to} are approximate. They were filled in afterwards from today's cleaner data.",
+        "approximate_history": "History before {date} is approximate.",
+        "document_gap": "Some documents are missing: {amount} of payments and refunds has no tax invoice or credit note yet.",
+        "unpriced_visits": "Revenue leaves out visits whose subscription period is not priced yet:",
+        "unpricedVisit": "Visit {id}",
+        "transport_not_recorded": "Kilometres, fuel and cost per booking are not recorded yet.",
+        "domain_pending": "This report is not ready yet."
+      },
+      "aggregates": {
+        "title": "Stored figures",
+        "builtThrough": "Built through {date}.",
+        "notBuilt": "No day has been stored yet.",
+        "approximate": "{count, plural, one {# stored day is approximate: {dates}.} other {# stored days are approximate: {dates}.}}",
+        "lastCheck": "Last check: {date}, {status}.",
+        "noCheck": "Not checked yet."
+      },
+      "empty": {
+        "title": "No data in this period",
+        "body": "Try another period or fewer filters. Your filters are kept."
+      },
+      "export": {
+        "group": "Export the table",
+        "label": "Export"
+      },
+      "printing": {
+        "title": "{domain} report",
+        "filters": "Filters",
+        "noFilters": "No filters",
+        "generated": "Generated {time}",
+        "version": "Definitions version {version}",
+        "period": "Period"
       }
     }
   },

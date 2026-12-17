@@ -69,6 +69,20 @@ export function formatCount(value: number): string {
   return new Intl.NumberFormat("en-US").format(value);
 }
 
+/**
+ * A number with thousands separators and Latin digits, at most `maxFraction` decimals (never more than the figure has) and
+ * at least `minFraction`: (1234.5, 1) → "1,234.5", (4.5, 2, 2) → "4.50". For the report figures (A12).
+ */
+export function formatDecimal(value: number, maxFraction: number, minFraction = 0): string {
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: maxFraction, minimumFractionDigits: Math.min(minFraction, maxFraction) }).format(value);
+}
+
+/** A local date "YYYY-MM-DD" as day and short month, no year: "13 Oct" / "13 أكتوبر". Anything else comes back unchanged. */
+export function formatDayMonth(value: string, locale: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  return new Intl.DateTimeFormat(intlLocale(locale), { day: "numeric", month: "short", timeZone: BUSINESS_TIME_ZONE }).format(new Date(`${value}T12:00:00Z`));
+}
+
 /** The month of a local date: "أكتوبر 2026" / "October 2026". */
 export function formatMonth(value: string | null | undefined, locale: string): string {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return value ?? "";

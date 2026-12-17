@@ -214,6 +214,7 @@ const FADED: Record<string, string> = {
   "components/admin/FileField.tsx opacity-70": INACTIVE,
   "components/admin/DataTable.tsx opacity-60": BUSY,
   "app/admin/(panel)/finance/FinanceSummaryScreen.tsx opacity-60": BUSY,
+  "app/admin/(panel)/reports/ReportsScreen.tsx opacity-60": BUSY,
   "app/admin/(panel)/schedule/ScheduleGrid.tsx opacity-60": BUSY,
   "app/admin/(panel)/settings/notifications/[id]/TemplateEditorScreen.tsx opacity-60": BUSY,
   "app/admin/(panel)/trips/RoundPanel.tsx opacity-70": BUSY,

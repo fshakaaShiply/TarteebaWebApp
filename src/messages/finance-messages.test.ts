@@ -169,10 +169,10 @@ describe.each([
   });
 
   it("label every export status, failure, format and report", () => {
-    for (const status of EXPORT_STATUSES) expect(get(messages, `admin.finance.exports.status.${status}`), status).toEqual(expect.any(String));
-    for (const failure of EXPORT_FAILURES) expect(get(messages, `admin.finance.exports.failure.${failure}`), failure).toEqual(expect.any(String));
-    for (const format of ["xlsx", "csv", "pdf"]) expect(get(messages, `admin.finance.exports.formats.${format}`), format).toEqual(expect.any(String));
-    expect(Object.keys(EXPORT_REPORTS)).toHaveLength(10);
+    for (const status of EXPORT_STATUSES) expect(get(messages, `admin.exports.status.${status}`), status).toEqual(expect.any(String));
+    for (const failure of EXPORT_FAILURES) expect(get(messages, `admin.exports.failure.${failure}`), failure).toEqual(expect.any(String));
+    for (const format of ["xlsx", "csv", "pdf"]) expect(get(messages, `admin.exports.formats.${format}`), format).toEqual(expect.any(String));
+    expect(Object.keys(EXPORT_REPORTS)).toHaveLength(18);
   });
 
   it("label every customer balance source and movement", () => {

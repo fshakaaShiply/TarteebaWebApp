@@ -1,0 +1,59 @@
+/*
+ * A12 print view (P6-R49): A4, what the page shows (filters, period, generated time, cards, tables, definitions) and nothing
+ * of the shell (navigation, top bar) or the controls (buttons, tabs, filter fields). Tables keep every column and run across
+ * pages. The direction is the page's own, so an Arabic report prints right to left. Inside the report, `print:` utilities
+ * hide the controls; this file hides the admin shell around it, which only exists on this route while it is open.
+ */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body:has([data-report-print]) aside,
+  body:has([data-report-print]) header,
+  body:has([data-report-print]) nav,
+  body:has([data-report-print]) [data-toast-region] {
+    display: none !important;
+  }
+
+  body:has([data-report-print]) main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+
+  body:has([data-report-print]) {
+    background: #fff !important;
+    color: #000;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  [data-report-print] [role="region"] {
+    overflow: visible !important;
+  }
+
+  [data-report-print] table {
+    min-width: 0 !important;
+    width: 100% !important;
+    font-size: 10px;
+  }
+
+  [data-report-print] th,
+  [data-report-print] td {
+    position: static !important;
+  }
+
+  [data-report-print] thead {
+    display: table-header-group;
+  }
+
+  [data-report-print] button {
+    display: none !important;
+  }
+
+  [data-report-print] th button {
+    display: inline !important;
+  }
+}

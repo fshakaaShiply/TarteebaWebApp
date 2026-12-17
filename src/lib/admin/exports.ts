@@ -30,7 +30,10 @@ export type ExportUrl = Ok<"admin.reporting.exports.url">["data"];
 export const EXPORT_STATUSES = ["queued", "running", "ready", "failed", "expired"] as const satisfies readonly ExportStatus[];
 export const EXPORT_FAILURES = ["too_large", "internal_error", "worker_lost"] as const satisfies readonly NonNullable<ExportRecord["failure_code"]>[];
 
-/** The ten reports and the formats each offers (A1b §3.2); the page shows only what the report supports. */
+/**
+ * The reports and the formats each offers (A1b §3.2; the A12 `kpi_<domain>` keys are the eight reports of P6-R44: Excel and CSV,
+ * no PDF, the browser prints the page); the page shows only what the report supports.
+ */
 export const EXPORT_REPORTS = {
   payments: ["xlsx", "csv"],
   refunds: ["xlsx", "csv"],
@@ -43,6 +46,15 @@ export const EXPORT_REPORTS = {
   wallet_transactions: ["xlsx", "csv"],
   // A13 (A6): the audit log, for system admins; the download is itself recorded in the log.
   audit_logs: ["xlsx", "csv"],
+  // A12 (W1): one export per report domain, the table chosen by `group` (P6-R44).
+  kpi_sales: ["xlsx", "csv"],
+  kpi_occupancy: ["xlsx", "csv"],
+  kpi_customers: ["xlsx", "csv"],
+  kpi_quality: ["xlsx", "csv"],
+  kpi_punctuality: ["xlsx", "csv"],
+  kpi_staff: ["xlsx", "csv"],
+  kpi_transport: ["xlsx", "csv"],
+  kpi_subscriptions: ["xlsx", "csv"],
 } as const satisfies Record<string, readonly ExportFormat[]>;
 
 export type ExportReportKey = keyof typeof EXPORT_REPORTS;
@@ -102,12 +114,20 @@ export async function downloadExport(id: number, navigate: (url: string) => void
 
 export type ExportRequest = { report: ExportReportKey; format: ExportFormat; filters?: Record<string, unknown> };
 
+/** A refused export (422): the API's own sentence, in the request language: a report's filters and period are its to judge (A12, R6). */
+function refusal(error: AdminApiError): string | null {
+  if (error.code !== "VALIDATION_FAILED") return null;
+  const sentences = Object.values(error.fieldErrors).flat().filter(Boolean);
+  if (sentences.length > 0) return sentences.join(" ");
+  return error.message && error.message !== error.code ? error.message : null;
+}
+
 /**
  * Starts an export and follows it to the download, with a toast for each step. One export runs at a time per button;
  * `busy` is true from the click until the file has been handed to the browser (or the wait gave up).
  */
 export function useExport() {
-  const t = useTranslations("admin.finance.exports");
+  const t = useTranslations("admin.exports");
   const toast = useToast();
   const describe = useAdminErrorMessage();
   const financeError = useFinanceError();
@@ -139,7 +159,7 @@ export function useExport() {
         }
       } catch (error) {
         if (error instanceof ExportStillRunning) toast.info(t("stillRunning"));
-        else toast.error(error instanceof AdminApiError ? (isPeriodTooLong(error) ? auditError(error) : financeError(error)) : describe(error));
+        else toast.error(error instanceof AdminApiError ? (isPeriodTooLong(error) ? auditError(error) : refusal(error) ?? financeError(error)) : describe(error));
       } finally {
         if (alive.current) setBusy(false);
       }

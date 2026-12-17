@@ -44,7 +44,7 @@ export function ExportsScreen() {
 }
 
 function ExportsContent() {
-  const t = useTranslations("admin.finance.exports");
+  const t = useTranslations("admin.exports");
   const text = useFinanceText();
   const describe = useFinanceError();
   const toast = useToast();

@@ -16,7 +16,13 @@ describe("reports and formats", () => {
   it("offers the VAT summary as a PDF too, and the other reports as Excel and CSV", () => {
     expect(EXPORT_REPORTS.vat_summary).toEqual(["xlsx", "csv", "pdf"]);
     for (const [report, formats] of Object.entries(EXPORT_REPORTS)) if (report !== "vat_summary") expect(formats).toEqual(["xlsx", "csv"]);
-    expect(Object.keys(EXPORT_REPORTS)).toHaveLength(10);
+    expect(Object.keys(EXPORT_REPORTS)).toHaveLength(18);
+  });
+
+  it("has the eight A12 reports, one key per domain (P6-R44), Excel and CSV only", () => {
+    const domains = ["sales", "occupancy", "customers", "quality", "punctuality", "staff", "transport", "subscriptions"];
+    for (const domain of domains) expect(EXPORT_REPORTS[`kpi_${domain}` as keyof typeof EXPORT_REPORTS], domain).toEqual(["xlsx", "csv"]);
+    expect(Object.keys(EXPORT_REPORTS).filter((k) => k.startsWith("kpi_"))).toHaveLength(8);
   });
 });
 

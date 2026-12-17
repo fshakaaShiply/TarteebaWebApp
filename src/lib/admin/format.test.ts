@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { endAfterName, formatDateTime, formatLongDate, isolate, textDir, zonedDateTimeIso } from "./format";
+import { endAfterName, formatDateTime, formatDayMonth, formatDecimal, formatLongDate, isolate, textDir, zonedDateTimeIso } from "./format";
 
 describe("text set into a sentence of the other direction", () => {
   it("reads a text's direction from its first letter outside isolates, as the bidi algorithm's rule P2 does", () => {
@@ -72,5 +72,19 @@ describe("wall-clock time to an instant (spec §4.1: always convert via the zone
     expect(zonedDateTimeIso("2026-02-30", "09:00")).toBeNull();
     expect(zonedDateTimeIso("2026-10-24", "9:00")).toBeNull();
     expect(zonedDateTimeIso("2026-10-24", "24:00")).toBeNull();
+  });
+});
+
+describe("A12 report number and day formats", () => {
+  it("writes decimals with Latin digits, no trailing zeros unless asked", () => {
+    expect(formatDecimal(78, 1)).toBe("78");
+    expect(formatDecimal(78.54, 1)).toBe("78.5");
+    expect(formatDecimal(1234.5, 2)).toBe("1,234.5");
+    expect(formatDecimal(4.5, 2, 2)).toBe("4.50");
+  });
+
+  it("writes a day and short month in both languages with Latin digits", () => {
+    expect(formatDayMonth("2026-10-05", "en")).toBe("5 Oct");
+    expect(formatDayMonth("2026-10-05", "ar")).toMatch(/^5 \S+$/);
   });
 });
