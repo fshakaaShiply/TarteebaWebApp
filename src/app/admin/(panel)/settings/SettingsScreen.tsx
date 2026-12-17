@@ -24,7 +24,7 @@ import { formatDateTime } from "@/lib/admin/format";
 import { adminKeys } from "@/lib/admin/keys";
 import { NOTIFICATION_TEMPLATES_PATH } from "@/lib/admin/nav";
 import { WEEK_ORDER, summarizeWeeklyHours } from "@/lib/admin/ops/weeklyHours";
-import { COMPLAINT_PRIORITIES, COMPLAINT_PRIORITY_KEYS, bilingualText, editorKind, formatTimeRange, groupSettings } from "@/lib/admin/settings";
+import { COMPLAINT_PRIORITIES, COMPLAINT_PRIORITY_KEYS, FIXED_SETTINGS, bilingualText, editorKind, formatTimeRange, groupSettings } from "@/lib/admin/settings";
 import type { Setting } from "@/lib/admin/types";
 import { RequirePermission } from "../../_components/RequirePermission";
 import { useOpsText } from "../_ops/opsText";
@@ -139,6 +139,7 @@ function SettingRow({ setting, onEdit }: { setting: Setting; onEdit: () => void 
   const text = useSettingText();
   const label = text.label(setting);
   const description = text.description(setting);
+  const fixed = (FIXED_SETTINGS as Record<string, "digitsStyle" | undefined>)[setting.key];
 
   return (
     <li className="flex flex-wrap items-start gap-x-6 gap-y-2 border-t border-line py-3.5 first:border-t-0 first:pt-0 last:pb-0">
@@ -156,15 +157,19 @@ function SettingRow({ setting, onEdit }: { setting: Setting; onEdit: () => void 
           <span className="text-xs text-ink-600">{t("updatedAt", { date: formatDateTime(setting.updated_at, locale) })}</span>
         )}
       </div>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={onEdit}
-        icon={<Pencil aria-hidden className="size-4" />}
-        aria-label={t("editLabel", { name: label })}
-      >
-        {t("edit")}
-      </Button>
+      {fixed ? (
+        <p className="max-w-[260px] text-sm/6 text-ink-600">{t(`fixed.${fixed}`)}</p>
+      ) : (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onEdit}
+          icon={<Pencil aria-hidden className="size-4" />}
+          aria-label={t("editLabel", { name: label })}
+        >
+          {t("edit")}
+        </Button>
+      )}
     </li>
   );
 }

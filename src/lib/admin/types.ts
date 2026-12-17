@@ -26,6 +26,8 @@ export type StaffMe = {
   locale: string;
   roles: string[];
   permissions: string[];
+  /** The idle sign-out the panel warns about: whole minutes in [5, 240], never off (WCAG 2.2.1, P6-U17). */
+  session: { idle_timeout_minutes: number };
   two_factor_enabled: boolean;
   two_factor_setup_required: boolean;
 };

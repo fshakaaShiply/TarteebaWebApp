@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AdminApiError, setAdminAuthHandler } from "./client";
+import { AdminApiError, clearAdminActivity, setAdminAuthHandler } from "./client";
 import { fetchMe, logout as logoutRequest } from "./endpoints";
 import { adminKeys } from "./keys";
 import { type LoginReason } from "./login-machine";
@@ -78,6 +78,7 @@ export function useAdminSessionGate(): SessionGate {
       if (leavingRef.current) return;
       leavingRef.current = true;
       setLeaving(true);
+      clearAdminActivity();
       queryClient.clear();
       router.replace(url);
     },
@@ -116,6 +117,7 @@ export function useAdminSessionGate(): SessionGate {
     } catch {
       // Signed out here either way; the server session also ends on its own after the idle timeout.
     }
+    clearAdminActivity();
     queryClient.clear();
     router.replace(loginUrl(null, "signed_out"));
   }, [queryClient, router]);

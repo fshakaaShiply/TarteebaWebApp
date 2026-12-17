@@ -278,6 +278,7 @@ function DetailsForm({ user, onReload, onInvitationInvalidated }: { user: StaffU
           label={t("form.phone")}
           type="tel"
           dir="ltr"
+          // eslint-disable-next-line no-restricted-syntax -- L2: the shape of a phone number (Latin, left to right), not a word to translate
           placeholder="+9715XXXXXXXX"
           readOnly={!editable}
           className="text-start font-latin"

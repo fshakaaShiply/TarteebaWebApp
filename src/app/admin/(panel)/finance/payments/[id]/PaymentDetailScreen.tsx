@@ -139,7 +139,7 @@ function PaymentView({ payment, refundKeys }: { payment: AdminPaymentDetail; ref
           </div>
           {can("refunds.create") && (
             <div className="flex flex-col items-end gap-1">
-              <Button onClick={() => setRefunding(true)} disabled={!refundable} icon={<Undo2 aria-hidden className="size-4" />}>
+              <Button onClick={() => setRefunding(true)} disabled={!refundable} icon={<Undo2 aria-hidden className="size-4 rtl:-scale-x-100" />}>
                 {t("refund")}
               </Button>
               {!refundable && <p className="max-w-xs text-end text-xs text-ink-600">{t("refundUnavailable")}</p>}

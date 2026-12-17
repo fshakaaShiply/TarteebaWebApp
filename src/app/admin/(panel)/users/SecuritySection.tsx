@@ -70,7 +70,7 @@ export function SecuritySection({ user }: { user: StaffUser }) {
             </Button>
           )}
           {can.sign_out && (
-            <Button variant="secondary" size="sm" onClick={() => setAction("sign_out")} icon={<LogOut aria-hidden className="size-4" />}>
+            <Button variant="secondary" size="sm" onClick={() => setAction("sign_out")} icon={<LogOut aria-hidden className="size-4 rtl:-scale-x-100" />}>
               {t("signOut")}
             </Button>
           )}

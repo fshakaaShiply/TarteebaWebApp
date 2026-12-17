@@ -8,6 +8,8 @@ import { useTranslations } from "next-intl";
  * A rating shown as stars, display only (A10 ratings and cases, the A03 quality block, A05 worker performance, A07
  * profile). The whole row is one image for a screen reader: "4 out of 5" / «4 من 5», never five separate stars. A
  * fractional value (an average such as 4.3) fills the last star by that fraction. `value` null is "no rating yet".
+ * A whole rating also writes its word beside the stars (1 Poor … 5 Excellent, as the mobile app does): the stars are
+ * apricot on white (1.93:1), so the value never rests on their colour and shape alone (WCAG 1.4.1, 1.4.11; P6-U19, W12).
  */
 export function StarRating({
   value,
@@ -30,6 +32,7 @@ export function StarRating({
   const known = typeof value === "number" && Number.isFinite(value);
   const clamped = known ? Math.min(max, Math.max(0, value)) : 0;
   const text = known ? numberText(clamped) : null;
+  const level = known && max === 5 && Number.isInteger(clamped) && clamped >= 1 ? (clamped as 1 | 2 | 3 | 4 | 5) : null;
   const px = size === "sm" ? "size-3.5" : size === "lg" ? "size-6" : "size-4.5";
 
   return (
@@ -55,6 +58,7 @@ export function StarRating({
         })}
       </span>
       {showValue && <span className="font-latin text-sm font-medium text-ink-900">{known ? text : "—"}</span>}
+      {level && <span className="text-xs text-ink-600">{t(`level.${level}`)}</span>}
       {typeof count === "number" && <span className="text-xs text-ink-600">{t("count", { count })}</span>}
     </span>
   );

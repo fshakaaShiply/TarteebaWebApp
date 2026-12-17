@@ -194,7 +194,7 @@ export function CreatePrivacyRequestDialog({ customer, onClose }: { customer: Cu
             maxLength={VERIFICATION_NOTE_MAX + 100}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            error={problem?.field === "note" ? t(`noteErrors.${problem.error}`, { min: 10, max: VERIFICATION_NOTE_MAX }) : undefined}
+            error={problem?.field === "note" && problem.error !== "notSent" ? t(`noteErrors.${problem.error}`, { min: 10, max: VERIFICATION_NOTE_MAX }) : undefined}
           />
         )}
 

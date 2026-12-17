@@ -150,7 +150,7 @@ export function RequestCard({ booking }: { booking: BookingDetail }) {
                   {url && thumb ? (
                     <a href={url} target="_blank" rel="noopener noreferrer" aria-label={t("photoLabel", { number: i + 1 })}>
                       {/* Temporary signed URLs of private photos: plain <img>, not next/image. */}
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a private photo's signed URL expires and next/image would cache and proxy it */}
                       <img src={thumb} alt="" className="size-20 rounded-md object-cover" />
                     </a>
                   ) : (

@@ -6,6 +6,9 @@ import type { AuditMeta, AuditRow } from "@/lib/admin/audit/types";
 import { formatDateTime } from "@/lib/admin/format";
 import { MaybeLink } from "./AuditValue";
 
+/** Fits the 728 px of content at a 1024 px window with the side bar. */
+export const MIN_WIDTH = 720;
+
 type Props = {
   rows: readonly AuditRow[] | undefined;
   meta: AuditMeta | undefined;
@@ -18,7 +21,11 @@ type Props = {
   onOpen: (row: AuditRow) => void;
 };
 
-/** The log as a table (design AdminUsers: time, person, action, record, before, after); the action opens the entry. */
+/**
+ * The log as a table (design AdminUsers: time, person, action, record, before, after); the action opens the entry. Before and
+ * after sit under the action, each with its label: six columns needed about 1000 px, and with the side bar the content is
+ * 728 px wide at 1024, so "Before" and "After" were out of sight behind a sideways scroll (P6, small finds).
+ */
 export function AuditTable({ rows, meta, loading, fetching, error, onRetry, empty, onPageChange, onOpen }: Props) {
   const t = useTranslations("admin.audit");
   const locale = useLocale();
@@ -56,6 +63,12 @@ export function AuditTable({ rows, meta, loading, fetching, error, onRetry, empt
             {r.action_label}
           </button>
           {r.group_label && <span className="text-xs text-ink-600">{r.group_label}</span>}
+          {(r.summary.before || r.summary.after) && (
+            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
+              <Change label={t("columns.before")} text={r.summary.before} />
+              <Change label={t("columns.after")} text={r.summary.after} />
+            </dl>
+          )}
         </span>
       ),
     },
@@ -76,8 +89,6 @@ export function AuditTable({ rows, meta, loading, fetching, error, onRetry, empt
           "—"
         ),
     },
-    { id: "before", header: t("columns.before"), cell: (r) => <Summary text={r.summary.before} /> },
-    { id: "after", header: t("columns.after"), cell: (r) => <Summary text={r.summary.after} /> },
   ];
 
   return (
@@ -92,11 +103,19 @@ export function AuditTable({ rows, meta, loading, fetching, error, onRetry, empt
       onRetry={onRetry}
       empty={empty}
       pagination={meta ? { meta, onPageChange } : undefined}
-      minWidth={1000}
+      minWidth={MIN_WIDTH}
     />
   );
 }
 
-function Summary({ text }: { text: string | null }) {
-  return text ? <bdi className="text-sm break-words">{text}</bdi> : <span className="text-ink-600">—</span>;
+function Change({ label, text }: { label: string; text: string | null }) {
+  if (!text) return null;
+  return (
+    <>
+      <dt className="text-xs text-ink-600">{label}</dt>
+      <dd>
+        <bdi className="text-sm break-words">{text}</bdi>
+      </dd>
+    </>
+  );
 }

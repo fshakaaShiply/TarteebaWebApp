@@ -9,9 +9,9 @@ export default async function AdminAuthLayout({ children }: { children: ReactNod
 
   return (
     <div className="flex min-h-dvh flex-wrap">
-      <section className="flex flex-[1_1_420px] flex-col justify-between gap-6 bg-petrol-700 p-8 text-white md:p-12">
+      <section data-surface="dark" className="flex flex-[1_1_420px] flex-col justify-between gap-6 bg-petrol-700 p-8 text-white md:p-12">
         <div className="text-[36px] font-bold">
-          {common("brand")} <span className="font-latin text-base font-medium text-sage-300">{t("brandSuffix")}</span>
+          {common("brand")} <span className="font-latin text-base font-medium text-petrol-50">{t("brandSuffix")}</span>
         </div>
         <p className="max-w-[420px] text-xl/8 text-petrol-50">{t("intro")}</p>
         <div aria-hidden className="flex gap-2">

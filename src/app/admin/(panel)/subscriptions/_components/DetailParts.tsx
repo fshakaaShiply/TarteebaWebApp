@@ -22,6 +22,9 @@ import { Ltr } from "./kit";
 export type TabId = "overview" | "visits" | "calendar" | "periods" | "history";
 
 /** Label / value pairs of a card. */
+/** The renewal states that get a banner (each has its title under banners.renewal). */
+const FAILING_RENEWALS = ["failed", "retrying", "suspended", "verifying"] as const;
+
 export function Facts({ items, columns = 2 }: { items: { label: ReactNode; value: ReactNode }[]; columns?: 1 | 2 }) {
   return (
     <dl className={columns === 2 ? "grid gap-x-6 gap-y-2 sm:grid-cols-2" : "grid gap-y-2"}>
@@ -68,7 +71,8 @@ export function Banners({ subscription, open, goTo }: { subscription: Subscripti
   const review = pendingReview(subscription);
   const renewal = subscription.renewal;
   const busy = renewalBusy(subscription);
-  const failing = ["failed", "retrying", "suspended", "verifying"].includes(renewal.state);
+  const failingState = FAILING_RENEWALS.find((state) => state === renewal.state);
+  const failing = failingState !== undefined;
   const requests = subscription.reschedule_requests ?? [];
 
   return (
@@ -123,7 +127,7 @@ export function Banners({ subscription, open, goTo }: { subscription: Subscripti
       {failing && (
         <Notice
           tone={renewal.state === "verifying" ? "info" : "danger"}
-          title={t(`renewal.${renewal.state}`)}
+          title={t(`renewal.${failingState}`)}
           action={
             manage && a.renew ? (
               <Button size="sm" className="self-start" disabled={busy} onClick={() => open({ kind: "renew" })}>

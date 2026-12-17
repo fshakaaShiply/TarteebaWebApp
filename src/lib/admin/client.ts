@@ -15,6 +15,9 @@ import { defaultLocale, isLocale, localeCookie } from "@/i18n/config";
  *   - a timer-driven read sends X-Background-Poll: 1 (backgroundPoll()): the API checks the idle timeout as usual (401
  *     SESSION_EXPIRED goes to sign-in like any other 401) but does not count the read as staff activity (spec §13.2).
  *     Only GET and HEAD may carry it (the API ignores it on writes, which always count); it is dropped from any other.
+ *   - the time of the last answered call that counts as activity (every call but a background poll) is kept here and shared
+ *     with the other tabs through localStorage, for the idle warning (IdleWarning, ux.md §3.8): the API counts activity per
+ *     session, so a tab that sees another tab's activity warns at the right time.
  */
 
 export const ADMIN_API_BASE = "/backend/api";
@@ -36,6 +39,73 @@ export type ReadOptions = { background?: boolean };
  */
 export function backgroundPoll(background: boolean | undefined): Record<string, string> {
   return background ? { [BACKGROUND_POLL_HEADER]: "1" } : {};
+}
+
+export const ADMIN_ACTIVITY_KEY = "tarteeba.admin.lastActivity";
+let lastActivity: number | null = null;
+const activityListeners = new Set<(at: number) => void>();
+
+function storedActivity(): number | null {
+  try {
+    const raw = window.localStorage.getItem(ADMIN_ACTIVITY_KEY);
+    const at = raw === null ? NaN : Number(raw);
+    return Number.isFinite(at) ? at : null;
+  } catch {
+    // Storage blocked (private mode, a policy): this tab counts on its own.
+    return null;
+  }
+}
+
+/** When the session last counted an action of this person (any tab), or null when nothing has been recorded yet. */
+export function lastAdminActivity(): number | null {
+  const stored = typeof window === "undefined" ? null : storedActivity();
+  return stored !== null && (lastActivity === null || stored > lastActivity) ? stored : lastActivity;
+}
+
+/** Notes an action at `at` (now): in memory, in localStorage for the other tabs, and for this tab's listeners. */
+export function recordAdminActivity(at: number = Date.now()): void {
+  lastActivity = Math.max(lastActivity ?? 0, at);
+  try {
+    window.localStorage.setItem(ADMIN_ACTIVITY_KEY, String(lastActivity));
+  } catch {
+    // Not shared with the other tabs; this one still has it.
+  }
+  for (const listener of activityListeners) listener(lastActivity);
+}
+
+/** Forgets the last activity (the person signed out); other tabs hear it through the storage event. */
+export function clearAdminActivity(): void {
+  lastActivity = null;
+  try {
+    window.localStorage.removeItem(ADMIN_ACTIVITY_KEY);
+  } catch {
+    // Nothing shared to clear.
+  }
+}
+
+/** Calls `listener` with the time of every action in this tab or another one; returns the unsubscribe function. */
+export function onAdminActivity(listener: (at: number) => void): () => void {
+  activityListeners.add(listener);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== ADMIN_ACTIVITY_KEY) return;
+    const at = event.newValue === null ? NaN : Number(event.newValue);
+    if (!Number.isFinite(at)) return;
+    lastActivity = Math.max(lastActivity ?? 0, at);
+    listener(lastActivity);
+  };
+  try {
+    window.addEventListener("storage", onStorage);
+  } catch {
+    // No window events here.
+  }
+  return () => {
+    activityListeners.delete(listener);
+    try {
+      window.removeEventListener("storage", onStorage);
+    } catch {
+      // Nothing was added.
+    }
+  };
 }
 
 /** The API error envelope: {"error": {"code", "message", "details"}} (spec §4.5). */
@@ -196,6 +266,8 @@ export function createAdminFetch(options: AdminFetchOptions = {}): FetchLike {
 
   return async function adminFetch(request: Request): Promise<Response> {
     const mutating = !SAFE_METHODS.has(request.method.toUpperCase());
+    // A background poll does not keep the session alive on the server, so it does not here either (a write always counts).
+    const counts = !(POLL_METHODS.has(request.method.toUpperCase()) && request.headers.has(BACKGROUND_POLL_HEADER));
     // Keep an unread copy of the body for one retry after a stale XSRF token.
     const retryCopy = mutating ? request.clone() : null;
 
@@ -205,6 +277,9 @@ export function createAdminFetch(options: AdminFetchOptions = {}): FetchLike {
       await refreshCsrfCookie();
       response = await doFetch(await prepare(retryCopy));
     }
+
+    // A 401 ended the session: that answer is not an action the session counted.
+    if (counts && response.status !== 401) recordAdminActivity();
 
     if (options.onAuthEvent && !isAuthEndpoint(request.url)) {
       if (response.status === 401) {

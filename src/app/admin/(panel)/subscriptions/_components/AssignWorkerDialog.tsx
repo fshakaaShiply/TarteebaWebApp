@@ -17,7 +17,7 @@ import { WorkerPicker } from "./WorkerPicker";
  * could not take (the per-day unfit list), so nothing is silently half done. A Live-out contract's primary cannot be
  * cleared (422 PRIMARY_WORKER_REQUIRED); the same worker cannot hold both roles (422 SAME_WORKER).
  */
-export function AssignWorkerDialog({ subscription, role, onClose, onStale, changed, returnFocusTo }: SubscriptionDialogProps & { role: CandidateRole }) {
+export function AssignWorkerDialog({ subscription, staffRole: role, onClose, onStale, changed, returnFocusTo }: SubscriptionDialogProps & { staffRole: CandidateRole }) {
   const t = useTranslations("admin.subscriptions.assign");
   const fieldError = useFieldError();
   const current = role === "primary" ? subscription.workers.primary : subscription.workers.backup;
@@ -98,7 +98,7 @@ export function AssignWorkerDialog({ subscription, role, onClose, onStale, chang
           <p className="text-sm text-ink-900">{current ? t("currentIs", { name: isolate(current.name) }) : t("currentNone")}</p>
           <WorkerPicker
             subscriptionId={subscription.id}
-            role={role}
+            staffRole={role}
             from={from}
             label={t("worker")}
             required={!clear}

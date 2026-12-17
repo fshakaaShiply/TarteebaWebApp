@@ -1,13 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ADMIN_ACTIVITY_KEY,
   AdminApiError,
   BACKGROUND_POLL_HEADER,
   backgroundPoll,
+  clearAdminActivity,
   createAdminClient,
   createAdminFetch,
   createAdminUpload,
+  lastAdminActivity,
+  onAdminActivity,
   parseErrorEnvelope,
   readCookie,
+  recordAdminActivity,
   unwrap,
   type AdminAuthEvent,
 } from "./client";
@@ -370,5 +375,75 @@ describe("adminUpload (the shared multipart helper)", () => {
     controller.abort();
     await expect(upload("/v1/admin/x", formWithFile(), { signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
     await expect(upload("v1/admin/x", formWithFile())).rejects.toThrow(/starts with a slash/);
+  });
+});
+
+describe("the activity clock the idle warning reads (ux.md §3.8)", () => {
+  const get = (path: string, init?: RequestInit) => new Request(`${ORIGIN}/backend/api/v1/admin/${path}`, init);
+  beforeEach(() => {
+    clearAdminActivity();
+    document.cookie = "XSRF-TOKEN=t; path=/";
+  });
+  afterEach(() => {
+    clearAdminActivity();
+    clearCookies();
+    vi.restoreAllMocks();
+  });
+
+  it("counts a read the person started and a write, not a background poll, and not a 401", async () => {
+    let status = 200;
+    const { fetch } = recorder(() => json({ data: {} }, status));
+    const adminFetch = createAdminFetch({ fetch, csrfUrl: CSRF_URL, getLocale: () => "en" });
+    expect(lastAdminActivity()).toBeNull();
+
+    await adminFetch(get("dashboard/summary", { headers: backgroundPoll(true) }));
+    expect(lastAdminActivity()).toBeNull();
+
+    await adminFetch(get("me"));
+    const first = lastAdminActivity();
+    expect(first).toBe(Date.now());
+
+    vi.useFakeTimers({ now: Date.now() + 5 * 60_000 });
+    await adminFetch(get("dashboard/summary", { headers: backgroundPoll(true) }));
+    expect(lastAdminActivity()).toBe(first);
+    // A write asks with the poll header dropped: it counts.
+    await adminFetch(get("alerts/read-all", { method: "POST", headers: backgroundPoll(true) }));
+    expect(lastAdminActivity()).toBe(Date.now());
+    const written = lastAdminActivity();
+
+    vi.setSystemTime(Date.now() + 60_000);
+    status = 401;
+    await adminFetch(get("me"));
+    expect(lastAdminActivity()).toBe(written);
+    vi.useRealTimers();
+  });
+
+  it("is shared through localStorage and heard through the storage event", () => {
+    const heard: number[] = [];
+    const stop = onAdminActivity((at) => heard.push(at));
+    recordAdminActivity(1000);
+    expect(window.localStorage.getItem(ADMIN_ACTIVITY_KEY)).toBe("1000");
+    window.dispatchEvent(new StorageEvent("storage", { key: ADMIN_ACTIVITY_KEY, newValue: "5000" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: ADMIN_ACTIVITY_KEY, newValue: "junk" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "other", newValue: "9000" }));
+    expect(heard).toEqual([1000, 5000]);
+    expect(lastAdminActivity()).toBe(5000);
+    // An older stamp never moves the clock back.
+    recordAdminActivity(2000);
+    expect(lastAdminActivity()).toBe(5000);
+    stop();
+    recordAdminActivity(7000);
+    expect(heard).toEqual([1000, 5000, 5000]);
+  });
+
+  it("keeps working in memory when localStorage throws", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    expect(() => recordAdminActivity(1234)).not.toThrow();
+    expect(lastAdminActivity()).toBe(1234);
   });
 });

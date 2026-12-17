@@ -42,6 +42,14 @@ describe("policies page", () => {
     expect(switcher).toHaveAttribute("lang", "en");
   });
 
+  it("names the brand link in the page's own language, not in English on an Arabic page (W6, 3.1.2)", () => {
+    view("ar", ok(page));
+    expect(screen.getByRole("link", { name: "ترتيبة، الصفحة الرئيسية" })).toHaveAttribute("href", "/");
+    cleanup();
+    view("en", ok(page));
+    expect(screen.getByRole("link", { name: "Tarteeba, home" })).toHaveAttribute("href", "/");
+  });
+
   it("writes the day a version takes effect without a weekday and with Latin digits", () => {
     expect(policyDate("2026-10-01", "en")).toBe("1 October 2026");
     expect(policyDate("2026-10-01", "ar")).toBe("1 أكتوبر 2026");

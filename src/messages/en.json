@@ -51,6 +51,7 @@
     },
     "nav": {
       "label": "Main navigation",
+      "home": "Tarteeba, top of the page",
       "services": "Services",
       "how": "How it works",
       "why": "Why Tarteeba",
@@ -217,7 +218,14 @@
       "starRating": {
         "label": "{value} out of {max}",
         "none": "Not rated",
-        "count": "{count, plural, one {# rating} other {# ratings}}"
+        "count": "{count, plural, one {# rating} other {# ratings}}",
+        "level": {
+          "1": "Poor",
+          "2": "Fair",
+          "3": "Good",
+          "4": "Very good",
+          "5": "Excellent"
+        }
       },
       "customerLink": {
         "unnamed": "Customer"
@@ -391,6 +399,17 @@
         "rules": "The password doesn't meet the requirements below.",
         "match": "The passwords don't match.",
         "tokenInvalid": "This link is invalid or has expired."
+      }
+    },
+    "session": {
+      "idle": {
+        "title": "You are about to be signed out",
+        "body": "You have not done anything for a while. To protect your account, you are signed out when the time runs out.",
+        "remaining": "{minutes, plural, one {# minute left} other {# minutes left}}",
+        "stay": "Stay signed in",
+        "signOut": "Sign out",
+        "checking": "Checking your session…",
+        "failed": "We could not reach the server. Check your connection and try again."
       }
     },
     "shell": {
@@ -630,6 +649,9 @@
       "updatedAt": "Updated {date}",
       "edit": "Edit",
       "editLabel": "Edit {name}",
+      "fixed": {
+        "digitsStyle": "Every screen, document, message and export uses 0–9 in both languages."
+      },
       "notSet": "Not set",
       "on": "On",
       "off": "Off",
@@ -730,8 +752,7 @@
           "en": "English"
         },
         "digits": {
-          "latin": "Latin (0–9)",
-          "arabic": "Arabic-Indic (٠–٩)"
+          "latin": "Latin (0–9)"
         },
         "blockScope": {
           "whole_day": "Whole day",
@@ -785,7 +806,7 @@
         "digits": {
           "style": {
             "label": "Digit style",
-            "description": "Latin digits (0–9) or Arabic-Indic digits, in both languages."
+            "description": "Latin digits (0–9) in both languages."
           }
         },
         "vat": {
@@ -9312,7 +9333,8 @@
   },
   "customerWeb": {
     "common": {
-      "switchLanguage": "العربية"
+      "switchLanguage": "العربية",
+      "homeLabel": "Tarteeba, home"
     },
     "policies": {
       "version": "Version {version} · {date}",

@@ -87,7 +87,7 @@ export function ConfirmSubscriptionDialog({ subscription, onClose, onStale, chan
       <div className="grid gap-3 sm:grid-cols-2">
         <WorkerPicker
           subscriptionId={subscription.id}
-          role="primary"
+          staffRole="primary"
           label={liveOut ? t("primaryRequired") : t("primary")}
           required={liveOut}
           value={primary}
@@ -102,7 +102,7 @@ export function ConfirmSubscriptionDialog({ subscription, onClose, onStale, chan
         />
         <WorkerPicker
           subscriptionId={subscription.id}
-          role="backup"
+          staffRole="backup"
           label={t("backup")}
           value={backup}
           onChange={setBackup}

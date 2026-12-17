@@ -115,7 +115,7 @@ function NavBody({ search, onNavigate }: { search: string; onNavigate?: () => vo
   return (
     <div className="flex h-full flex-col gap-1 px-3 py-5">
       <div className="px-3 pb-4 text-2xl font-bold text-white">
-        {common("brand")} <span className="font-latin text-[13px] font-medium text-sage-300">{t("brandSuffix")}</span>
+        {common("brand")} <span className="font-latin text-[13px] font-medium text-petrol-50">{t("brandSuffix")}</span>
       </div>
       <nav aria-label={t("label")} className="flex flex-col gap-0.5">
         {main.map((item) =>
@@ -135,7 +135,7 @@ function NavBody({ search, onNavigate }: { search: string; onNavigate?: () => vo
             className={clsx(
               itemBase,
               "text-sm",
-              accessActive ? "bg-surface font-bold text-petrol-700 hover:text-petrol-700" : "font-medium text-sage-300 hover:bg-petrol-800 hover:text-white",
+              accessActive ? "bg-surface font-bold text-petrol-700 hover:text-petrol-700" : "font-medium text-petrol-50 hover:bg-petrol-800 hover:text-white",
             )}
           >
             <ShieldCheck aria-hidden className="size-4" strokeWidth={1.75} />
@@ -145,7 +145,7 @@ function NavBody({ search, onNavigate }: { search: string; onNavigate?: () => vo
         <button
           type="button"
           onClick={() => void logout()}
-          className={clsx(itemBase, "text-start text-sm font-medium text-sage-300 hover:bg-petrol-800 hover:text-white")}
+          className={clsx(itemBase, "text-start text-sm font-medium text-petrol-50 hover:bg-petrol-800 hover:text-white")}
         >
           <LogOut aria-hidden className="size-4 rtl:-scale-x-100" strokeWidth={1.75} />
           {t("signOut")}

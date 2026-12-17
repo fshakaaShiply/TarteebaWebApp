@@ -9,7 +9,7 @@ export async function Areas() {
   return (
     <section aria-labelledby="areas-title" className="py-16 sm:py-24">
       <Container>
-        <div className="grid items-center gap-8 overflow-hidden rounded-xl bg-petrol-700 p-8 text-white sm:p-12 md:grid-cols-[1.4fr_1fr]">
+        <div data-surface="dark" className="grid items-center gap-8 overflow-hidden rounded-xl bg-petrol-700 p-8 text-white sm:p-12 md:grid-cols-[1.4fr_1fr]">
           <div>
             <h2 id="areas-title" className="text-[28px]/[38px] font-bold sm:text-[34px]/[46px]">
               {t("title")}

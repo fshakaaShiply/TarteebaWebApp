@@ -30,3 +30,28 @@ describe("A13 activity link on a setting (P6-A43)", () => {
     expect(within(plain).queryByRole("link")).toBeNull();
   });
 });
+
+describe("A11 digit style is read-only (P6-U02, W9)", () => {
+  const digits: Setting = { key: "digits.style", value: "latin", type: "enum", group: "general", description: "Digit style", version: 1, updated_at: "2026-10-23T14:35:18+00:00" };
+
+  it.each([
+    ["en", "Every screen, document, message and export uses 0–9 in both languages."],
+    ["ar", "كل شاشة ومستند ورسالة وملف مُصدَّر يستخدم الأرقام 0–9 في اللغتين."],
+  ] as const)("shows the fixed note and no edit button (%s)", async (locale, note) => {
+    api.fetchSettings.mockResolvedValue([digits, idle]);
+    renderWithProviders(<SettingsScreen />, { permissions: ["settings.manage"], locale });
+    const row = (await screen.findByText("digits.style")).closest("li")!;
+    expect(within(row).getByText(note)).toBeInTheDocument();
+    expect(within(row).queryByRole("button")).toBeNull();
+    // Another setting keeps its edit button.
+    const other = screen.getByText("auth.staff_idle_timeout_minutes").closest("li")!;
+    expect(within(other).getByRole("button")).toBeInTheDocument();
+  });
+
+  it("offers Latin digits only: the Arabic-Indic option is gone from the options and the messages", async () => {
+    const { SETTING_OPTIONS } = await import("@/lib/admin/settings");
+    expect(SETTING_OPTIONS["digits.style"].values).toEqual(["latin"]);
+    const en = (await import("@/messages/en.json")).default as { admin: { settings: { options: { digits: Record<string, string> } } } };
+    expect(Object.keys(en.admin.settings.options.digits)).toEqual(["latin"]);
+  });
+});

@@ -118,6 +118,7 @@ export function InviteUserDialog({ onClose, onCreated }: { onClose: () => void; 
             type="tel"
             dir="ltr"
             autoComplete="off"
+            // eslint-disable-next-line no-restricted-syntax -- L2: the shape of a phone number (Latin, left to right), not a word to translate
             placeholder="+9715XXXXXXXX"
             className="text-start font-latin"
             hint={t("form.phoneHint")}

@@ -243,7 +243,7 @@ describe("A08 freeze dialog", () => {
 describe("A08 assign a worker", () => {
   it("names a worker from the candidates, from a date, and lists the days she cannot cover", async () => {
     api.assignWorker.mockResolvedValue({ data: sub, assigned: ["2026-11-04", "2026-11-08"], kept: [], unfit: [{ date: "2026-11-11", reasons: ["leave"] }] });
-    const { user, onClose } = show((p) => <AssignWorkerDialog subscription={sub} role="primary" {...p} />);
+    const { user, onClose } = show((p) => <AssignWorkerDialog subscription={sub} staffRole="primary" {...p} />);
     const select = await screen.findByRole("combobox", { name: /^Worker/ });
     await waitFor(() => expect(within(select).getByRole("option", { name: /Rosa/ })).toBeInTheDocument());
     // The name is its own bidi run inside the option's text, so "Joy R." keeps its period before " · " in Arabic.
@@ -264,7 +264,7 @@ describe("A08 assign a worker", () => {
   it("clears the backup role with a null worker and offers no clear for a Live-out primary", async () => {
     api.assignWorker.mockResolvedValue({ data: sub, assigned: [], kept: [], unfit: [] });
     const withBackup = subscriptionDetail({ workers: { primary: { id: 14, name: "Maria S." }, backup: { id: 15, name: "Rosa" } } });
-    const { user } = show((p) => <AssignWorkerDialog subscription={withBackup} role="backup" {...p} />);
+    const { user } = show((p) => <AssignWorkerDialog subscription={withBackup} staffRole="backup" {...p} />);
     await user.click(await screen.findByRole("checkbox", { name: /^Clear the role/ }));
     await user.click(screen.getByRole("button", { name: /^Clear the role/ }));
     await waitFor(() => expect(api.assignWorker).toHaveBeenCalled());
@@ -272,7 +272,7 @@ describe("A08 assign a worker", () => {
   });
 
   it("does not let a Live-out primary be cleared", async () => {
-    show((p) => <AssignWorkerDialog subscription={liveOutDetail()} role="primary" {...p} />);
+    show((p) => <AssignWorkerDialog subscription={liveOutDetail()} staffRole="primary" {...p} />);
     await screen.findByRole("combobox", { name: /^Worker/ });
     expect(screen.queryByRole("checkbox", { name: /^Clear the role/ })).not.toBeInTheDocument();
   });
@@ -281,7 +281,7 @@ describe("A08 assign a worker", () => {
     api.assignWorker
       .mockRejectedValueOnce(apiError(422, "WORKER_NOT_ASSIGNABLE", { workers: [{ worker_id: 15, name: "Rosa", role: "backup", reason: "not_eligible", reasons: ["not_eligible"] }] }))
       .mockRejectedValueOnce(apiError(422, "SAME_WORKER"));
-    const { user } = show((p) => <AssignWorkerDialog subscription={sub} role="backup" {...p} />);
+    const { user } = show((p) => <AssignWorkerDialog subscription={sub} staffRole="backup" {...p} />);
     const select = await screen.findByRole("combobox", { name: /^Worker/ });
     await waitFor(() => expect(within(select).getByRole("option", { name: /Rosa/ })).toBeInTheDocument());
     await user.selectOptions(select, "15");
@@ -296,7 +296,7 @@ describe("A08 assign a worker", () => {
   it("words a day the assignment failed on for another reason, never the API's code (resource_conflict, error)", async () => {
     const answer = { data: sub, assigned: ["2026-11-04"], kept: [], unfit: [{ date: "2026-11-08", reasons: ["resource_conflict"] }, { date: "2026-11-11", reasons: ["error"] }] };
     api.assignWorker.mockResolvedValue(answer);
-    const { user } = show((p) => <AssignWorkerDialog subscription={sub} role="primary" {...p} />);
+    const { user } = show((p) => <AssignWorkerDialog subscription={sub} staffRole="primary" {...p} />);
     const select = await screen.findByRole("combobox", { name: /^Worker/ });
     await waitFor(() => expect(within(select).getByRole("option", { name: /Rosa/ })).toBeInTheDocument());
     await user.selectOptions(select, "15");
@@ -308,7 +308,7 @@ describe("A08 assign a worker", () => {
 
   it("names a refused worker as her own bidi run in Arabic, and words an unknown reason there too", async () => {
     api.assignWorker.mockResolvedValue({ data: sub, assigned: [], kept: [], unfit: [{ date: "2026-11-08", reasons: ["resource_conflict"] }] });
-    renderWithProviders(<AssignWorkerDialog subscription={sub} role="primary" onClose={vi.fn()} onStale={vi.fn()} />, { permissions: MANAGER, locale: "ar" });
+    renderWithProviders(<AssignWorkerDialog subscription={sub} staffRole="primary" onClose={vi.fn()} onStale={vi.fn()} />, { permissions: MANAGER, locale: "ar" });
     const user = userEvent.setup();
     const select = await screen.findByRole("combobox", { name: /^العاملة/ });
     await waitFor(() => expect(within(select).getByRole("option", { name: `${isolate("Joy R.")} · الزيارات المناسبة: 8 من 8 · الحالية` })).toBeInTheDocument());

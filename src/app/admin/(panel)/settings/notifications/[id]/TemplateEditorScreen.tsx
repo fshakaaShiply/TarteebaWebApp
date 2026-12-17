@@ -189,7 +189,7 @@ function TemplateEditor({ template, onReload }: { template: NotificationTemplate
     }
     if (code === "body_length") return t("errors.body_length", { max: limit });
     if (code === "subject_length") return t("errors.subject_length", { max: SUBJECT_MAX });
-    return t.has(`errors.${code}`) ? t(`errors.${code as TemplateFormError}`) : code;
+    return t.has(`errors.${code}`) ? t(`errors.${code as Exclude<TemplateFormError, "unknown_placeholders" | "body_length" | "subject_length">}`) : code;
   };
   const bodyLength = [...normalizeBody(values.body ?? "")].length;
   const otherError = save.error && !(save.error instanceof AdminApiError && ["STALE_VERSION", "VALIDATION_FAILED"].includes(save.error.code)) ? save.error : null;

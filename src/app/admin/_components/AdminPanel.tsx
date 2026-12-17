@@ -14,6 +14,7 @@ import { AdminSessionProvider, useAdminSessionGate } from "@/lib/admin/session";
 import { AdminZoneProvider } from "@/lib/admin/zone";
 import { AlertsBell } from "./AlertsBell";
 import { GlobalSearch } from "./GlobalSearch";
+import { IdleWarning } from "./IdleWarning";
 import { NavContent } from "./SideNav";
 import { UserMenu } from "./UserMenu";
 import { ZoneFilter } from "./ZoneFilter";
@@ -45,9 +46,10 @@ export function AdminPanel({ children }: { children: ReactNode }) {
         <UnsavedChangesProvider navigate={(href) => router.push(href)}>
           <AdminZoneProvider>
             <LocaleCacheReset />
+            <IdleWarning />
             <div className="flex min-h-dvh">
               {!session.setupRequired && (
-                <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 overflow-y-auto bg-petrol-700 lg:block">
+                <aside data-surface="dark" className="sticky top-0 hidden h-dvh w-[248px] shrink-0 overflow-y-auto bg-petrol-700 lg:block">
                   <NavContent />
                 </aside>
               )}
@@ -117,6 +119,7 @@ function TopBar({ withNav }: { withNav: boolean }) {
             <RadixDialog.Portal>
               <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink-900/40 lg:hidden" />
               <RadixDialog.Content
+                data-surface="dark"
                 aria-describedby={undefined}
                 className="fixed inset-y-0 start-0 z-50 w-[280px] max-w-[85vw] overflow-y-auto bg-petrol-700 shadow-sheet lg:hidden"
               >

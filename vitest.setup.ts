@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
+import { assertNoIntlProblems } from "@/test/intlProblems";
 
 // The fixtures hard-code dates that were "today" or ahead when the suites were written (21-23 October 2026), so the
 // clock starts at the instant they were last known green (20:00 in Dubai), whatever the real date. Move it forward
@@ -37,7 +38,11 @@ beforeEach(() => {
 // left on go too, so the next test starts with real ones on the pin.
 afterEach(() => {
   cleanup();
-  if (fileClock) return;
-  vi.useRealTimers();
-  globalThis.Date = PinnedDate;
+  if (!fileClock) {
+    vi.useRealTimers();
+    globalThis.Date = PinnedDate;
+  }
+  // A message the test rendered that is missing, broken or short of an argument fails the test (P6-U06): the screen
+  // would show its fallback text and every other assertion could still pass.
+  assertNoIntlProblems();
 });

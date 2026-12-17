@@ -163,7 +163,7 @@ export function RefundDialog({ payment, keys, onClose }: { payment: AdminPayment
   const message = (code: string | undefined) => {
     if (!code) return undefined;
     if (code === "amount_over") return t("errors.amount_over", { max: text.money(refundable) });
-    return t.has(`errors.${code}`) ? t(`errors.${code as RefundFormError}`) : code;
+    return t.has(`errors.${code}`) ? t(`errors.${code as Exclude<RefundFormError, "amount_over">}`) : code;
   };
 
   const review = form.handleSubmit((values) => {

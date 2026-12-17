@@ -7,7 +7,7 @@ export async function SiteFooter() {
   const nav = await getTranslations("landing.nav");
 
   return (
-    <footer className="bg-ink-900 py-12 text-petrol-50">
+    <footer data-surface="dark" className="bg-ink-900 py-12 text-petrol-50">
       <Container className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
         <div>
           <Wordmark inverted />

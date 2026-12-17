@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
+import { IntlReporter } from "@/i18n/IntlReporter";
 import { readLang } from "@/lib/server/legal";
 import { CustomerPageShell, otherLanguageHref } from "../_components/CustomerPageShell";
 import { PrivacyExportFlow } from "./PrivacyExportFlow";
@@ -28,9 +29,11 @@ export default async function PrivacyExportPage({ searchParams }: PageProps<"/pr
   const signature = one(query.signature);
   const only = { customerWeb: { privacyExport: (messages as { customerWeb: { privacyExport: unknown } }).customerWeb.privacyExport } };
   return (
-    <CustomerPageShell lang={lang} switchHref={otherLanguageHref("/privacy-export", lang, { request: request ?? undefined, expires: expires ?? undefined, signature: signature ?? undefined, status: status ?? undefined })} switchLabel={common("switchLanguage")}>
+    <CustomerPageShell lang={lang} switchHref={otherLanguageHref("/privacy-export", lang, { request: request ?? undefined, expires: expires ?? undefined, signature: signature ?? undefined, status: status ?? undefined })} switchLabel={common("switchLanguage")} homeLabel={common("homeLabel")}>
       <NextIntlClientProvider locale={lang} messages={only as never}>
-        <PrivacyExportFlow lang={lang} request={request} expires={expires} signature={signature} status={status === "expired" ? "expired" : status === "invalid" ? "invalid" : null} />
+        <IntlReporter>
+          <PrivacyExportFlow lang={lang} request={request} expires={expires} signature={signature} status={status === "expired" ? "expired" : status === "invalid" ? "invalid" : null} />
+        </IntlReporter>
       </NextIntlClientProvider>
     </CustomerPageShell>
   );

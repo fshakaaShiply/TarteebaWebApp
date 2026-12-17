@@ -9,7 +9,9 @@ export function Wordmark({ inverted = false }: { inverted?: boolean }) {
         />
       </span>
       <span className="flex flex-col leading-none">
+        {/* eslint-disable-next-line no-restricted-syntax -- L1: the brand name in Arabic is the logotype, the same in both languages, not a translated message */}
         <span className={`font-arabic text-xl font-bold ${inverted ? "text-white" : "text-petrol-700"}`}>ترتيبة</span>
+        {/* eslint-disable-next-line no-restricted-syntax -- L1: the brand name in Latin letters is the logotype, the same in both languages, not a translated message */}
         <span className={`font-latin text-[11px] font-semibold tracking-wide ${inverted ? "text-sage-300" : "text-ink-600"}`}>
           Tarteeba
         </span>

@@ -87,9 +87,18 @@ export function LoginForm({ next, reason }: { next: string | null; reason: Login
 
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
-      {reason === "expired" && <Notice tone="warning">{t("sessionEnded")}</Notice>}
+      {/* The sign-in page opens on this message (a 401 sent the person here): announce it at once (4.1.3). */}
+      {reason === "expired" && (
+        <Notice tone="warning" role="alert">
+          {t("sessionEnded")}
+        </Notice>
+      )}
       {reason === "signed_out" && <Notice tone="success">{t("signedOut")}</Notice>}
-      {reason === "revoked" && <Notice tone="warning">{t("sessionRevoked")}</Notice>}
+      {reason === "revoked" && (
+        <Notice tone="warning" role="alert">
+          {t("sessionRevoked")}
+        </Notice>
+      )}
 
       {!codeStep ? (
         <>

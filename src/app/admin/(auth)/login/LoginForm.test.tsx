@@ -28,6 +28,7 @@ const me: StaffMe = {
   locale: "ar",
   roles: ["booking_coordinator"],
   permissions: ["bookings.view"],
+  session: { idle_timeout_minutes: 30 },
   two_factor_enabled: true,
   two_factor_setup_required: false,
 };
@@ -211,6 +212,19 @@ describe("LoginForm", () => {
     renderWithProviders(<LoginForm next="/admin/audit" reason="revoked" />);
     expect(screen.getByText("An administrator signed you out. Sign in again.")).toBeInTheDocument();
     expect(screen.queryByText(/Your session ended/)).toBeNull();
+  });
+
+  it("announces why she is here at once: the session-ended and revoked notices are alerts, 'signed out' is not (W14, 4.1.3)", () => {
+    // The toast region is an empty alert too: only the ones with words count.
+    const alerts = () => screen.queryAllByRole("alert").map((el) => el.textContent ?? "").filter(Boolean);
+    const expired = renderWithProviders(<LoginForm next={null} reason="expired" />);
+    expect(alerts()).toEqual([expect.stringContaining("Your session ended")]);
+    expired.unmount();
+    const revoked = renderWithProviders(<LoginForm next={null} reason="revoked" />);
+    expect(alerts()).toEqual([expect.stringContaining("An administrator signed you out")]);
+    revoked.unmount();
+    renderWithProviders(<LoginForm next={null} reason="signed_out" />);
+    expect(alerts()).toEqual([]);
   });
 
   it("says it in Arabic", () => {

@@ -42,6 +42,33 @@ export function formatIsoDate(value: string | null | undefined, locale: string, 
   }).format(date);
 }
 
+/** A local date "YYYY-MM-DD" as "1 October 2026" / "1 أكتوبر 2026": no weekday, Latin digits. Anything else comes back unchanged. */
+export function formatDayMonthYear(value: string, locale: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  return new Intl.DateTimeFormat(intlLocale(locale), { day: "numeric", month: "long", year: "numeric", timeZone: BUSINESS_TIME_ZONE }).format(new Date(`${value}T12:00:00Z`));
+}
+
+/** The weekday name of a day number (0 = Sunday), `long` or `short`, in the UI language. */
+export function formatWeekday(day: number, locale: string, style: "long" | "short" = "long"): string {
+  // 1 Nov 2026 is a Sunday; noon UTC keeps the day whatever the zone.
+  const date = new Date(Date.UTC(2026, 10, 1 + (((day % 7) + 7) % 7), 12));
+  return new Intl.DateTimeFormat(intlLocale(locale), { weekday: style, timeZone: "UTC" }).format(date);
+}
+
+/** "HH:MM" (24-hour) on the Dubai clock of an instant; "" for no date or an invalid one. */
+export function formatClockTime(value: Input): string {
+  const date = toDate(value);
+  if (!date) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: BUSINESS_TIME_ZONE }).formatToParts(date);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+  return `${get("hour")}:${get("minute")}`;
+}
+
+/** A whole number with thousands separators and Latin digits, for a count inside a sentence: "10,000". */
+export function formatCount(value: number): string {
+  return new Intl.NumberFormat("en-US").format(value);
+}
+
 /** The month of a local date: "أكتوبر 2026" / "October 2026". */
 export function formatMonth(value: string | null | undefined, locale: string): string {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return value ?? "";

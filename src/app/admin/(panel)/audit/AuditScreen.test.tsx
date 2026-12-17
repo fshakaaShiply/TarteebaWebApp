@@ -5,6 +5,7 @@ import { AdminApiError } from "@/lib/admin/client";
 import { customerRow, detail, options, page, settingRow } from "@/test/auditFixtures";
 import { exportRecord } from "@/test/financeFixtures";
 import { renderWithProviders } from "@/test/render";
+import { MIN_WIDTH } from "./AuditTable";
 import { AuditScreen } from "./AuditScreen";
 
 const url = vi.hoisted(() => {
@@ -76,13 +77,31 @@ describe("A13 audit log list", () => {
     const row = (await screen.findByRole("button", { name: /^تفاصيل Setting changed/ })).closest("tr")!;
     // In a left-to-right box the day would move behind the time.
     expect(within(row).getByText(/^23 أكتوبر 2026، 16:31$/).closest("[dir=ltr]")).toBeNull();
-    expect(screen.getAllByRole("columnheader").map((th) => th.textContent)).toEqual(["الوقت", "المستخدم", "الإجراء", "الكائن", "قبل", "بعد"]);
+    expect(screen.getAllByRole("columnheader").map((th) => th.textContent)).toEqual(["الوقت", "المستخدم", "الإجراء", "الكائن"]);
+    // Before and after are not columns any more: they sit under the action, with their labels.
+    expect(within(row).getByText("قبل")).toBeInTheDocument();
+    expect(within(row).getByText("بعد")).toBeInTheDocument();
     const [type, person] = within(screen.getByRole("list", { name: "عوامل تصفية جاءت من رابط" })).getAllByRole("listitem");
     expect(type).toHaveTextContent("نوع المنفّذ: customer");
     expect(within(type).getByText(/نوع المنفّذ/).closest("[dir=ltr]")).toBeNull();
     expect(within(type).getByText("customer")).toHaveAttribute("dir", "ltr");
     expect(within(person).getByText("C-000123")).toHaveAttribute("dir", "ltr");
     expect(within(person).getByRole("button", { name: "إزالة هذا العامل: المستخدم: C-000123" })).toBeInTheDocument();
+  });
+
+  it("needs no sideways scroll at 1024 px: before and after show under the action, and the table is no wider than the content", async () => {
+    renderWithProviders(<AuditScreen />, { permissions: AUDITOR });
+    const row = (await screen.findByRole("button", { name: /Details of Setting changed/ })).closest("tr")!;
+    // 1024 px window, 248 px side bar, 2 × 24 px padding.
+    const content = 1024 - 248 - 48;
+    expect(MIN_WIDTH).toBeLessThanOrEqual(content);
+    expect(Number.parseInt(row.closest("table")!.style.minWidth, 10)).toBeLessThanOrEqual(content);
+    expect(within(row).getByText("Before")).toBeInTheDocument();
+    expect(within(row).getByText("After")).toBeInTheDocument();
+    expect(within(row).getByText("Value 30")).toBeInTheDocument();
+    const headers = screen.getAllByRole("columnheader").map((th) => th.textContent);
+    expect(headers).not.toContain("Before");
+    expect(headers).not.toContain("After");
   });
 
   it("says when a record no longer exists, on its row only", async () => {

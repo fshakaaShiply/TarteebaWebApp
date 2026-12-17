@@ -26,7 +26,7 @@ function useWorkerCandidates(subscriptionId: number, role: CandidateRole, from?:
  */
 export function WorkerPicker({
   subscriptionId,
-  role,
+  staffRole: role,
   from,
   label,
   value,
@@ -39,7 +39,7 @@ export function WorkerPicker({
   disabled,
 }: {
   subscriptionId: number;
-  role: CandidateRole;
+  staffRole: CandidateRole;
   from?: string;
   label: ReactNode;
   value: string;

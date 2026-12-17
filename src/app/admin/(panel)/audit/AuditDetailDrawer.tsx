@@ -137,6 +137,7 @@ function RawBlock({ title, value, none }: { title: string; value: unknown; none:
         <span className="text-sm text-ink-600">{none}</span>
       ) : (
         // A region that scrolls inside the drawer and can be reached by keyboard.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a region that scrolls on its own must take the keyboard focus (WCAG 2.1.1); the rule cannot see the overflow
         <pre dir="ltr" role="region" aria-label={title} tabIndex={0} className="max-h-72 overflow-auto rounded-md bg-neutral-100 p-3 text-start font-latin text-xs/5 text-ink-900">
           {pretty(value)}
         </pre>

@@ -74,6 +74,7 @@ export function UserMenu() {
         <div
           id={menuId}
           role="menu"
+          tabIndex={-1}
           aria-label={t("userMenu")}
           onKeyDown={onMenuKeyDown}
           className="absolute end-0 top-12 z-30 flex w-72 flex-col rounded-lg border border-line bg-surface p-2 shadow-card"
