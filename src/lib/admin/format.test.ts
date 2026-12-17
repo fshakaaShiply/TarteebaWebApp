@@ -26,6 +26,14 @@ describe("text set into a sentence of the other direction", () => {
   });
 });
 
+describe("isolate", () => {
+  it("wraps a text in the isolate of its own direction", () => {
+    expect(isolate("Maria S.")).toBe("\u2068Maria S.\u2069");
+    expect(isolate("-315.00", "ltr")).toBe("\u2066-315.00\u2069");
+    expect(isolate("19 أكتوبر – 25 أكتوبر", "rtl")).toBe("\u206719 أكتوبر – 25 أكتوبر\u2069");
+  });
+});
+
 describe("admin date formatting", () => {
   // 2026-10-20 21:30 UTC is already 21 October 01:30 in Dubai (UTC+4).
   const lateEvening = "2026-10-20T21:30:00Z";

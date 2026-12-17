@@ -9327,7 +9327,7 @@
       "compareWith": "Compared with {from} to {to}",
       "compareNone": "Not compared with another period",
       "periodDiffers": "The figures shown are for {from} to {to}. Correct the dates to update them.",
-      "filtersLabel": "Report filters",
+      "dateRange": "{from} to {to}",
       "filters": {
         "from": "From",
         "to": "To",
@@ -9342,7 +9342,6 @@
         "driver": "Driver",
         "allDrivers": "All drivers",
         "compare": "Compare with",
-        "clear": "Clear filters",
         "unknownChoice": "#{id}"
       },
       "presets": {
@@ -9368,7 +9367,9 @@
         "refusedTitle": "The report can't be shown for these filters",
         "refusedBody": "The report service refused the filters. Change them and try again.",
         "loadTitle": "The report couldn't be loaded",
-        "refreshFailed": "The figures couldn't be refreshed. The ones shown were made {time}."
+        "refreshFailed": "The figures couldn't be refreshed. The ones shown were made {time}.",
+        "fixPeriod": "Correct the period to see the report.",
+        "accessLost": "You no longer have access to this report: {report}."
       },
       "units": {
         "minutes": "{value} min",
@@ -9380,9 +9381,9 @@
         "previousMissing": "Previous: no figure",
         "partsOf": "{numerator} of {denominator}",
         "eligible": "Eligible customers: {count}",
-        "up": "up on the previous period",
-        "down": "down on the previous period",
-        "same": "no change on the previous period",
+        "up": "up on the comparison period",
+        "down": "down on the comparison period",
+        "same": "no change on the comparison period",
         "changeMissing": "No change figure",
         "cardsLabel": "Key figures"
       },
@@ -9413,11 +9414,7 @@
       "table": {
         "total": "Total",
         "sortBy": "Sort by {column}",
-        "ascending": "sorted ascending",
-        "descending": "sorted descending",
         "empty": "No rows in this period.",
-        "expand": "Show {name}",
-        "collapse": "Hide {name}",
         "sectionsLabel": "Breakdowns"
       },
       "breakdowns": {
@@ -9465,7 +9462,7 @@
         "title": "About these figures",
         "grace_minutes": "On time means arriving within {minutes, plural, one {# minute} other {# minutes}} of the visit's start.",
         "incentive_periods": "Incentives are for the months {months}.",
-        "live_dates": "{scope, select, period {Period} comparison {Comparison period} other {Figures}}: the figures for {dates} were worked out live because no stored figures exist for them yet.",
+        "live_dates": "{scope, select, period {Period} comparison {Comparison period} other {Figures}}: the figures for {count, plural, one {{dates}} other {# days ({dates})}} were worked out live because no stored figures exist for them yet.",
         "approximate_dates": "{scope, select, period {Period} comparison {Comparison period} other {Figures}}: the figures from {from} to {to} are approximate. They were filled in afterwards from today's cleaner data.",
         "approximate_history": "History before {date} is approximate.",
         "document_gap": "Some documents are missing: {amount} of payments and refunds has no tax invoice or credit note yet.",
@@ -9480,6 +9477,11 @@
         "notBuilt": "No day has been stored yet.",
         "approximate": "{count, plural, one {# stored day is approximate: {dates}.} other {# stored days are approximate: {dates}.}}",
         "lastCheck": "Last check: {date}, {status}.",
+        "status": {
+          "ok": "no differences found",
+          "mismatch": "differences found",
+          "error": "the check did not finish"
+        },
         "noCheck": "Not checked yet."
       },
       "empty": {

@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
-import { formatDayMonth, formatDayMonthYear, formatDecimal, formatMonth } from "../format";
+import { formatDayMonth, formatDayMonthYear, formatDecimal, formatMonth, isolate } from "../format";
 import { formatAed } from "@/lib/money";
 import type { KpiUnit } from "./types";
 
@@ -11,6 +11,11 @@ import type { KpiUnit } from "./types";
  * decimals (the page never computes a price). A rate comes from the API with one decimal at most (a whole rate without one:
  * `78`, not `78.0`) and can be above 100. A rating or a visits-per-customer figure arrives times 100 (`453` = 4.53). A null
  * is a dash: whoever draws a null decides whether a reason goes beside it (KpiCard).
+ *
+ * In Arabic every figure is a left-to-right run of its own inside the text (isolate), with its sign and its "%": without it
+ * "-315.00" shows its minus at the far side of the number and "81.2%" loses its sign to the next word. Only the figure is
+ * isolated, never its unit word or the sentence around it: those follow the page ("103 من 132", "45 دقيقة"). So a caller
+ * never puts dir="ltr" around a formatted text.
  */
 
 export const DASH = "—";
@@ -24,6 +29,8 @@ export type ReportFormat = {
   change: (kind: ChangeKind, change: number | null | undefined) => string | null;
   /** A whole count: "1,234". */
   count: (value: number) => string;
+  /** A number on a chart's value axis: without its unit, which the axis title names (a percentage keeps its sign). */
+  axis: (unit: KpiUnit, value: number) => string;
   /** A local date as day and month. */
   day: (iso: string) => string;
   /** A local date with its year ("13 October 2026"). */
@@ -45,18 +52,19 @@ export function useReportFormat(): ReportFormat {
   const locale = useLocale();
   const t = useTranslations("admin.reports.units");
   return useMemo<ReportFormat>(() => {
-    const count = (value: number) => formatDecimal(value, 2);
+    const figure = (text: string) => (locale === "ar" ? isolate(text, "ltr") : text);
+    const count = (value: number) => figure(formatDecimal(value, 2));
     const value: ReportFormat["value"] = (unit, v) => {
       if (v === null || v === undefined) return DASH;
       switch (unit) {
         case "fils":
-          return formatAed(v, locale, { fixed: true });
+          return formatAed(v, locale, { fixed: true }).replace(/-?\d[\d,.]*/, figure);
         case "percent":
-          return `${formatDecimal(v, 1)}%`;
+          return figure(`${formatDecimal(v, 1)}%`);
         case "minutes":
-          return t("minutes", { value: formatDecimal(v, 1) });
+          return t("minutes", { value: figure(formatDecimal(v, 1)) });
         case "x100":
-          return formatDecimal(v / 100, 2, 2);
+          return figure(formatDecimal(v / 100, 2, 2));
         case "count":
           return count(v);
       }
@@ -66,9 +74,11 @@ export function useReportFormat(): ReportFormat {
       change: (kind, change) => {
         if (change === null || change === undefined) return null;
         const text = formatDecimal(Math.abs(change), 1);
-        return kind === "points" ? t("points", { value: signed(change, text) }) : `${signed(change, text)}%`;
+        return kind === "points" ? t("points", { value: figure(signed(change, text)) }) : figure(`${signed(change, text)}%`);
       },
       count,
+      // Ticks are round numbers the chart picks between the figures, not amounts: dividing one by 100 rounds no money.
+      axis: (unit, v) => (unit === "percent" ? `${formatDecimal(v, 1)}%` : formatDecimal(unit === "fils" || unit === "x100" ? v / 100 : v, 2)),
       day: (iso) => formatDayMonth(iso, locale),
       date: (iso) => formatDayMonthYear(iso, locale),
       month: (value) => formatMonth(value.length === 7 ? `${value}-01` : value, locale),

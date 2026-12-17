@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { answer, breakdown, definitions, kpi } from "@/test/reportFixtures";
 import { exportGroups, reportExportFilters, reportExportKey } from "./export";
-import { barFill, cardState, drawnKpis, isEmptyReport } from "./cards";
+import { barFill, cardState, drawnKpis, isEmptyReport, withholdsShownFigure } from "./cards";
+import { dateRanges } from "./dates";
 import { chartGroups, readableDomains, resolveTab } from "./domains";
-import { newerAnswer } from "./hooks";
+import { domainOfKey, newerAnswer, reportKeys } from "./hooks";
 import { effectivePeriod, matchingPreset, periodProblem, presetRange } from "./period";
 import { noteViews } from "./notes";
-import { breakdownModel, nextSort, sortRows, type TableRow } from "./table";
+import { breakdownModel, nextSort, PRINT_COLUMNS, printBlocks, sortRows, type TableRow } from "./table";
 import { EMPTY_REPORT_URL, readReportUrl, reportQuery, reportUrlSearch } from "./url";
 import { seriesStyle } from "./charts";
 
@@ -92,11 +93,42 @@ describe("cards", () => {
     expect(cardState(kpi("a", "percent", null, { null_reason: "no_data", parts: { numerator: 0, denominator: 0 } }))).toBe("no_data");
   });
 
-  it("caps the bar, not the number, and treats all-zero as empty", () => {
+  it("caps the bar, not the number", () => {
     expect(barFill(112.5)).toBe(100);
     expect(barFill(-3)).toBe(0);
-    expect(isEmptyReport([kpi("a", "count", 0), kpi("b", "count", null)])).toBe(true);
-    expect(isEmptyReport([kpi("a", "count", 0, { previous: 4 })])).toBe(false);
+  });
+
+  it("is empty only when nothing in the report was counted", () => {
+    const nothing = { series: { bucket: "day" as const, keys: ["a"], points: [{ start: "2026-10-01", end: "2026-10-01", values: { a: 0 } }] }, breakdowns: {} };
+    const zeros = [kpi("a", "count", 0), kpi("b", "count", null, { parts: { numerator: 0, denominator: 0 } })];
+    expect(isEmptyReport(zeros, nothing)).toBe(true);
+    expect(isEmptyReport(zeros, { series: null, breakdowns: {} })).toBe(true);
+    expect(isEmptyReport([], nothing)).toBe(false);
+    expect(isEmptyReport([kpi("a", "count", 0, { previous: 4 })], nothing)).toBe(false);
+    // A figure in the series or in a table is something that happened, even when every card is zero.
+    expect(isEmptyReport(zeros, { ...nothing, series: { ...nothing.series, points: [{ start: "2026-10-01", end: "2026-10-01", values: { a: 3 } }] } })).toBe(false);
+    const table = breakdown("by_zone", [{ key: "a", en: "A", ar: "أ", unit: "count" }], [{ key: 1, en: "Marina", ar: "المرسى", values: { a: 3 } }], null);
+    expect(isEmptyReport(zeros, { series: null, breakdowns: { by_zone: table } } as unknown as Parameters<typeof isEmptyReport>[1])).toBe(false);
+  });
+
+  it("does not call a good Quality month empty: no complaint in 200 visits, no answer to 40 requests", () => {
+    const quality = [
+      kpi("average_rating_x100", "x100", null, { null_reason: "no_data" }),
+      kpi("complaints", "count", 0),
+      kpi("complaint_rate_percent", "percent", 0, { parts: { numerator: 0, denominator: 200 } }),
+      kpi("response_rate_percent", "percent", 0, { parts: { numerator: 0, denominator: 40 } }),
+    ];
+    expect(isEmptyReport(quality, { series: null, breakdowns: {} })).toBe(false);
+  });
+
+  it("sees an answer that withholds a figure the definitions still offer", () => {
+    const withheld = answer("sales", { kpis: [kpi("gross_sales_fils", "fils", null, { null_reason: "forbidden" })] }).data;
+    expect(withholdsShownFigure(withheld, definitions())).toBe(true);
+    const defs = definitions();
+    defs.domains[0].kpis[0] = { ...defs.domains[0].kpis[0], visible: false };
+    expect(withholdsShownFigure(withheld, defs)).toBe(false);
+    expect(withholdsShownFigure(answer("sales").data, definitions())).toBe(false);
+    expect(withholdsShownFigure(undefined, definitions())).toBe(false);
   });
 });
 
@@ -125,6 +157,43 @@ describe("tables", () => {
   });
 });
 
+describe("print blocks", () => {
+  const columns = (n: number) => Array.from({ length: n }, (_, i) => ({ key: `c${i}`, label: `C${i}`, unit: "count" as const }));
+
+  it.each([
+    [1, [1]],
+    [PRINT_COLUMNS, [PRINT_COLUMNS]],
+    [PRINT_COLUMNS + 1, [4, 4]],
+    [17, [6, 6, 5]],
+    [24, [6, 6, 6, 6]],
+  ])("prints %i columns in blocks of %j, each column once and in order", (n, sizes) => {
+    const blocks = printBlocks(columns(n));
+    expect(blocks.map((b) => b.length)).toEqual(sizes);
+    expect(blocks.flat()).toEqual(columns(n));
+  });
+
+  it("has no block for a table without columns", () => {
+    expect(printBlocks([])).toEqual([]);
+  });
+});
+
+describe("date ranges", () => {
+  it("folds days in a row into one range and keeps a gap, whatever the order or a date given twice", () => {
+    expect(dateRanges(["2026-10-02", "2026-10-01", "2026-10-02", "2026-10-03", "2026-10-05"])).toEqual([
+      { from: "2026-10-01", to: "2026-10-03" },
+      { from: "2026-10-05", to: "2026-10-05" },
+    ]);
+    expect(dateRanges([])).toEqual([]);
+  });
+
+  it("runs over the ends of months and years", () => {
+    expect(dateRanges(["2025-12-31", "2026-01-01", "2028-02-28", "2028-02-29", "2028-03-01"])).toEqual([
+      { from: "2025-12-31", to: "2026-01-01" },
+      { from: "2028-02-28", to: "2028-03-01" },
+    ]);
+  });
+});
+
 describe("notes", () => {
   it("tells the same code apart by its dates, never by the code", () => {
     const report = answer("sales", {
@@ -143,6 +212,11 @@ describe("export and answers", () => {
     expect(reportExportKey("quality")).toBe("kpi_quality");
     expect(reportExportFilters(report.data, "by_zone")).toEqual({ from: "2026-10-01", to: "2026-10-23", zone_id: 3, group: "by_zone" });
     expect(exportGroups({ groups: ["series", "by_zone"], default_group: "by_zone" })).toEqual(["by_zone", "series"]);
+  });
+
+  it("finds the domain in an answer's own key (the figures kept on screen depend on it)", () => {
+    expect(domainOfKey(reportKeys.report("quality", { zone_id: 3 }))).toBe("quality");
+    expect(reportKeys.report("quality", {}).slice(0, reportKeys.answers().length)).toEqual(reportKeys.answers());
   });
 
   it("keeps the newer answer when an older one arrives late", () => {

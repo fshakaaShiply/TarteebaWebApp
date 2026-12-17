@@ -13,7 +13,8 @@ import { DefinitionButton } from "./DefinitionButton";
  * language, never ours), the value in its unit, the change against the comparison, and a button for the full definition.
  * Every state has words: a figure, "Not recorded", "Not enough data", "Not applicable", and for a retention nobody has
  * reached yet, "Too early". A retention also names how many customers it was measured over. A rate can be above 100 (and
- * negative changes exist): the bar is drawn to 100 at most, the figure is written as it is.
+ * negative changes exist): the bar is drawn to 100 at most, the figure is written as it is. The texts follow the page
+ * direction; the figures in them are isolated by the format (lib/admin/reports/format.ts), so no dir="ltr" here.
  */
 export function KpiCard({ kpi, definition, compared }: { kpi: Kpi; definition: KpiDefinition | undefined; compared: boolean }) {
   const t = useTranslations("admin.reports");
@@ -33,14 +34,10 @@ export function KpiCard({ kpi, definition, compared }: { kpi: Kpi; definition: K
       </div>
 
       {state === "value" ? (
-        <p className="font-latin text-2xl font-bold break-words text-ink-900">
-          <bdi dir="ltr">{format.value(kpi.unit, kpi.value)}</bdi>
-        </p>
+        <p className="font-latin text-2xl font-bold break-words text-ink-900 print:text-lg">{format.value(kpi.unit, kpi.value)}</p>
       ) : (
         <>
-          <p className="font-latin text-2xl font-bold text-ink-900">
-            <bdi dir="ltr">{DASH}</bdi>
-          </p>
+          <p className="font-latin text-2xl font-bold text-ink-900">{DASH}</p>
           <p className="text-sm font-medium text-ink-900">{state === "too_early" ? t("nullReasons.tooEarly") : t(`nullReasons.${state}`)}</p>
         </>
       )}
@@ -53,11 +50,9 @@ export function KpiCard({ kpi, definition, compared }: { kpi: Kpi; definition: K
 
       {kpi.parts && (retention ? true : state === "value") && (
         <p className="text-xs text-ink-600">
-          {retention ? (
-            t("card.eligible", { count: format.count(kpi.parts.denominator) })
-          ) : (
-            <bdi dir="ltr">{t("card.partsOf", { numerator: format.count(kpi.parts.numerator), denominator: format.count(kpi.parts.denominator) })}</bdi>
-          )}
+          {retention
+            ? t("card.eligible", { count: format.count(kpi.parts.denominator) })
+            : t("card.partsOf", { numerator: format.count(kpi.parts.numerator), denominator: format.count(kpi.parts.denominator) })}
         </p>
       )}
 
@@ -77,15 +72,11 @@ function Change({ kpi }: { kpi: Kpi }) {
   const Icon = direction === "up" ? ArrowUp : direction === "down" ? ArrowDown : Minus;
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-600">
-      <span>
-        <bdi dir="ltr">{kpi.previous === null ? t("previousMissing") : t("previous", { value: format.value(kpi.unit, kpi.previous) })}</bdi>
-      </span>
+      <span>{kpi.previous === null ? t("previousMissing") : t("previous", { value: format.value(kpi.unit, kpi.previous) })}</span>
       {text !== null && direction !== null ? (
         <span className="inline-flex items-center gap-1 font-bold text-ink-900">
           <Icon aria-hidden className="size-3.5" strokeWidth={2} />
-          <bdi dir="ltr" className="font-latin">
-            {text}
-          </bdi>
+          <span className="font-latin">{text}</span>
           <span className="sr-only">{t(direction)}</span>
         </span>
       ) : (

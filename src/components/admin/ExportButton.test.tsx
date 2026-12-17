@@ -46,6 +46,18 @@ describe("ExportButton", () => {
     expect(within(screen.getByRole("group", { name: "File format" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Excel (.xlsx)", "CSV (.csv)", "PDF (.pdf)"]);
   });
 
+  it("cannot be used while it is disabled, not even from a menu that was open", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderWithProviders(<ExportButton report="payments" />, { permissions: ["reports.export"] });
+    await user.click(screen.getByRole("button", { name: /Export/ }));
+    expect(screen.getByRole("group", { name: "File format" })).toBeInTheDocument();
+    rerender(<ExportButton report="payments" disabled />);
+    expect(screen.queryByRole("group", { name: "File format" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Export/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Export/ })).toHaveAttribute("aria-expanded", "false");
+    expect(api.createExport).not.toHaveBeenCalled();
+  });
+
   it("closes on Escape and returns focus to the button", async () => {
     const user = userEvent.setup();
     renderWithProviders(<ExportButton report="payments" />, { permissions: ["reports.export"] });

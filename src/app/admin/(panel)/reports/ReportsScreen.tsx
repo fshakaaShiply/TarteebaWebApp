@@ -2,21 +2,21 @@
 
 import { RefreshCw } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, ErrorState, LoadingBlock, Notice, PageHeader, PermissionDenied, TabPanel, Tabs } from "@/components/admin";
+import { useCallback, useMemo, useState } from "react";
+import { Button, ErrorState, LoadingBlock, Notice, PageHeader, PermissionDenied, TabPanel, Tabs, useToast } from "@/components/admin";
 import { AdminApiError } from "@/lib/admin/client";
 import { pickText } from "@/lib/admin/catalog/fields";
-import { useServerFieldMessage } from "@/lib/admin/errors";
-import { businessToday, formatDateTime } from "@/lib/admin/format";
+import { useAdminErrorMessage, useServerFieldMessage } from "@/lib/admin/errors";
+import { businessToday, formatDateTime, isolate } from "@/lib/admin/format";
 import { useDebouncedValue } from "@/lib/admin/hooks";
 import { REPORTS_READ } from "@/lib/admin/nav";
 import { drawnKpis, isEmptyReport } from "@/lib/admin/reports/cards";
-import { MAX_PERIOD_DAYS, OCCUPANCY_FUTURE_DAYS, readableDomains, resolveTab } from "@/lib/admin/reports/domains";
+import { MAX_PERIOD_DAYS, OCCUPANCY_FUTURE_DAYS, REPORT_FILTERS, readableDomains, resolveTab } from "@/lib/admin/reports/domains";
 import { useReportFormat } from "@/lib/admin/reports/format";
-import { useReport, useReportDefinitions } from "@/lib/admin/reports/hooks";
+import { useReport, useReportDefinitions, useRightsChanges } from "@/lib/admin/reports/hooks";
 import { effectivePeriod, periodProblem } from "@/lib/admin/reports/period";
 import { reportQuery } from "@/lib/admin/reports/url";
-import type { ReportFilterName } from "@/lib/admin/reports/types";
+import type { DomainDefinition, ReportFilterName } from "@/lib/admin/reports/types";
 import { useAdminSession } from "@/lib/admin/session";
 import { RequirePermission } from "../../_components/RequirePermission";
 import { DomainExport } from "./_components/DomainExport";
@@ -32,7 +32,8 @@ const PERIOD_DEBOUNCE_MS = 400;
 /**
  * A12 reports (design reports §6; any reports.view.*). The tabs are the domains the definitions say the person may read, in
  * the design's order; the tab, period, comparison and filters live in the URL. One set of components draws every domain
- * from the same answer shape, with the words of the KPIs coming from the API in both languages.
+ * from the same answer shape, with the words of the KPIs coming from the API in both languages. What is printed, and what
+ * is said about the figures, is read from the answer on screen: while the next one loads, that is still the last one.
  */
 export function ReportsScreen() {
   return (
@@ -48,6 +49,8 @@ function ReportsContent() {
   const locale = useLocale();
   const format = useReportFormat();
   const serverMessage = useServerFieldMessage();
+  const describe = useAdminErrorMessage();
+  const toast = useToast();
   const { me } = useAdminSession();
   const { state, set, reset, filtered } = useReportUrl();
   const [today] = useState(() => businessToday());
@@ -68,16 +71,18 @@ function ReportsContent() {
   const dTo = useDebouncedValue(state.to, PERIOD_DEBOUNCE_MS);
   const settled = dFrom === state.from && dTo === state.to;
   const query = useMemo(() => reportQuery({ ...state, from: dFrom, to: dTo }, shown), [state, dFrom, dTo, shown]);
-  const report = useReport(domain, query, problem === null && settled && definitions.isSuccess);
+  // Only a period the API would take is ever sent: by the query and by the refresh button (a refetch asks even when disabled).
+  const askable = problem === null && settled;
+  const report = useReport(domain, query, askable && definition !== undefined);
+  const renew = () => {
+    if (askable) void report.refetch();
+  };
   const answer = report.data;
   const placeholder = report.isPlaceholderData;
 
-  // 403 while the page is open: the person's rights changed. Read the definitions again; the tab goes with them.
-  const forbidden = report.error instanceof AdminApiError && report.error.status === 403;
-  const { refetch: rereadDefinitions } = definitions;
-  useEffect(() => {
-    if (forbidden) void rereadDefinitions();
-  }, [forbidden, report.errorUpdatedAt, rereadDefinitions]);
+  // 403 while the page is open: the person's rights changed. The tab goes once the definitions were read again.
+  const onLost = useCallback((lost: DomainDefinition) => toast.error(t("errors.accessLost", { report: pickText(lost.label, locale) })), [toast, t, locale]);
+  const { refused: forbidden, denied } = useRightsChanges(domain, definitions, report, onLost);
 
   const [drawn, setDrawn] = useState<string | null>(null);
   const onDrawn = useCallback(() => setDrawn(domain), [domain]);
@@ -90,33 +95,40 @@ function ReportsContent() {
       ? serverMessage(refusedDate, t("errors.refusedBody"))
       : undefined;
 
-  const printed = shown.flatMap((name) => {
-    const value = state[name];
-    const option = pickers.options[name].find((o) => o.value === value);
-    return value && option ? [`${t(`filters.${LABEL[name]}`)}: ${option.label}`] : [];
-  });
-
   if (definitions.isPending) return <LoadingBlock lines={6} />;
+  if (denied) return <PermissionDenied className="rounded-lg bg-surface shadow-card" />;
   if (definitions.isError && !definitions.data) return <ErrorState error={definitions.error} onRetry={() => void definitions.refetch()} title={t("errors.loadTitle")} />;
   if (!domain || !definition) return <PermissionDenied className="rounded-lg bg-surface shadow-card" />;
 
-  const current = answer && answer.data.domain === domain ? answer : undefined;
+  // A refused answer is not shown, not even the one from before: the figures in it are no longer this person's to see.
+  const current = answer && answer.data.domain === domain && !forbidden ? answer : undefined;
   const renewing = report.isFetching && current !== undefined;
-  const empty = current ? isEmptyReport(drawnKpis(current.data.kpis, definition.kpis)) : false;
+  const empty = current ? isEmptyReport(drawnKpis(current.data.kpis, definition.kpis), current.data) : false;
   const ready = current !== undefined && !placeholder && (empty || drawn === domain);
+
+  const dates = (range: { from: string; to: string }) => ({ from: format.date(range.from), to: format.date(range.to) });
+  const compared = current && (current.data.compare ? t("compareWith", dates(current.data.compare)) : t("compareNone"));
+  // The filters of the answer (its own echo), by name: not those of the fields, which may already be ahead of it.
+  const applied = REPORT_FILTERS.flatMap((name) => {
+    const value = current?.data.filters[name] ?? null;
+    if (value === null) return [];
+    const option = pickers.options[name].find((o) => o.value === String(value));
+    return [`${t(`filters.${LABEL[name]}`)}: ${option?.label ?? t("filters.unknownChoice", { id: value })}`];
+  });
 
   return (
     <div data-report-print data-ready={ready ? "true" : undefined} className="flex flex-col gap-4">
       <PageHeader
+        className="print:hidden"
         title={t("title")}
-        subtitle={current ? t("period", { from: format.date(current.data.period.from), to: format.date(current.data.period.to), days: current.data.period.days }) : t("subtitle")}
+        subtitle={current ? t("period", { ...dates(current.data.period), days: current.data.period.days }) : t("subtitle")}
         actions={
           <>
-            {current && !placeholder && <DomainExport key={domain} report={current.data} definition={definition} />}
-            <Button variant="outline" onClick={() => void report.refetch()} loading={report.isFetching} icon={<RefreshCw aria-hidden className="size-4" />} className="print:hidden">
+            {current && <DomainExport key={domain} report={current.data} definition={definition} waiting={placeholder} />}
+            <Button variant="outline" onClick={renew} disabled={!askable} loading={report.isFetching} icon={<RefreshCw aria-hidden className="size-4" />} className="print:hidden">
               {t("refresh")}
             </Button>
-            <Button variant="outline" onClick={() => window.print()} className="print:hidden">
+            <Button variant="outline" onClick={() => window.print()} disabled={!current} className="print:hidden">
               {t("print")}
             </Button>
           </>
@@ -144,21 +156,26 @@ function ReportsContent() {
         canReset={filtered}
       />
 
-      <div className="hidden flex-col gap-1 print:flex" data-print-header>
-        <h1 className="text-xl font-bold">{t("printing.title", { domain: pickText(definition.label, locale) })}</h1>
-        <p>{t("printing.period")}: {t("period", { from: format.date(period.from), to: format.date(period.to), days: current?.data.period.days ?? 0 })}</p>
-        <p>
-          {t("printing.filters")}: {printed.length > 0 ? printed.join(ui("listSeparator") + " ") : t("printing.noFilters")}
-        </p>
-        {current && <p>{t("printing.generated", { time: formatDateTime(current.meta.generated_at, locale) })}</p>}
-        {current && <p>{t("printing.version", { version: current.meta.definitions_version })}</p>}
-      </div>
+      {current && (
+        <div className="hidden flex-col gap-1 print:flex" data-print-header>
+          <h1 className="text-xl font-bold">{t("printing.title", { domain: pickText(definition.label, locale) })}</h1>
+          <p>
+            {t("printing.period")}: {t("period", { ...dates(current.data.period), days: current.data.period.days })}
+          </p>
+          <p>{compared}</p>
+          <p>
+            {t("printing.filters")}: {applied.length > 0 ? applied.join(ui("listSeparator")) : t("printing.noFilters")}
+          </p>
+          <p>{t("printing.generated", { time: formatDateTime(current.meta.generated_at, locale) })}</p>
+          <p>{t("printing.version", { version: isolate(current.meta.definitions_version, "ltr") })}</p>
+        </div>
+      )}
 
       <TabPanel id="reports" value={domain} className="flex flex-col gap-4">
         {current && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-600 print:hidden" data-answer-info>
             <span>{t("madeAt", { time: formatDateTime(current.meta.generated_at, locale) })}</span>
-            <span>{current.data.compare ? t("compareWith", { from: format.date(current.data.compare.from), to: format.date(current.data.compare.to) }) : t("compareNone")}</span>
+            <span>{compared}</span>
             {renewing && (
               <span role="status" className="font-bold text-ink-900">
                 {t("updating")}
@@ -175,22 +192,31 @@ function ReportsContent() {
           </Notice>
         )}
 
-        {report.isError && !refused && !current && <ErrorState error={report.error} onRetry={() => void report.refetch()} title={t("errors.loadTitle")} />}
+        {report.isError && !refused && !current && <ErrorState error={report.error} onRetry={renew} title={t("errors.loadTitle")} />}
         {report.isError && !refused && current && (
-          <Notice tone="warning" action={<Button variant="secondary" size="sm" onClick={() => void report.refetch()}>{ui("retry")}</Button>}>
-            {t("errors.refreshFailed", { time: formatDateTime(current.meta.generated_at, locale) })}
+          <Notice
+            tone="warning"
+            className="print:hidden"
+            action={
+              <Button variant="secondary" size="sm" onClick={renew} disabled={!askable} loading={report.isFetching}>
+                {ui("retry")}
+              </Button>
+            }
+          >
+            <p>{t("errors.refreshFailed", { time: formatDateTime(current.meta.generated_at, locale) })}</p>
+            <p>{describe(report.error)}</p>
+          </Notice>
+        )}
+        {problem !== null && (
+          <Notice tone="neutral" className="print:hidden">
+            {current ? t("periodDiffers", dates(current.data.period)) : t("errors.fixPeriod")}
           </Notice>
         )}
 
         {!current && problem === null && !report.isError && <LoadingBlock lines={6} />}
 
         {current && (
-          <div aria-busy={renewing || placeholder} className={renewing || placeholder ? "opacity-60 transition-opacity" : undefined}>
-            {placeholder && (
-              <Notice tone="neutral" className="mb-3">
-                {t("periodDiffers", { from: format.date(current.data.period.from), to: format.date(current.data.period.to) })}
-              </Notice>
-            )}
+          <div aria-busy={renewing || placeholder} className={renewing || placeholder ? "opacity-60 transition-opacity print:opacity-100" : undefined}>
             <ReportBody
               key={domain}
               report={current.data}

@@ -17,6 +17,8 @@ type Props = {
   /** The button's words; "Export" by default. */
   label?: string;
   variant?: ButtonVariant;
+  /** While the page is loading other figures than those on screen: the file would not be what the person asked for. */
+  disabled?: boolean;
   className?: string;
 };
 
@@ -26,7 +28,7 @@ type Props = {
  * download (useExport: toasts for "Preparing your file…", "Ready" and the reason when it fails). The list opens under the
  * button, closes on Escape, on a click outside and after a choice, and returns focus to the button.
  */
-export function ExportButton({ report, filters, formats, label, variant = "outline", className }: Props) {
+export function ExportButton({ report, filters, formats, label, variant = "outline", disabled, className }: Props) {
   const t = useTranslations("admin.exports");
   const { can } = useAdminSession();
   const { start, busy } = useExport();
@@ -57,6 +59,7 @@ export function ExportButton({ report, filters, formats, label, variant = "outli
 
   if (!can("reports.export") || offered.length === 0) return null;
 
+  const shown = open && !disabled;
   const choose = (format: ExportFormat) => {
     setOpen(false);
     trigger.current?.focus();
@@ -70,14 +73,15 @@ export function ExportButton({ report, filters, formats, label, variant = "outli
         variant={variant}
         onClick={() => setOpen((v) => !v)}
         loading={busy}
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
+        disabled={disabled || busy}
+        aria-expanded={shown}
+        aria-controls={shown ? menuId : undefined}
         icon={<Download aria-hidden className="size-4" />}
       >
         {label ?? t("button")}
         <ChevronDown aria-hidden className="size-4" />
       </Button>
-      {open && (
+      {shown && (
         <div
           id={menuId}
           role="group"

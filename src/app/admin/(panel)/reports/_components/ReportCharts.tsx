@@ -53,7 +53,7 @@ export function ReportCharts({ report, definition, onDrawn }: { report: Report; 
   if (!report.series || groups.length === 0) return null;
   const series = report.series;
   return (
-    <section aria-labelledby="report-charts" className="flex flex-col gap-4 print:break-inside-avoid-page">
+    <section aria-labelledby="report-charts" className="flex flex-col gap-4">
       <h2 id="report-charts" className="sr-only">
         {t("seriesLabel")}
       </h2>
@@ -61,8 +61,8 @@ export function ReportCharts({ report, definition, onDrawn }: { report: Report; 
         const title = t(`groups.${group.unit}`);
         const items = group.keys.map((key) => ({ key, label: labels[key] || key }));
         return (
-          <Card key={group.unit} title={t("title", { title })} className="print:break-inside-avoid print:shadow-none">
-            <div role="img" aria-label={t("alt", { title, points: series.points.length })}>
+          <Card key={group.unit} title={t("title", { title })} className="print:shadow-none">
+            <div className="print:break-inside-avoid" role="img" aria-label={t("alt", { title, points: series.points.length })}>
               <ReportChartLazy
                 unit={group.unit}
                 axisLabel={title}
@@ -70,6 +70,7 @@ export function ReportCharts({ report, definition, onDrawn }: { report: Report; 
                 points={series.points}
                 pointLabel={(p) => pointLabel(format, p)}
                 formatValue={(v) => format.value(group.unit, v)}
+                formatTick={(v) => format.axis(group.unit, v)}
                 rtl={locale === "ar"}
                 onDrawn={drawnBy[group.unit]}
               />

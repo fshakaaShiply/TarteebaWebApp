@@ -93,3 +93,17 @@ export function sortRows(rows: readonly TableRow[], sort: SortState, locale: str
   });
   return indexed.map((i) => i.row);
 }
+
+/** The most figure columns an A4 page (portrait, 10 px text) holds beside the row names without cutting one off. */
+export const PRINT_COLUMNS = 7;
+
+/**
+ * The columns of a table as it is printed: all of them when they fit the page, else blocks of nearly equal size, in order,
+ * each printed as a table of its own with the row names. No column is ever left out, however many the answer brings.
+ */
+export function printBlocks(columns: readonly TableColumn[]): TableColumn[][] {
+  const size = Math.ceil(columns.length / Math.max(1, Math.ceil(columns.length / PRINT_COLUMNS)));
+  const blocks: TableColumn[][] = [];
+  for (let start = 0; start < columns.length; start += size) blocks.push(columns.slice(start, start + size));
+  return blocks;
+}

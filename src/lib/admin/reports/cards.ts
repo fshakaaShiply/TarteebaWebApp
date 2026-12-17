@@ -1,4 +1,4 @@
-import type { Kpi, KpiDefinition } from "./types";
+import type { Definitions, Kpi, KpiDefinition, Report } from "./types";
 
 /*
  * Which cards an answer draws, and what each one says when it has no figure (design §6.1, P6-R03, P6-R49). One rule for the
@@ -9,6 +9,16 @@ import type { Kpi, KpiDefinition } from "./types";
 export function drawnKpis(kpis: readonly Kpi[], definitions: readonly KpiDefinition[]): Kpi[] {
   const byKey = new Map(definitions.map((d) => [d.key, d]));
   return kpis.filter((kpi) => kpi.null_reason !== "forbidden" && byKey.get(kpi.key)?.visible !== false);
+}
+
+/**
+ * True when an answer withholds (`forbidden`) a figure the definitions still say the person may see. Both follow the same
+ * rights, so one of them was read before those rights changed.
+ */
+export function withholdsShownFigure(report: Pick<Report, "domain" | "kpis"> | undefined, definitions: Definitions | undefined): boolean {
+  if (!report || !definitions) return false;
+  const visible = new Set(definitions.domains.find((d) => d.domain === report.domain)?.kpis.flatMap((d) => (d.visible ? [d.key] : [])));
+  return report.kpis.some((kpi) => kpi.null_reason === "forbidden" && visible.has(kpi.key));
 }
 
 /** `retention_30_percent` and its kin: a share of the customers whose window has run out; its denominator is the eligible count. */
@@ -34,10 +44,14 @@ export function barFill(value: number): number {
 }
 
 /**
- * True when nothing happened in the period: every drawn card is null or zero, here and in the comparison. Then the page says
- * "no data in this period" instead of a wall of zeros; one figure above zero, or a drop from one, and the cards show.
+ * True when nothing happened in the period: then the page says "no data in this period" instead of a wall of zeros. A zero
+ * can also be the good news (no complaint in 200 visits), so a report is only empty when nothing in it was counted: every
+ * drawn card is null or zero here and in the comparison, no rate was taken over anything (`parts.denominator`), and
+ * neither the series nor a table holds a figure other than zero.
  */
-export function isEmptyReport(kpis: readonly Pick<Kpi, "value" | "previous">[]): boolean {
-  const none = (value: number | null) => value === null || value === 0;
-  return kpis.length > 0 && kpis.every((kpi) => none(kpi.value) && none(kpi.previous));
+export function isEmptyReport(kpis: readonly Pick<Kpi, "value" | "previous" | "parts">[], report: Pick<Report, "series" | "breakdowns">): boolean {
+  const nothing = (value: number | null | undefined) => value === null || value === undefined || value === 0;
+  if (kpis.length === 0 || !kpis.every((kpi) => nothing(kpi.value) && nothing(kpi.previous) && nothing(kpi.parts?.denominator))) return false;
+  const cells = [...(report.series?.points ?? []), ...Object.values(report.breakdowns).flatMap((b) => b.rows)];
+  return cells.every((cell) => Object.values(cell.values).every(nothing));
 }

@@ -13,7 +13,7 @@ import { ReportNotes } from "./ReportNotes";
 
 /**
  * Everything one answer draws, for any domain: the cards, the charts (not Staff), the tables, the notes, and (system
- * administrators) where the stored figures stand. An answer with nothing in it says so instead of a wall of zeros.
+ * administrators) where the stored figures stand. An answer in which nothing was counted says so instead of a wall of zeros.
  * The definitions are printed in full after the cards (`print:`): on paper there is no button to open them.
  */
 export function ReportBody({
@@ -33,7 +33,7 @@ export function ReportBody({
   const locale = useLocale();
   const kpis = drawnKpis(report.kpis, definition?.kpis ?? []);
   const byKey = new Map((definition?.kpis ?? []).map((d) => [d.key, d]));
-  const empty = isEmptyReport(kpis);
+  const empty = isEmptyReport(kpis, report);
 
   return (
     <div className="flex flex-col gap-4">
@@ -55,7 +55,7 @@ export function ReportBody({
       )}
 
       <ReportNotes report={report} />
-      {showAggregates && meta.aggregates && <AggregateNote aggregates={meta.aggregates} />}
+      {showAggregates && meta.aggregates && <AggregateNote aggregates={meta.aggregates} definition={definition} />}
 
       <section className="hidden flex-col gap-2 print:flex" aria-hidden>
         <h2 className="text-lg font-bold">{t("definitions.printTitle")}</h2>

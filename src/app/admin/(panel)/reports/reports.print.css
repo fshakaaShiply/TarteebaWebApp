@@ -1,8 +1,12 @@
 /*
- * A12 print view (P6-R49): A4, what the page shows (filters, period, generated time, cards, tables, definitions) and nothing
- * of the shell (navigation, top bar) or the controls (buttons, tabs, filter fields). Tables keep every column and run across
- * pages. The direction is the page's own, so an Arabic report prints right to left. Inside the report, `print:` utilities
- * hide the controls; this file hides the admin shell around it, which only exists on this route while it is open.
+ * A12 print view (P6-R49): A4, what the page shows (filters, period, comparison, generated time, cards, charts, tables,
+ * definitions) and nothing of the shell (navigation, top bar) or the controls (buttons, tabs, filter fields). The direction
+ * is the page's own, so an Arabic report prints right to left. Inside the report, `print:` utilities hide the controls and
+ * open the closed sections; this file hides the admin shell around it, which only exists on this route while it is open.
+ *
+ * Paper does not scroll: whatever is wider than the page is cut off with nothing to show for it. So the cells of a table
+ * wrap here, a table with more columns than fit is printed in blocks (ReportTable, PRINT_COLUMNS), and a chart, drawn for
+ * the width of the screen, is scaled to the page. Whoever changes a width here checks the PDF of Staff in both languages.
  */
 @media print {
   @page {
@@ -23,6 +27,7 @@
     max-width: none !important;
   }
 
+  html:has([data-report-print]),
   body:has([data-report-print]) {
     background: #fff !important;
     color: #000;
@@ -34,6 +39,14 @@
     overflow: visible !important;
   }
 
+  [data-report-print] section:has(table) {
+    padding-inline: 0 !important;
+  }
+
+  [data-report-print] h2 {
+    break-after: avoid;
+  }
+
   [data-report-print] table {
     min-width: 0 !important;
     width: 100% !important;
@@ -43,17 +56,42 @@
   [data-report-print] th,
   [data-report-print] td {
     position: static !important;
+    padding: 3px 5px !important;
+    font-size: 10px !important;
+    line-height: 1.35;
+    white-space: normal !important;
   }
 
   [data-report-print] thead {
     display: table-header-group;
   }
 
+  /* A total belongs at the end of the table, not at the foot of every page. */
+  [data-report-print] tfoot {
+    display: table-row-group;
+  }
+
   [data-report-print] button {
     display: none !important;
   }
 
-  [data-report-print] th button {
+  /* The words of a column heading and of a section heading are in a button on screen. */
+  [data-report-print] th button,
+  [data-report-print] button[data-section-toggle] {
     display: inline !important;
+    white-space: normal;
+  }
+
+  [data-report-print] [data-chart-unit],
+  [data-report-print] [data-chart-unit] .recharts-responsive-container,
+  [data-report-print] [data-chart-unit] .recharts-responsive-container > div,
+  [data-report-print] [data-chart-unit] .recharts-wrapper,
+  [data-report-print] [data-chart-unit] svg.recharts-surface {
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  [data-report-print] [data-chart-unit] .recharts-tooltip-wrapper {
+    display: none !important;
   }
 }

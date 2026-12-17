@@ -9327,7 +9327,7 @@
       "compareWith": "مقارنةً بالفترة من {from} إلى {to}",
       "compareNone": "دون مقارنة بفترة أخرى",
       "periodDiffers": "الأرقام المعروضة للفترة من {from} إلى {to}. صحّح التواريخ لتحديثها.",
-      "filtersLabel": "عوامل تصفية التقرير",
+      "dateRange": "من {from} إلى {to}",
       "filters": {
         "from": "من",
         "to": "إلى",
@@ -9342,7 +9342,6 @@
         "driver": "السائق",
         "allDrivers": "كل السائقين",
         "compare": "المقارنة مع",
-        "clear": "مسح عوامل التصفية",
         "unknownChoice": "#{id}"
       },
       "presets": {
@@ -9368,7 +9367,9 @@
         "refusedTitle": "تعذّر عرض التقرير بعوامل التصفية هذه",
         "refusedBody": "رفضت خدمة التقارير عوامل التصفية. غيّرها وحاول من جديد.",
         "loadTitle": "تعذّر تحميل التقرير",
-        "refreshFailed": "تعذّر تحديث الأرقام. الأرقام المعروضة أُعدّت في {time}."
+        "refreshFailed": "تعذّر تحديث الأرقام. الأرقام المعروضة أُعدّت في {time}.",
+        "fixPeriod": "صحّح الفترة لعرض التقرير.",
+        "accessLost": "لم تعد لديك صلاحية لعرض هذا التقرير: {report}."
       },
       "units": {
         "minutes": "{value} دقيقة",
@@ -9380,9 +9381,9 @@
         "previousMissing": "السابق: لا يوجد رقم",
         "partsOf": "{numerator} من {denominator}",
         "eligible": "العملاء المستحقون للقياس: {count}",
-        "up": "ارتفاع عن الفترة السابقة",
-        "down": "انخفاض عن الفترة السابقة",
-        "same": "لا تغيّر عن الفترة السابقة",
+        "up": "ارتفاع عن فترة المقارنة",
+        "down": "انخفاض عن فترة المقارنة",
+        "same": "لا تغيّر عن فترة المقارنة",
         "changeMissing": "لا يوجد رقم للتغيّر",
         "cardsLabel": "المؤشرات الرئيسية"
       },
@@ -9413,11 +9414,7 @@
       "table": {
         "total": "الإجمالي",
         "sortBy": "ترتيب حسب {column}",
-        "ascending": "مرتب تصاعديًا",
-        "descending": "مرتب تنازليًا",
         "empty": "لا توجد صفوف في هذه الفترة.",
-        "expand": "عرض {name}",
-        "collapse": "إخفاء {name}",
         "sectionsLabel": "التفصيلات"
       },
       "breakdowns": {
@@ -9465,7 +9462,7 @@
         "title": "عن هذه الأرقام",
         "grace_minutes": "تُحتسب الزيارة في موعدها إذا وصلت العاملة خلال {minutes, plural, zero {لحظات} one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}} من بدايتها.",
         "incentive_periods": "الحوافز تخص الأشهر: {months}.",
-        "live_dates": "{scope, select, period {الفترة} comparison {فترة المقارنة} other {الأرقام}}: حُسبت أرقام {dates} مباشرة لعدم وجود أرقام محفوظة لها بعد.",
+        "live_dates": "{scope, select, period {الفترة} comparison {فترة المقارنة} other {الأرقام}}: حُسبت أرقام {count, plural, zero {{dates}} one {{dates}} two {يومين ({dates})} few {# أيام ({dates})} many {# يومًا ({dates})} other {# يوم ({dates})}} مباشرة لعدم وجود أرقام محفوظة لها بعد.",
         "approximate_dates": "{scope, select, period {الفترة} comparison {فترة المقارنة} other {الأرقام}}: أرقام الفترة من {from} إلى {to} تقريبية، فقد أُكملت لاحقًا من بيانات العاملات الحالية.",
         "approximate_history": "السجل قبل {date} تقريبي.",
         "document_gap": "هناك مستندات ناقصة: مبلغ {amount} من المدفوعات والمبالغ المستردة لا فاتورة ضريبية له ولا إشعار دائن بعد.",
@@ -9478,8 +9475,13 @@
         "title": "الأرقام المحفوظة",
         "builtThrough": "محفوظة حتى {date}.",
         "notBuilt": "لم يُحفظ أي يوم بعد.",
-        "approximate": "{count, plural, zero {لا أيام محفوظة تقريبية: {dates}.} one {يوم محفوظ واحد تقريبي: {dates}.} two {يومان محفوظان تقريبيان: {dates}.} few {# أيام محفوظة تقريبية: {dates}.} many {# يومًا محفوظًا تقريبية: {dates}.} other {# يوم محفوظ تقريبية: {dates}.}}",
+        "approximate": "{count, plural, zero {لا أيام محفوظة تقريبية: {dates}.} one {يوم محفوظ واحد تقريبي: {dates}.} two {يومان محفوظان تقريبيان: {dates}.} few {# أيام محفوظة تقريبية: {dates}.} many {# يومًا محفوظًا تقريبيًا: {dates}.} other {# يوم محفوظ تقريبي: {dates}.}}",
         "lastCheck": "آخر فحص: {date}، {status}.",
+        "status": {
+          "ok": "لا فروق",
+          "mismatch": "وُجدت فروق",
+          "error": "لم يكتمل الفحص"
+        },
         "noCheck": "لم يُفحص بعد."
       },
       "empty": {
