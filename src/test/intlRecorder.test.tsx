@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import { describe, expect, it } from "vitest";
-import { assertNoIntlProblems, intlChecksRun, recordIntlProblem, takeIntlProblems } from "./intlProblems";
+import { assertNoIntlProblems, recordIntlProblem, takeIntlProblems } from "./intlProblems";
 import { render } from "@testing-library/react";
 import { renderWithProviders } from "./render";
 
@@ -19,10 +19,7 @@ function Words() {
 }
 
 describe("the message recorder", () => {
-  let checksBefore = 0;
-
   it("records a missing message and a missing argument from renderWithProviders, in English and in Arabic", () => {
-    checksBefore = intlChecksRun();
     renderWithProviders(<Words />);
     renderWithProviders(<Words />, { locale: "ar" });
     const problems = takeIntlProblems();
@@ -54,9 +51,22 @@ describe("the message recorder", () => {
     expect(() => assertNoIntlProblems()).not.toThrow();
   });
 
-  it("runs the check after every test (the setup file's afterEach is wired)", () => {
-    // The three tests above each ended with a check; a setup file that lost its hook would leave this count where it was.
-    expect(intlChecksRun()).toBeGreaterThan(checksBefore);
-    expect(intlChecksRun()).toBeGreaterThanOrEqual(3);
+});
+
+describe("the setup file's afterEach", () => {
+  // `fails` turns the result round. The body passes: only the check vitest.setup.ts runs after it can fail the test, so a
+  // setup file that lost that call (every missing message would then pass unseen) turns these red.
+  it.fails("fails a test that rendered a missing message and said nothing", () => {
+    renderWithProviders(<Words />);
+    expect(screen.getByRole("paragraph")).toBeInTheDocument();
+  });
+
+  it.fails("does so in Arabic too", () => {
+    renderWithProviders(<Words />, { locale: "ar" });
+    expect(screen.getByRole("paragraph")).toBeInTheDocument();
+  });
+
+  it("leaves nothing on record for the next test", () => {
+    expect(takeIntlProblems()).toEqual([]);
   });
 });

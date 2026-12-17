@@ -8,6 +8,8 @@ import { FAQ_PLACEHOLDERS, LIMITS, type LegalSlug } from "./types";
  */
 
 export type FieldError = "required" | "tooLong" | "invalid";
+export type DateError = Exclude<FieldError, "tooLong">;
+export type TextError = Exclude<FieldError, "invalid">;
 
 const length = (value: string) => Array.from(value).length;
 const VERSION_LABEL = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -19,20 +21,20 @@ export function checkVersionLabel(raw: string): FieldError | null {
   return VERSION_LABEL.test(v) ? null : "invalid";
 }
 
-export function checkEffectiveDate(raw: string): FieldError | null {
+export function checkEffectiveDate(raw: string): DateError | null {
   if (raw === "") return "required";
   return isIsoDate(raw) ? null : "invalid";
 }
 
 /** Both languages are required and bounded. */
 export function checkTranslatable(value: Translatable, max: number): LangErrors {
-  const one = (text: string): FieldError | null => (text.trim() === "" ? "required" : length(text) > max ? "tooLong" : null);
+  const one = (text: string): TextError | null => (text.trim() === "" ? "required" : length(text) > max ? "tooLong" : null);
   return { ar: one(value.ar), en: one(value.en) };
 }
 
 export type PageDraft = { version_label: string; effective_date: string; title: Translatable; body: Translatable };
-export type LangErrors = { ar: FieldError | null; en: FieldError | null };
-export type PageErrors = { version_label?: FieldError; effective_date?: FieldError; title?: LangErrors; body?: LangErrors };
+export type LangErrors = { ar: TextError | null; en: TextError | null };
+export type PageErrors = { version_label?: FieldError; effective_date?: DateError; title?: LangErrors; body?: LangErrors };
 
 /** The first problem of each field of a page draft, or null when it can be saved. */
 export function checkPage(draft: PageDraft): { ok: true } | { ok: false; errors: PageErrors } {

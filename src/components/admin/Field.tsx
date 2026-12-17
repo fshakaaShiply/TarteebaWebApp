@@ -10,7 +10,7 @@ import { flushSync } from "react-dom";
  */
 
 export const controlClasses =
-  "w-full rounded-sm border border-line-strong bg-surface px-3 text-[15px] text-ink-900 placeholder:text-ink-600/70 " +
+  "w-full rounded-sm border border-line-strong bg-surface px-3 text-[15px] text-ink-900 placeholder:text-ink-600 " +
   "aria-invalid:border-danger-700 disabled:bg-neutral-100 disabled:text-ink-600";
 
 // Only for text inputs and textareas (a <select> always matches :read-only).

@@ -174,14 +174,17 @@ function Overview() {
           <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />
         </Card>
       ) : (
-        <OverviewBody
-          summary={summary.data}
-          zoneId={zoneId}
-          alertType={alertType}
-          onShowAllAlerts={() => setAlertType(null)}
-          onShowUncoveredAlerts={showUncoveredAlerts}
-          alertsTitle={alertsTitle}
-        />
+        // The data region: PF7 times the screen until its first answer has rendered here (performance §3.11).
+        <div data-ready="true" className="flex min-w-0 flex-col gap-5">
+          <OverviewBody
+            summary={summary.data}
+            zoneId={zoneId}
+            alertType={alertType}
+            onShowAllAlerts={() => setAlertType(null)}
+            onShowUncoveredAlerts={showUncoveredAlerts}
+            alertsTitle={alertsTitle}
+          />
+        </div>
       )}
     </>
   );
@@ -584,11 +587,12 @@ function CountRow({ label, count, href, extra }: { label: ReactNode; count: numb
     <>
       <span className="min-w-0 flex-1">{label}</span>
       {extra}
-      <span className="font-latin font-bold text-ink-900">{count}</span>
+      <span className={clsx("font-latin", count === 0 ? "text-ink-600" : "font-bold text-ink-900")}>{count}</span>
     </>
   );
   return (
-    <li className={clsx("border-t border-line first:border-t-0", count === 0 && "opacity-70")}>
+    // A row without bookings is told by its quiet zero, never by fading its words (1.4.3).
+    <li className="border-t border-line first:border-t-0">
       {href ? (
         <Link href={href} className="flex items-center gap-2 py-2 text-sm text-ink-900 hover:text-petrol-700">
           {content}

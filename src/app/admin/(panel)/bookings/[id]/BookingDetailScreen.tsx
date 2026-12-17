@@ -104,7 +104,10 @@ function BookingDetailContent({ id }: { id: string }) {
           <ErrorState error={booking.error} onRetry={() => void booking.refetch()} />
         </Card>
       ) : (
-        <BookingView booking={booking.data} onStale={() => setStale(true)} />
+        // The data region: PF7 times the screen until its first answer has rendered here (performance §3.11).
+        <div data-ready="true" className="flex min-w-0 flex-col gap-5">
+          <BookingView booking={booking.data} onStale={() => setStale(true)} />
+        </div>
       )}
       <StaleDialog
         open={stale}

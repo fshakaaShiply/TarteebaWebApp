@@ -11,7 +11,7 @@ import { pickText } from "@/lib/admin/catalog/fields";
 import { formatDateTime, formatIsoDate } from "@/lib/admin/format";
 import { createPage, fetchPages } from "@/lib/admin/legal/endpoints";
 import { useLegalError } from "@/lib/admin/legal/errors";
-import { checkEffectiveDate, checkVersionLabel, type FieldError } from "@/lib/admin/legal/forms";
+import { checkEffectiveDate, checkVersionLabel, type DateError, type FieldError } from "@/lib/admin/legal/forms";
 import { legalKeys } from "@/lib/admin/customers/keys";
 import { LEGAL_SLUGS, LIMITS, type ContentPage, type ContentStatus, type LegalSlug } from "@/lib/admin/legal/types";
 import { businessToday } from "@/lib/admin/format";
@@ -151,7 +151,7 @@ function NewVersionDialog({ slug, published, onClose }: { slug: LegalSlug; publi
   const source = published ?? pages.filter((p) => p.slug === slug)[0] ?? null;
   const [label, setLabel] = useState("");
   const [date, setDate] = useState(businessToday());
-  const [errors, setErrors] = useState<{ label?: FieldError; date?: FieldError }>({});
+  const [errors, setErrors] = useState<{ label?: FieldError; date?: DateError }>({});
 
   const create = useMutation({
     mutationFn: () => {
@@ -212,7 +212,7 @@ function NewVersionDialog({ slug, published, onClose }: { slug: LegalSlug; publi
 }
 
 class FieldProblem extends Error {
-  constructor(readonly errors: { label?: FieldError; date?: FieldError }) {
+  constructor(readonly errors: { label?: FieldError; date?: DateError }) {
     super("invalid");
   }
 }

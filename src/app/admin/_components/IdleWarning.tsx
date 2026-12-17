@@ -15,16 +15,19 @@ import { useAdminSession } from "@/lib/admin/session";
  * The warning before the idle sign-out (ux.md §3.8, WCAG 2.2.1, P6-U17).
  *
  *   - The timeout is the integer `me.session.idle_timeout_minutes` (5–240, the API clamps it): there is no "off".
- *   - What counts as activity is what the API counts: every call but a background poll (lib/admin/client.ts records it, and
- *     shares it with the other tabs through localStorage, so a person working in one tab is not warned in another).
+ *   - What counts as activity is what the API counts: every successful call but a background poll (lib/admin/client.ts
+ *     records it, and shares it with the other tabs through localStorage, so a person working in one tab is not warned in
+ *     another). A call that failed (the API restarting, 502) proves nothing: "Stay signed in" then keeps the dialog open and
+ *     says so.
+ *   - A computer clock that is set back keeps the idle time counted so far: the stamps move back with the clock.
  *   - The dialog opens two minutes before the timeout (a 5-minute timeout: at minute 3), keeps the focus on "Stay signed
  *     in" and tells the minutes left in a polite live region that changes every 30 seconds, not every second.
  *   - "Stay signed in" is a plain GET /admin/me: the API counts it, so the timeout starts over. If the session's 12-hour
  *     maximum is over, the API answers 401 and the session's own redirect leads to the sign-in page with its message: the
  *     warning never offers a way to carry on in a session the server has ended.
  *   - At the timeout the dialog asks the API itself with a background poll (it must not keep the session alive): a 401
- *     SESSION_EXPIRED leads to the same redirect. An answer that says the session is still alive (the API saw activity this
- *     tab did not) is asked again after 30 seconds instead of in a loop.
+ *     SESSION_EXPIRED leads to the same redirect and is the last question. An answer that says the session is still alive
+ *     (the API saw activity this tab did not) is asked again after 30 seconds instead of in a loop.
  */
 
 export const WARN_BEFORE_MS = 2 * 60_000;
@@ -39,35 +42,46 @@ export function IdleWarning() {
   const [last, setLast] = useState(() => lastAdminActivity() ?? Date.now());
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  // The idle time (its `last`) in which "Stay signed in" failed: activity since then makes the error old news.
+  const [failedFor, setFailedFor] = useState<number | null>(null);
   const [round, setRound] = useState(0);
   // Which question to the API has been answered: the person's last activity and the round make one episode.
   const [answered, setAnswered] = useState("");
   const stayRef = useRef<HTMLButtonElement>(null);
   const focus = useReturnFocus();
 
-  // Other tabs' and this tab's activity.
+  // The clock, and this tab's and the other tabs' activity.
   useEffect(() => {
-    const unsubscribe = onAdminActivity((at) => setLast((previous) => Math.max(previous, at)));
-    return unsubscribe;
-  }, []);
-
-  // The clock. A hidden tab's timers run late, so a tab that comes back looks again at once.
-  useEffect(() => {
-    const tick = () => setNow(Date.now());
+    let seen = Date.now();
+    const tick = () => {
+      const at = Date.now();
+      // Set back (a wrong clock corrected): what the person was idle so far stays idle.
+      const back = seen - at;
+      seen = at;
+      if (back > 0) setLast((previous) => Math.min(previous - back, at));
+      setNow(at);
+    };
     const id = setInterval(tick, 1000);
+    // A hidden tab's timers run late, so a tab that comes back (or a laptop that wakes) looks again at once.
     document.addEventListener("visibilitychange", tick);
     window.addEventListener("focus", tick);
+    const unsubscribe = onAdminActivity((at) => {
+      // The clock first: a stamp made after it was set back must not be moved back with the old one.
+      tick();
+      setLast((previous) => Math.max(previous, at));
+    });
     return () => {
       clearInterval(id);
       document.removeEventListener("visibilitychange", tick);
       window.removeEventListener("focus", tick);
+      unsubscribe();
     };
   }, []);
 
   const idle = now - last;
   const open = idle >= timeoutMs - WARN_BEFORE_MS;
   const expired = idle >= timeoutMs;
+  const failed = failedFor === last;
 
   const episode = `${last}:${round}`;
   const checking = expired && answered !== episode;
@@ -82,7 +96,10 @@ export function IdleWarning() {
       setAnswered(episode);
       again = setTimeout(() => setRound((r) => r + 1), STEP_MS);
     };
-    unwrap(adminApi.GET("/v1/admin/me", { headers: backgroundPoll(true) })).then(done, done);
+    unwrap(adminApi.GET("/v1/admin/me", { headers: backgroundPoll(true) })).then(done, (error: unknown) => {
+      // A 401 is on its way to the sign-in page already (session.tsx): nothing more to ask.
+      if (!(error instanceof AdminApiError && error.status === 401)) done();
+    });
     return () => {
       cancelled = true;
       clearTimeout(again);
@@ -91,19 +108,18 @@ export function IdleWarning() {
 
   const stay = useCallback(async () => {
     setBusy(true);
-    setFailed(false);
+    setFailedFor(null);
     try {
       // Not a poll: the API counts it and the client records it (client.ts), which closes the dialog.
       const fresh = await fetchMe();
       queryClient.setQueryData(adminKeys.me(), fresh);
-      setLast(Date.now());
     } catch (error) {
       // A 401 is on its way to the sign-in page already (session.tsx); anything else can be tried again.
-      if (!(error instanceof AdminApiError && error.status === 401)) setFailed(true);
+      if (!(error instanceof AdminApiError && error.status === 401)) setFailedFor(last);
     } finally {
       setBusy(false);
     }
-  }, [queryClient]);
+  }, [queryClient, last]);
 
   useEffect(() => {
     if (failed) stayRef.current?.focus();

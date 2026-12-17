@@ -17,6 +17,7 @@ import {
   maskedNumber,
   renewalFormFrom,
   validateDocumentForm,
+  type DocumentErrorKey,
   type DocumentErrors,
   type DocumentForm,
 } from "@/lib/admin/workforce/documents";
@@ -89,7 +90,7 @@ export function DocumentFormDialog({ worker, mode, doc, live, onClose }: { worke
     },
   });
   const apiField = useApiFieldMessage(save.error);
-  const fieldError = (field: keyof DocumentForm | "file", fallbackKey: string) => {
+  const fieldError = (field: keyof DocumentForm | "file", fallbackKey: DocumentErrorKey) => {
     const own = errors[field];
     if (own) return e(own);
     return apiField(field, e(fallbackKey));

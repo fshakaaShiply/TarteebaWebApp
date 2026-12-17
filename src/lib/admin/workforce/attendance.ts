@@ -22,9 +22,9 @@ export function noteRequired(status: string): boolean {
 }
 
 export type AttendanceForm = { status: string; late_minutes: string; check_in: string; check_out: string; note: string };
-export type AttendanceErrorKey = "statusRequired" | "lateMinutes" | "noteRequired" | "noteLength" | "timeInvalid" | "checkOrder" | "dateWindow";
+export type AttendanceErrorKey = "statusRequired" | "lateMinutes" | "noteRequired" | "noteLength" | "timeInvalid" | "checkOrder";
 /** `date` is the day itself being outside the days that can be recorded; the other keys are form fields. */
-export type AttendanceErrors = Partial<Record<keyof AttendanceForm | "date", AttendanceErrorKey>>;
+export type AttendanceErrors = Partial<Record<keyof AttendanceForm, AttendanceErrorKey>> & { date?: "dateWindow" };
 
 /**
  * The days that can be recorded now (`meta.min_date` … `meta.max_date` of the attendance reads: today minus

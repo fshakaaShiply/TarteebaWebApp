@@ -7,7 +7,7 @@ import { Button, Checkbox, FileField, Notice, TextArea, useToast, useUnsavedChan
 import { keepsIdempotencyKey, useIdempotencyKeys } from "@/lib/admin/idempotency";
 import { postMessage, uploadCaseFile } from "@/lib/admin/quality/endpoints";
 import { useQualityError } from "@/lib/admin/quality/errors";
-import { FILE_ACCEPT, FILE_MAX_BYTES, MAX_FILES, MESSAGE_MAX, buildReply, canAwaitCustomer } from "@/lib/admin/quality/forms";
+import { FILE_ACCEPT, FILE_MAX_BYTES, MAX_FILES, MESSAGE_MAX, buildReply, canAwaitCustomer, type ReplyError } from "@/lib/admin/quality/forms";
 import type { AdminCaseDetail, Attachment } from "@/lib/admin/quality/types";
 import { useCaseRefresh } from "./useCaseRefresh";
 
@@ -184,7 +184,7 @@ const isPdfFile = (file: File) => file.type === "application/pdf" || file.name.t
 class FieldProblem extends Error {
   constructor(
     readonly field: "body" | "files",
-    readonly error: string,
+    readonly error: ReplyError,
   ) {
     super(error);
   }

@@ -238,19 +238,22 @@ function PaymentsTable() {
       </FilterBar>
       {!rangeValid && <Notice tone="warning">{f("rangeInvalid")}</Notice>}
       {!phoneValid && <Notice tone="warning">{f("phoneInvalid")}</Notice>}
-      <DataTable
-        caption={t("caption")}
-        columns={columns}
-        rows={list.data?.data}
-        getRowId={(p) => p.id}
-        loading={list.isPending && rangeValid && phoneValid}
-        fetching={list.isFetching && !list.isPending}
-        error={list.error}
-        onRetry={() => void list.refetch()}
-        empty={<EmptyState title={filtered ? t("emptyFiltered") : t("empty")} body={filtered ? f("emptyFilteredBody") : undefined} />}
-        pagination={list.data ? { meta: list.data.meta, onPageChange: setPage } : undefined}
-        minWidth={1300}
-      />
+      {/* The data region: PF7 times the screen until its first answer has rendered here (performance §3.11). */}
+      <div data-ready={list.data ? "true" : undefined}>
+        <DataTable
+          caption={t("caption")}
+          columns={columns}
+          rows={list.data?.data}
+          getRowId={(p) => p.id}
+          loading={list.isPending && rangeValid && phoneValid}
+          fetching={list.isFetching && !list.isPending}
+          error={list.error}
+          onRetry={() => void list.refetch()}
+          empty={<EmptyState title={filtered ? t("emptyFiltered") : t("empty")} body={filtered ? f("emptyFilteredBody") : undefined} />}
+          pagination={list.data ? { meta: list.data.meta, onPageChange: setPage } : undefined}
+          minWidth={1300}
+        />
+      </div>
     </Card>
   );
 }

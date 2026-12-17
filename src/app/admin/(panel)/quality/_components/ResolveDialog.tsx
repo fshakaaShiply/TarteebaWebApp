@@ -8,7 +8,7 @@ import { addDaysIso, businessToday } from "@/lib/admin/format";
 import { keepsIdempotencyKey, useIdempotencyKeys } from "@/lib/admin/idempotency";
 import { fetchFreeVisitAvailability, resolveCase, type ResolveBody } from "@/lib/admin/quality/endpoints";
 import { useQualityError } from "@/lib/admin/quality/errors";
-import { NOTE_MAX, RESOLUTION_MAX, buildResolve, emptyResolve, needsOutcome, type ResolveField, type ResolveSummary, type ResolveValues, type FormError } from "@/lib/admin/quality/forms";
+import { NOTE_MAX, RESOLUTION_MAX, buildResolve, emptyResolve, needsOutcome, type ResolveError, type ResolveField, type ResolveSummary, type ResolveValues } from "@/lib/admin/quality/forms";
 import { qualityKeys } from "@/lib/admin/quality/keys";
 import { useQualityText } from "@/lib/admin/quality/labels";
 import { CASE_OUTCOMES, COMPENSATION_TYPES, type AdminCaseDetail, type CompensationType } from "@/lib/admin/quality/types";
@@ -46,7 +46,7 @@ export function ResolveDialog({ c: live, onClose }: { c: AdminCaseDetail; onClos
 
   const [values, setValues] = useState<ResolveValues>(emptyResolve);
   const [step, setStep] = useState<Step>("form");
-  const [problem, setProblem] = useState<{ field: ResolveField; error: FormError } | null>(null);
+  const [problem, setProblem] = useState<{ field: ResolveField; error: ResolveError } | null>(null);
   const [sending, setSending] = useState<{ body: ResolveBody; summary: ResolveSummary } | null>(null);
   const summaryBox = useRef<HTMLDivElement>(null);
   const set = (patch: Partial<ResolveValues>) => setValues((v) => ({ ...v, ...patch }));

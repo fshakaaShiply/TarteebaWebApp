@@ -226,10 +226,15 @@ function ScheduleContent() {
           <Card>
             <ErrorState error={board.error} onRetry={() => void board.refetch()} />
           </Card>
-        ) : board.data.view === "month" ? (
-          <MonthView board={board.data} onOpenDay={(day) => setFilters({ view: "day", date: day === today ? "" : day })} />
         ) : (
-          <ScheduleGridView board={board.data} />
+          // The data region: PF7 times the screen until its first answer has rendered here (performance §3.11).
+          <div data-ready="true" className="flex min-w-0 flex-col gap-4">
+            {board.data.view === "month" ? (
+              <MonthView board={board.data} onOpenDay={(day) => setFilters({ view: "day", date: day === today ? "" : day })} />
+            ) : (
+              <ScheduleGridView board={board.data} />
+            )}
+          </div>
         )}
       </TabPanel>
     </>

@@ -29,3 +29,31 @@ export function Sample({ mode, code }: { mode: Mode; code: string }) {
     made("inMade"),
   ];
 }
+
+/** Handed a translator at one call and something else at the other: what the second one shows is unknown. */
+function half(t: Translate) {
+  return t("half");
+}
+
+/** An error describer: the figures of LIMIT are put in by the case before the general call. */
+function describeCode(t: Translate, code: string) {
+  return code === "LIMIT" ? t("LIMIT", { max: 3 }) : t(code);
+}
+
+/** Translators that are not called by the name they were made under. */
+export function Chosen({ kind, code, words }: { kind: "first" | "second"; code: string; words: { t: ReturnType<typeof useTranslations> } }) {
+  const first = useTranslations("sample");
+  const second = useTranslations("second");
+  const t = kind === "first" ? first : second;
+  const again = first;
+  return [
+    t("chosen"),
+    (kind === "first" ? first : second)("chosenInPlace"),
+    again("otherName"),
+    useTranslations("sample")("direct"),
+    words.t("held"),
+    half(first as unknown as Translate),
+    half((key) => key),
+    describeCode(first as unknown as Translate, code),
+  ];
+}

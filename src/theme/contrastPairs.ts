@@ -10,6 +10,7 @@ export type ColorToken = keyof typeof colors;
 /**
  * text: 4.5:1 (1.4.3). large: 24 px, or 18.66 px bold, 3:1. ui: borders of inputs and controls, icons that carry meaning,
  * focus rings, 3:1 (1.4.11). decorative: hairlines and shapes that carry no meaning alone, no minimum.
+ * A text-<colour> class on a bg-<colour> needs a `text` pair: a colour declared for borders or icons only is no text colour.
  */
 export type ContrastUse = "text" | "large" | "ui" | "decorative";
 

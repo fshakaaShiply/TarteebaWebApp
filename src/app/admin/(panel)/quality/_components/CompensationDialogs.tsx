@@ -10,7 +10,7 @@ import { AdminApiError } from "@/lib/admin/client";
 import { keepsIdempotencyKey, useIdempotencyKeys } from "@/lib/admin/idempotency";
 import { approveCompensation, rejectCompensation } from "@/lib/admin/quality/endpoints";
 import { useQualityError } from "@/lib/admin/quality/errors";
-import { NOTE_MAX, buildReason, type FormError } from "@/lib/admin/quality/forms";
+import { NOTE_MAX, buildReason, type ReasonError } from "@/lib/admin/quality/forms";
 import { useQualityText } from "@/lib/admin/quality/labels";
 import type { Compensation } from "@/lib/admin/quality/types";
 import { useAdminSession } from "@/lib/admin/session";
@@ -240,7 +240,7 @@ export function RejectCompensationDialog({ compensation: live, onClose }: Props)
   const k = seen.record;
   const applies = k.status === "pending_approval";
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<FormError | null>(null);
+  const [error, setError] = useState<ReasonError | null>(null);
 
   const send = useMutation({
     mutationFn: (body: { reason: string }) => rejectCompensation(k.id, body.reason, k.version, keys.keyFor({ compensation: k.id, version: k.version, ...body })),

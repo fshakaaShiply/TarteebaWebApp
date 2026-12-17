@@ -131,7 +131,8 @@ function EditorBody({ page }: { page: ContentPage }) {
 
   const setTitle = (value: string) => setDraft((d) => ({ ...d, title: { ...d.title, [lang]: value } }));
   const setBody = (value: string) => setDraft((d) => ({ ...d, body: { ...d.body, [lang]: value } }));
-  const langErrors = (field: "title" | "body") => errors[field]?.[lang] ?? null;
+  const titleError = errors.title?.[lang];
+  const bodyError = errors.body?.[lang];
   const wrongLanguages = languagesWithErrors(errors);
   const tabLabel = (language: "ar" | "en") => {
     const name = t(language === "ar" ? "arabic" : "english");
@@ -235,7 +236,7 @@ function EditorBody({ page }: { page: ContentPage }) {
               maxLength={LIMITS.title + 20}
               value={draft.title[lang]}
               onChange={(e) => setTitle(e.target.value)}
-              error={langErrors("title") ? t(`errors.title.${langErrors("title")}`, { max: LIMITS.title }) : undefined}
+              error={titleError ? t(`errors.title.${titleError}`, { max: LIMITS.title }) : undefined}
             />
             <TextArea
               key={`body-${lang}`}
@@ -248,7 +249,7 @@ function EditorBody({ page }: { page: ContentPage }) {
               lang={lang}
               value={draft.body[lang]}
               onChange={(e) => setBody(e.target.value)}
-              error={langErrors("body") ? t(`errors.body.${langErrors("body")}`, { max: LIMITS.body }) : undefined}
+              error={bodyError ? t(`errors.body.${bodyError}`, { max: LIMITS.body }) : undefined}
             />
             <p className="text-xs text-ink-600">{t("count", { count: Array.from(draft.body[lang]).length, max: LIMITS.body })}</p>
           </TabPanel>

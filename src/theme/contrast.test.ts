@@ -17,6 +17,12 @@ function luminance(hex: string): number {
   return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
 }
 
+/** `fg` at `alpha` painted over `bg`, as the browser mixes it (sRGB, channel by channel). */
+function blend(fg: string, bg: string, alpha: number): string {
+  const at = (hex: string, i: number) => parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16);
+  return `#${[0, 1, 2].map((i) => Math.round(alpha * at(fg, i) + (1 - alpha) * at(bg, i)).toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** WCAG 2.x contrast ratio of two #RRGGBB colours. */
 function contrastRatio(a: string, b: string): number {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
@@ -74,47 +80,60 @@ describe("declared colour pairs", () => {
 
 // --- The scan --------------------------------------------------------------------------------------------------------------
 //
-// What it sees: a text colour class (text-<token>, text-white) and a background class (bg-<token>, bg-white, with or without
-// an opacity) in the same class string, or in the same className / clsx / cn / cva call (each branch of a condition on its
-// own), under the same variant (hover:, disabled:, md: …; a variant without its own colour takes the plain one). What it does
-// not see: a background on a parent and the text colour on a child, a class held in a variable the scan cannot read, and
-// the colours an element inherits. The manual pass and axe in the browser (U3) cover those.
+// What it sees: a text colour class (text-<token>, text-white) and a background class (bg-<token>, bg-white) in the same class
+// string, or in the same className / clsx / cn / cva call (each branch of a condition on its own), under the same variant
+// (hover:, disabled:, placeholder:, md: …; a variant without its own colour takes the plain one). The text's own opacity
+// (text-ink-600/70) is blended over the background. Text faded without a background beside it, and an element faded as a
+// whole (opacity-70), cannot be judged here: they are errors unless listed below with the reason. What it does not see: a
+// background on a parent and the text colour on a child, what lies under a background with an opacity (it counts as the full
+// colour), a class held in a variable the scan cannot read, and the colours an element inherits. The manual pass and axe in
+// the browser (U3) cover those.
 
-type Found = { file: string; line: number; fg: ColorToken; bg: ColorToken };
+type Pair = { fg: ColorToken; bg: ColorToken; alpha: number };
+type Faded = { faded: string };
+type Found = { file: string; line: number } & (Pair | Faded);
 
 const TOKEN_ALIASES: Record<string, ColorToken> = { white: "surface" };
 
-function tokenOf(name: string): ColorToken | null {
-  const bare = name.replace(/\/\d+$/, "").replace(/^\[.*\]$/, "");
-  if (bare in TOKEN_ALIASES) return TOKEN_ALIASES[bare];
-  return bare in colors ? (bare as ColorToken) : null;
+/** A colour class's token and opacity: "ink-600/70", "ink-600/[.7]"; null for a size, an alignment, any other colour. */
+function tokenOf(name: string): { token: ColorToken; alpha: number } | null {
+  const parts = /^([^/]+?)(?:\/(?:(\d+(?:\.\d+)?)|\[([\d.]+)(%?)\]))?$/.exec(name);
+  if (!parts) return null;
+  const token = parts[1] in TOKEN_ALIASES ? TOKEN_ALIASES[parts[1]] : parts[1] in colors ? (parts[1] as ColorToken) : null;
+  const alpha = parts[2] ? Number(parts[2]) / 100 : parts[3] ? Number(parts[3]) / (parts[4] ? 100 : 1) : 1;
+  return token && { token, alpha };
 }
 
-/** The (text, background) pairs of a class list, by variant. */
-export function pairsOfClasses(classes: string): { fg: ColorToken; bg: ColorToken }[] {
-  const fg = new Map<string, ColorToken>();
+/** The (text, background) pairs of a class list, by variant, and what is faded without a background to judge it on. */
+function coloursOfClasses(classes: string): { pairs: Pair[]; faded: string[] } {
+  const fg = new Map<string, { token: ColorToken; alpha: number }>();
   const bg = new Map<string, ColorToken>();
+  const faded: string[] = [];
   for (const word of classes.split(/\s+/)) {
     const at = word.lastIndexOf(":");
     const variant = at < 0 ? "" : word.slice(0, at + 1);
     const utility = at < 0 ? word : word.slice(at + 1);
-    if (variant.includes("placeholder:") || variant.includes("file:")) continue;
     const text = /^text-(.+)$/.exec(utility);
     const back = /^bg-(.+)$/.exec(utility);
     const textToken = text ? tokenOf(text[1]) : null;
     const backToken = back ? tokenOf(back[1]) : null;
     if (textToken) fg.set(variant, textToken);
-    if (backToken) bg.set(variant, backToken);
+    if (backToken) bg.set(variant, backToken.token);
+    // 0 and 100 are a hidden and a plain element; a disabled control is exempt (1.4.3).
+    if (/^opacity-(?!0$|100$)/.test(utility) && !/disabled/.test(variant)) faded.push(word);
   }
-  const out: { fg: ColorToken; bg: ColorToken }[] = [];
+  const pairs: Pair[] = [];
   for (const variant of new Set([...fg.keys(), ...bg.keys()])) {
     const f = fg.get(variant) ?? fg.get("");
     const b = bg.get(variant) ?? bg.get("");
     // A variant that sets neither (only the other half of the pair comes from the plain classes) is the plain pair.
-    if (f && b && (fg.has(variant) || bg.has(variant))) out.push({ fg: f, bg: b });
+    if (f && b) pairs.push({ fg: f.token, bg: b, alpha: f.alpha });
+    else if (f && f.alpha < 1) faded.push(`${variant}text-${f.token}/${Math.round(f.alpha * 100)}`);
   }
-  return out;
+  return { pairs, faded };
 }
+
+const pairsOfClasses = (classes: string) => coloursOfClasses(classes).pairs;
 
 const CLASS_CALLERS = new Set(["clsx", "cn", "cva", "twMerge", "classNames"]);
 const MAX_COMBINATIONS = 256;
@@ -151,12 +170,14 @@ function product(lists: string[][]): string[] {
   return out;
 }
 
-export function scanSource(file: string, content: string): Found[] {
+function scanSource(file: string, content: string): Found[] {
   const source = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const found: Found[] = [];
   const add = (node: ts.Node, classes: string) => {
     const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-    for (const pair of pairsOfClasses(classes)) found.push({ file, line, ...pair });
+    const { pairs, faded } = coloursOfClasses(classes);
+    for (const pair of pairs) found.push({ file, line, ...pair });
+    for (const word of faded) found.push({ file, line, faded: word });
   };
   const visit = (node: ts.Node) => {
     // Every string on its own (a table of tone classes held in a constant) …
@@ -170,7 +191,7 @@ export function scanSource(file: string, content: string): Found[] {
   visit(source);
   const seen = new Set<string>();
   return found.filter((f) => {
-    const key = `${f.line} ${f.fg} ${f.bg}`;
+    const key = `${f.line} ${"faded" in f ? f.faded : `${f.fg}/${f.alpha} ${f.bg}`}`;
     return seen.has(key) ? false : (seen.add(key), true);
   });
 }
@@ -182,7 +203,36 @@ function sourceFiles(): string[] {
     .map((file) => `src/${file}`);
 }
 
-const DECLARED = new Set(CONTRAST_PAIRS.filter((pair) => pair.use !== "decorative").map((pair) => `${pair.fg}/${pair.bg}`));
+// A text-* class draws text (or an icon in it), so only a `text` pair will do: one declared for borders and icons reaches 3:1.
+const TEXT_PAIRS = new Set(CONTRAST_PAIRS.filter((pair) => pair.use === "text").map((pair) => `${pair.fg}/${pair.bg}`));
+
+// Faded on purpose. "<file under src> <class>" -> why it may be.
+const INACTIVE = "inactive: not built yet, locked or disabled (exempt, 1.4.3)";
+const BUSY = "only while the same content is being read again; it is announced as busy and comes back within the request";
+const FADED: Record<string, string> = {
+  "app/admin/_components/SideNav.tsx text-petrol-50/60": INACTIVE,
+  "components/admin/FileField.tsx opacity-70": INACTIVE,
+  "components/admin/DataTable.tsx opacity-60": BUSY,
+  "app/admin/(panel)/finance/FinanceSummaryScreen.tsx opacity-60": BUSY,
+  "app/admin/(panel)/schedule/ScheduleGrid.tsx opacity-60": BUSY,
+  "app/admin/(panel)/settings/notifications/[id]/TemplateEditorScreen.tsx opacity-60": BUSY,
+  "app/admin/(panel)/trips/RoundPanel.tsx opacity-70": BUSY,
+  "components/admin/Toast.tsx opacity-80": "the toast's close icon, at least 3:1 at 80 % on each tone",
+};
+const fadedKey = (file: string, word: string) => `${file.replace(/^src\//, "")} ${word}`;
+
+/** Why a find is an error, or null. */
+function faultOf(found: Found): string | null {
+  const where = `${found.file}:${found.line}`;
+  if ("faded" in found) return fadedKey(found.file, found.faded) in FADED ? null : `${where} ${found.faded}: faded, and nothing here says on what`;
+  const name = `${found.fg} on ${found.bg}`;
+  if (!TEXT_PAIRS.has(`${found.fg}/${found.bg}`)) return `${where} ${name}: not declared for text`;
+  if (found.alpha === 1) return null;
+  const reached = contrastRatio(blend(colors[found.fg], colors[found.bg], found.alpha), colors[found.bg]);
+  return reached >= MINIMUM_RATIO.text ? null : `${where} ${name} at ${Math.round(found.alpha * 100)} %: ${reached.toFixed(2)}:1`;
+}
+
+const faultsOf = (file: string, content: string) => scanSource(file, content).map(faultOf).filter((fault) => fault !== null);
 
 describe("the colour scan", () => {
   it("sees a text colour and a background in the same class string, and in the same call", () => {
@@ -191,7 +241,7 @@ describe("the colour scan", () => {
       const b = <p className={clsx("bg-surface", on ? "text-danger-700" : "text-ink-900", "p-2")}>x</p>;
       const c = <p className={cn("bg-neutral-100", on && "text-ink-600")}>x</p>;
       const d = <p className="text-ink-900 bg-ivory-50/90 text-sm text-start">x</p>;`;
-    const pairs = scanSource("sample.tsx", code).map((p) => `${p.fg}/${p.bg}`);
+    const pairs = scanSource("sample.tsx", code).map((p) => ("faded" in p ? p.faded : `${p.fg}/${p.bg}`));
     expect(pairs).toContain("sage-300/petrol-700");
     expect(pairs).toContain("surface/petrol-700"); // hover:text-white on the plain background
     expect(pairs).toContain("danger-700/surface");
@@ -200,31 +250,48 @@ describe("the colour scan", () => {
     expect(pairs).toContain("ink-900/ivory-50");
   });
 
-  it("does not take a size or an alignment for a colour, and lets a placeholder colour alone", () => {
-    expect(pairsOfClasses("bg-surface text-sm text-start text-left text-xl")).toEqual([]);
-    expect(pairsOfClasses("bg-surface placeholder:text-ink-600")).toEqual([]);
+  it("does not take a size, a line height or an alignment for a colour", () => {
+    expect(coloursOfClasses("bg-surface text-sm text-start text-left text-xl text-sm/6 text-[15px] text-[26px]/[34px]")).toEqual({ pairs: [], faded: [] });
   });
 
-  it("fails on an undeclared pair (the wrong example)", () => {
-    const wrong = scanSource("wrong.tsx", `const x = <span className="bg-petrol-700 text-sage-300">x</span>;`);
-    expect(wrong.filter((p) => !DECLARED.has(`${p.fg}/${p.bg}`) || ratio(p.fg, p.bg) < MINIMUM_RATIO.text)).toEqual([
-      { file: "wrong.tsx", line: 1, fg: "sage-300", bg: "petrol-700" },
+  it("reads a placeholder's colour and the opacity of a colour", () => {
+    expect(pairsOfClasses("bg-surface text-ink-900 placeholder:text-ink-600/70")).toEqual([
+      { fg: "ink-900", bg: "surface", alpha: 1 },
+      { fg: "ink-600", bg: "surface", alpha: 0.7 },
     ]);
+    expect(pairsOfClasses("bg-surface text-ink-600/[.45]")).toEqual([{ fg: "ink-600", bg: "surface", alpha: 0.45 }]);
+    expect(pairsOfClasses("bg-surface text-ink-600/[45%]")).toEqual([{ fg: "ink-600", bg: "surface", alpha: 0.45 }]);
+    // 70 % of ink-600 on white is what the admin fields' placeholders were.
+    expect(contrastRatio(blend(colors["ink-600"], colors.surface, 0.7), colors.surface)).toBeCloseTo(3.23, 1);
   });
 
-  it("finds no text on a background in the source that is not declared with a ratio it reaches", () => {
-    const undeclared: string[] = [];
-    let seen = 0;
-    for (const file of sourceFiles()) {
-      for (const pair of scanSource(file, readFileSync(file, "utf8"))) {
-        seen += 1;
-        if (!DECLARED.has(`${pair.fg}/${pair.bg}`)) undeclared.push(`${pair.file}:${pair.line} ${pair.fg} on ${pair.bg}`);
-      }
-    }
-    expect(seen).toBeGreaterThan(50);
-    expect([...new Set(undeclared)]).toEqual([]);
+  it.each([
+    ["an undeclared pair", "bg-petrol-700 text-sage-300", "sage-300 on petrol-700: not declared for text"],
+    ["a colour declared for borders and icons only", "bg-surface px-2 text-[11px] text-line-strong", "line-strong on surface: not declared for text"],
+    ["a declared colour faded below its ratio", "bg-surface text-ink-600/40", "ink-600 on surface at 40 %: "],
+    ["a faded placeholder", "bg-surface text-ink-900 placeholder:text-ink-600/70", "ink-600 on surface at 70 %: 3.2"],
+    ["faded text with its background elsewhere", "text-sm text-ink-600/70", "text-ink-600/70: faded"],
+    ["text faded with its element", "text-sm opacity-70", "opacity-70: faded"],
+  ])("fails on %s (the wrong example)", (_name, classes, fault) => {
+    const faults = faultsOf("src/wrong.tsx", `const x = <span className="${classes}">x</span>;`);
+    expect(faults).toHaveLength(1);
+    expect(faults[0]).toContain(`src/wrong.tsx:1 ${fault}`);
   });
 
+  it("lets a declared colour pass at an opacity that keeps its ratio, and a disabled control fade", () => {
+    expect(faultsOf("src/right.tsx", `const x = <span className="bg-surface text-ink-900/80 disabled:opacity-60 hover:opacity-100">x</span>;`)).toEqual([]);
+  });
+
+  it("finds no text on a background in the source that is not declared for text or does not reach its ratio", () => {
+    const found = sourceFiles().flatMap((file) => scanSource(file, readFileSync(file, "utf8")));
+    expect(found.length).toBeGreaterThan(50);
+    expect(found.map(faultOf).filter((fault) => fault !== null)).toEqual([]);
+    // The placeholders of every admin field are among what it saw.
+    expect(found).toContainEqual(expect.objectContaining({ file: "src/components/admin/Field.tsx", fg: "ink-600", bg: "surface", alpha: 1 }));
+    // A reason nothing needs any more would hide a later fault.
+    const faded = new Set(found.map((f) => ("faded" in f ? fadedKey(f.file, f.faded) : "")));
+    expect(Object.keys(FADED).filter((key) => !faded.has(key))).toEqual([]);
+  });
 });
 
 describe("dark surfaces (P6-U11)", () => {

@@ -7,11 +7,16 @@ import ts from "typescript";
  *
  *   - Translators are the results of useTranslations(ns?), getTranslations(ns | { namespace }) and
  *     createTranslator({ namespace }). Their calls are t(key), t.rich, t.markup, t.raw (key needed) and t.has (probe).
- *   - A translator handed to another function (a `Translate` parameter, a component's `t` prop) takes the namespaces of
- *     the translators it is handed at every call site the checker can see, to a fixed point.
+ *   - A translator is known by its type wherever it is called: through a variable, called where it is made
+ *     (useTranslations("a")("key")), chosen by a condition (both namespaces count) or held in an object. One whose namespace
+ *     cannot be found is still reported (namespaces: null), never left out.
+ *   - A translator handed to another function (a `Translate` parameter, a component's `t` prop) or given another name takes
+ *     the namespaces of the translators it is handed at every place the checker can see, to a fixed point. A place that
+ *     hands it something else leaves the rest unknown: it is listed in `unresolved`. Not seen: a translator a function of
+ *     ours returns under a type of ours; return next-intl's own type instead.
  *   - A key is a literal, or an expression whose type is a union of literals (template keys over a union expand into
- *     one key each). Anything else is "dynamic" and must be registered in src/messages/dynamic-keys.ts.
- *   - `x as never` as a key marks an optional key (the code asks t.has first); it is skipped.
+ *     one key each). Anything else is "dynamic" and must be registered in src/messages/dynamic-keys.ts. `as never` behind a
+ *     key only quiets the compiler: it changes nothing here.
  */
 
 export type Method = "call" | "rich" | "markup" | "raw" | "has";
@@ -29,8 +34,6 @@ export interface MessageUse {
   namespaces: string[] | null;
   /** Keys (relative to the namespace) when the argument is a literal or a union of literals; null when dynamic. */
   keys: string[] | null;
-  /** True when the key is written `x as never`: an optional key, not checked. */
-  optional: boolean;
   /** Property names of an object literal given as values; null when absent, a variable or holding a spread. */
   passed: string[] | null;
   /** True when the call has no values argument at all. */
@@ -43,11 +46,14 @@ export interface ScanResult {
   uses: MessageUse[];
   /** Factory calls whose namespace argument is not a literal. */
   dynamicNamespaces: { file: string; line: number; text: string }[];
+  /** What is handed to a parameter that takes translators elsewhere, when it is not a translator that can be followed. */
+  unresolved: { file: string; line: number; text: string }[];
   /** Values of a generated schema enum, by name (components["schemas"][name]); null when it is not a union of literals. */
   schemaEnum: (name: string) => string[] | null;
 }
 
 const FACTORIES = new Set(["useTranslations", "getTranslations", "createTranslator"]);
+const EITHER = new Set([ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.BarBarToken]);
 const METHODS: Record<string, Method> = { rich: "rich", markup: "markup", raw: "raw", has: "has" };
 
 const strip = (node: ts.Expression): ts.Expression => {
@@ -185,6 +191,12 @@ export function scanKeyUsage(root = process.cwd()): ScanResult {
   // ---- 2. translators handed to functions and components --------------------------------------------------------
   const namespacesOfExpr = (expr: ts.Expression): Set<string> | null => {
     const e = strip(expr);
+    // kind === "request" ? request : customer, or a ?? b: a key must exist under both. One side unknown leaves it unknown.
+    const sides = ts.isConditionalExpression(e) ? [e.whenTrue, e.whenFalse] : ts.isBinaryExpression(e) && EITHER.has(e.operatorToken.kind) ? [e.left, e.right] : null;
+    if (sides) {
+      const [a, b] = sides.map(namespacesOfExpr);
+      return a && b ? new Set([...a, ...b]) : null;
+    }
     if (ts.isIdentifier(e)) {
       const s = symbolOf(e);
       return (s && translators.get(s)) ?? null;
@@ -206,9 +218,18 @@ export function scanKeyUsage(root = process.cwd()): ScanResult {
   };
 
   type Hand = { to: ts.Symbol; expr: ts.Expression };
+  /** What can stand for a translator made elsewhere: another name for it, or a choice between two. */
+  const isAlias = (expr: ts.Expression) => {
+    const e = strip(expr);
+    return ts.isIdentifier(e) || ts.isConditionalExpression(e) || (ts.isBinaryExpression(e) && EITHER.has(e.operatorToken.kind));
+  };
   const hands: Hand[] = [];
   for (const sf of sources) {
     const visit = (node: ts.Node) => {
+      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && isAlias(node.initializer)) {
+        const sym = symbolOf(node.name);
+        if (sym) hands.push({ to: sym, expr: node.initializer });
+      }
       if (ts.isCallExpression(node) && !factoryName(node)) {
         const decl = checker.getResolvedSignature(node)?.getDeclaration();
         if (decl && "parameters" in decl) {
@@ -249,11 +270,16 @@ export function scanKeyUsage(root = process.cwd()): ScanResult {
     changed = false;
     for (const h of hands) if (addTo(h.to, namespacesOfExpr(h.expr))) changed = true;
   }
+  const unresolved = hands
+    .filter((h) => translators.has(h.to) && !namespacesOfExpr(h.expr))
+    .map((h) => ({ file: rel(h.expr.getSourceFile().fileName), line: lineOf(h.expr), text: h.expr.getText().replace(/\s+/g, " ") }));
 
   // ---- 3. the calls ---------------------------------------------------------------------------------------------
-  /** A callee that is a translator by its type (first parameter named key) but whose origin was not found. */
+  /** A translator by its type: next-intl's own (callable, with rich, raw and has), or a function of ours taking a `key`. */
   const looksLikeTranslator = (expr: ts.Expression): boolean => {
-    const sigs = checker.getTypeAtLocation(expr).getCallSignatures();
+    const type = checker.getTypeAtLocation(expr);
+    const sigs = type.getCallSignatures();
+    if (sigs.length > 0 && ["rich", "raw", "has"].every((name) => type.getProperty(name))) return true;
     if (!(sigs.length > 0 && sigs.every((s) => s.parameters[0]?.name === "key"))) return false;
     // A parameter, a destructured prop or a function-typed property: not a declared function or a method (Map.get).
     const decl = symbolOf(expr)?.declarations?.[0];
@@ -290,28 +316,22 @@ export function scanKeyUsage(root = process.cwd()): ScanResult {
     const visit = (node: ts.Node) => {
       if (ts.isCallExpression(node) && !factoryName(node)) {
         const callee = node.expression;
+        const called = strip(callee);
+        const isTranslator = (e: ts.Expression) => namespacesOfExpr(e) !== null || looksLikeTranslator(e);
         let method: Method | null = null;
         let holder: ts.Expression | null = null;
-        if (ts.isPropertyAccessExpression(callee) && METHODS[callee.name.text] && ts.isIdentifier(callee.expression)) {
-          const s = symbolOf(callee.expression);
-          if ((s && translators.has(s)) || looksLikeTranslator(callee.expression) || checker.getTypeAtLocation(callee.expression).getProperty("rich")) {
-            method = METHODS[callee.name.text];
-            holder = callee.expression;
-          }
-        } else if (ts.isIdentifier(callee) || ts.isPropertyAccessExpression(callee)) {
-          const s = ts.isIdentifier(callee) ? symbolOf(callee) : undefined;
-          if ((s && translators.has(s)) || looksLikeTranslator(callee)) {
-            // A function that only answers whether a key exists (`has(key): boolean`) is a probe, not a message.
-            const returnsBoolean = checker.getTypeAtLocation(callee).getCallSignatures().every((sig) => (sig.getReturnType().flags & ts.TypeFlags.BooleanLike) !== 0);
-            method = returnsBoolean ? "has" : "call";
-            holder = callee;
-          }
+        if (ts.isPropertyAccessExpression(called) && METHODS[called.name.text] && isTranslator(called.expression)) {
+          method = METHODS[called.name.text];
+          holder = called.expression;
+        } else if (isTranslator(called)) {
+          // A function that only answers whether a key exists (`has(key): boolean`) is a probe, not a message.
+          const returnsBoolean = checker.getTypeAtLocation(called).getCallSignatures().every((sig) => (sig.getReturnType().flags & ts.TypeFlags.BooleanLike) !== 0);
+          method = returnsBoolean ? "has" : "call";
+          holder = called;
         }
         const keyArg = node.arguments[0];
         if (method && holder && keyArg) {
-          const holderSym = ts.isIdentifier(holder) ? symbolOf(holder) : undefined;
-          const set = holderSym ? translators.get(holderSym) : undefined;
-          const optional = ts.isAsExpression(keyArg) && keyArg.type.kind === ts.SyntaxKind.NeverKeyword;
+          const set = namespacesOfExpr(holder);
           const valuesArg = method === "has" || method === "raw" ? undefined : node.arguments[1];
           let passed: string[] | null = null;
           if (valuesArg) {
@@ -327,8 +347,7 @@ export function scanKeyUsage(root = process.cwd()): ScanResult {
             callee: callee.getText(),
             keyText: keyArg.getText(),
             namespaces: set && set.size > 0 ? [...set].sort() : null,
-            keys: optional ? null : literals(strip(keyArg)),
-            optional,
+            keys: literals(strip(keyArg)),
             passed,
             noValues: !valuesArg,
             guarded: method !== "has" && isGuarded(node, holder.getText(), keyArg),
@@ -364,6 +383,6 @@ export function scanKeyUsage(root = process.cwd()): ScanResult {
     return found;
   };
 
-  return { uses, dynamicNamespaces, schemaEnum };
+  return { uses, dynamicNamespaces, unresolved, schemaEnum };
 }
 

@@ -268,6 +268,13 @@ afterEach(() => {
 });
 
 describe("A09 payments list", () => {
+  it("marks the data region ready once the first answer is shown, not before (PF7, performance §3.11)", async () => {
+    const { container } = renderWithProviders(<PaymentsScreen />, { permissions: ["payments.view"] });
+    expect(container.querySelector("[data-ready=true]")).toBeNull();
+    const shown = await screen.findByRole("link", { name: "fpay_0dc4e2ad" });
+    expect(container.querySelector("[data-ready=true]")).toContainElement(shown);
+  });
+
   it("reads its filters from the URL and lists each payment with the provider's status and amounts", async () => {
     url.set("/admin/finance/payments?status=partially_refunded&needs_review=1");
     renderWithProviders(<PaymentsScreen />, { permissions: ["payments.view", "bookings.view"] });

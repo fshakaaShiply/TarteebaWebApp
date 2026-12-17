@@ -12,7 +12,7 @@ import { adminKeys } from "@/lib/admin/keys";
 import { heldAdjustment } from "@/lib/admin/workforce/adjustmentKeys";
 import { createAdjustment, deleteAdjustment, fetchPostings, type AdjustmentInput } from "@/lib/admin/workforce/endpoints";
 import { useApiFieldMessage, useWorkforceError } from "@/lib/admin/workforce/errors";
-import { closedPeriods, currentPeriod, validateAdjustment, type AdjustmentErrors, type AdjustmentForm } from "@/lib/admin/workforce/incentives";
+import { closedPeriods, currentPeriod, validateAdjustment, type AdjustmentErrorKey, type AdjustmentErrors, type AdjustmentForm } from "@/lib/admin/workforce/incentives";
 import { workforceKeys } from "@/lib/admin/workforce/keys";
 import { useWorkforceText } from "@/lib/admin/workforce/text";
 import type { IncentiveAdjustment } from "@/lib/admin/workforce/types";
@@ -74,7 +74,7 @@ export function AdjustmentDialog({ defaultPeriod, keys, onClose }: { defaultPeri
     save.mutate(checked.input);
   };
   const apiField = useApiFieldMessage(save.error);
-  const fieldError = (field: keyof AdjustmentForm, fallbackKey: string) => (errors[field] ? e(errors[field]!) : apiField(field === "amount" ? "amount_fils" : field, e(fallbackKey)));
+  const fieldError = (field: keyof AdjustmentForm, fallbackKey: AdjustmentErrorKey) => (errors[field] ? e(errors[field]!) : apiField(field === "amount" ? "amount_fils" : field, e(fallbackKey)));
   const rangeError = save.error instanceof AdminApiError && save.error.code === "AMOUNT_OUT_OF_RANGE" ? describe(save.error) : null;
 
   // The adjustment sent earlier without an answer (also from an earlier opening of this dialog or before a reload).

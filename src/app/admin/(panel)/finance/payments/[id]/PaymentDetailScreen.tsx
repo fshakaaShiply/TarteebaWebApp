@@ -166,7 +166,7 @@ function PaymentView({ payment, refundKeys }: { payment: AdminPaymentDetail; ref
               {t("reviewReason")} {payment.review_reason ? text.paymentReview(payment.review_reason, payment.review_reason_label) : t("reviewReasonUnknown")}
             </p>
             {payment.review_reason && (
-              <Code wrap className="text-xs font-normal opacity-80">
+              <Code wrap className="text-xs font-normal">
                 {payment.review_reason}
               </Code>
             )}

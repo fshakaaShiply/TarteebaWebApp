@@ -380,7 +380,10 @@ describe("adminUpload (the shared multipart helper)", () => {
 
 describe("the activity clock the idle warning reads (ux.md §3.8)", () => {
   const get = (path: string, init?: RequestInit) => new Request(`${ORIGIN}/backend/api/v1/admin/${path}`, init);
+  const NOW = Date.parse("2026-10-23T16:00:00Z");
   beforeEach(() => {
+    // Held still: a recorded time is compared with "now".
+    vi.useFakeTimers({ now: NOW });
     clearAdminActivity();
     document.cookie = "XSRF-TOKEN=t; path=/";
   });
@@ -388,6 +391,7 @@ describe("the activity clock the idle warning reads (ux.md §3.8)", () => {
     clearAdminActivity();
     clearCookies();
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   it("counts a read the person started and a write, not a background poll, and not a 401", async () => {
@@ -401,9 +405,9 @@ describe("the activity clock the idle warning reads (ux.md §3.8)", () => {
 
     await adminFetch(get("me"));
     const first = lastAdminActivity();
-    expect(first).toBe(Date.now());
+    expect(first).toBe(NOW);
 
-    vi.useFakeTimers({ now: Date.now() + 5 * 60_000 });
+    vi.setSystemTime(NOW + 5 * 60_000);
     await adminFetch(get("dashboard/summary", { headers: backgroundPoll(true) }));
     expect(lastAdminActivity()).toBe(first);
     // A write asks with the poll header dropped: it counts.
@@ -415,7 +419,56 @@ describe("the activity clock the idle warning reads (ux.md §3.8)", () => {
     status = 401;
     await adminFetch(get("me"));
     expect(lastAdminActivity()).toBe(written);
-    vi.useRealTimers();
+  });
+
+  // A failed answer does not prove the API counted the call: 502 and 503 can be the web proxy's own (the API is down), and a
+  // warning held back by them never comes before the sign-out.
+  it.each([403, 409, 419, 422, 429, 500, 502, 503, 504])("does not count an answer of %i, to a read or to a write", async (status) => {
+    const { fetch } = recorder((req) => (req.url === CSRF_URL ? new Response(null, { status: 204 }) : json({ error: { code: "X", message: "", details: {} } }, status)));
+    const adminFetch = createAdminFetch({ fetch, csrfUrl: CSRF_URL, getLocale: () => "en" });
+    await adminFetch(get("me"));
+    await adminFetch(get("settings/x", { method: "PUT", body: "{}" }));
+    expect(lastAdminActivity()).toBeNull();
+    expect(window.localStorage.getItem(ADMIN_ACTIVITY_KEY)).toBeNull();
+  });
+
+  it("does not count a lost connection", async () => {
+    const adminFetch = createAdminFetch({ fetch: () => Promise.reject(new TypeError("Failed to fetch")), csrfUrl: CSRF_URL, getLocale: () => "en" });
+    await expect(adminFetch(get("me"))).rejects.toThrow();
+    expect(lastAdminActivity()).toBeNull();
+  });
+
+  it("does not count what the API does not count either: the bell's list without the header, and the public endpoints", async () => {
+    const { fetch } = recorder(() => json({ data: {} }));
+    const adminFetch = createAdminFetch({ fetch, csrfUrl: CSRF_URL, getLocale: () => "en" });
+    await adminFetch(get("alerts?page=1"));
+    await adminFetch(new Request(`${ORIGIN}/backend/api/v1/public/config`));
+    await adminFetch(new Request(`${ORIGIN}/backend/api/v1/public/zones/check`, { method: "POST", body: "{}" }));
+    expect(lastAdminActivity()).toBeNull();
+    // Marking one read is the person's own action.
+    await adminFetch(get("alerts/9/read", { method: "POST" }));
+    expect(lastAdminActivity()).toBe(NOW);
+  });
+
+  it("drops a stamp from before the computer's clock was set back, its own, a stored one and another tab's", () => {
+    const heard: number[] = [];
+    const stop = onAdminActivity((at) => heard.push(at));
+    recordAdminActivity();
+    const back = NOW - 2 * 60 * 60_000;
+    vi.setSystemTime(back);
+    // Both this tab's memory and localStorage hold a time two hours ahead.
+    expect(lastAdminActivity()).toBeNull();
+    recordAdminActivity();
+    expect(lastAdminActivity()).toBe(back);
+    expect(window.localStorage.getItem(ADMIN_ACTIVITY_KEY)).toBe(String(back));
+
+    window.localStorage.setItem(ADMIN_ACTIVITY_KEY, String(NOW));
+    expect(lastAdminActivity()).toBe(back);
+    // Another tab acted just now, whatever its stamp says.
+    vi.setSystemTime(back + 1000);
+    window.dispatchEvent(new StorageEvent("storage", { key: ADMIN_ACTIVITY_KEY, newValue: String(NOW) }));
+    expect(heard).toEqual([NOW, back, back + 1000]);
+    stop();
   });
 
   it("is shared through localStorage and heard through the storage event", () => {

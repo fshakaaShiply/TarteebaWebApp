@@ -14,7 +14,7 @@ import { fetchWaitlist } from "@/lib/admin/workforce/endpoints";
 import { workforceKeys } from "@/lib/admin/workforce/keys";
 import { useWorkforceText } from "@/lib/admin/workforce/text";
 import type { WaitlistEntry } from "@/lib/admin/workforce/types";
-import { customerStateKey, entryPhase, notifyAction, statusParams, waitlistTone, WAITLIST_FILTERS, WAITLIST_STATUS_CHOICES, type NotifyMode } from "@/lib/admin/workforce/waitlist";
+import { customerStateKey, entryPhase, notifyAction, statusParams, waitlistTone, WAITLIST_FILTERS, WAITLIST_STATUS_CHOICES, type NotifyMode, type WaitlistStatusChoice } from "@/lib/admin/workforce/waitlist";
 import { RequirePermission } from "../../_components/RequirePermission";
 import { useUrlFilters } from "../finance/_components/useUrlFilters";
 import { useChoiceOptions, useSlotPickList, useZoneChoices, useZoneName } from "../_ops/options";
@@ -74,7 +74,7 @@ function WaitlistTable() {
   useBackgroundRefresh(key, () => fetchWaitlist(params, { background: true }), { everyMs: WAITLIST_REFRESH_MS });
   const counts = query.data?.meta.counts_by_status;
 
-  const statusLabel = (value: string) => t(`filters.status.${value}`);
+  const statusLabel = (value: WaitlistStatusChoice) => t(`filters.status.${value}`);
   const columns: Column<WaitlistEntry>[] = [
     {
       id: "slot",

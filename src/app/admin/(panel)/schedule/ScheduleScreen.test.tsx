@@ -136,6 +136,13 @@ describe("A04 operations schedule", () => {
     expect(consoleError.mock.calls.flat().join(" ")).not.toMatch(/MISSING_MESSAGE/);
   });
 
+  it("marks the data region ready once the first answer is shown, not before (PF7, performance §3.11)", async () => {
+    const { container } = renderWithProviders(<ScheduleScreen />, { permissions: MANAGER });
+    expect(container.querySelector("[data-ready=true]")).toBeNull();
+    const shown = await screen.findByRole("columnheader", { name: "Morning · 10:00–14:00" });
+    expect(container.querySelector("[data-ready=true]")).toContainElement(shown);
+  });
+
   it("shows the day: slot columns, cleaner rows with their cards and markers, and the unassigned lane", async () => {
     renderWithProviders(<ScheduleScreen />, { permissions: MANAGER });
     expect(await screen.findByRole("columnheader", { name: "Morning · 10:00–14:00" })).toBeInTheDocument();

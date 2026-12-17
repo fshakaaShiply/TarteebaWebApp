@@ -7,7 +7,7 @@ import { Button, Dialog, Notice, TextArea, useToast } from "@/components/admin";
 import { adminKeys } from "@/lib/admin/keys";
 import { setRatingExcluded } from "@/lib/admin/quality/endpoints";
 import { useQualityError } from "@/lib/admin/quality/errors";
-import { NOTE_MAX, buildReason, type FormError } from "@/lib/admin/quality/forms";
+import { NOTE_MAX, buildReason, type ReasonError } from "@/lib/admin/quality/forms";
 import { qualityKeys } from "@/lib/admin/quality/keys";
 import type { RatingDetail } from "@/lib/admin/quality/types";
 import { useSeenRecord } from "../../finance/_components/useSeenRecord";
@@ -28,7 +28,7 @@ export function ExcludeRatingDialog({ rating: live, onClose }: { rating: RatingD
   const r = seen.record;
   const excluding = !r.excluded;
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<FormError | null>(null);
+  const [error, setError] = useState<ReasonError | null>(null);
 
   const send = useMutation({
     mutationFn: (body: { reason: string }) => setRatingExcluded(r.id, excluding, body.reason, r.version),

@@ -15,9 +15,9 @@ import { defaultLocale, isLocale, localeCookie } from "@/i18n/config";
  *   - a timer-driven read sends X-Background-Poll: 1 (backgroundPoll()): the API checks the idle timeout as usual (401
  *     SESSION_EXPIRED goes to sign-in like any other 401) but does not count the read as staff activity (spec §13.2).
  *     Only GET and HEAD may carry it (the API ignores it on writes, which always count); it is dropped from any other.
- *   - the time of the last answered call that counts as activity (every call but a background poll) is kept here and shared
- *     with the other tabs through localStorage, for the idle warning (IdleWarning, ux.md §3.8): the API counts activity per
- *     session, so a tab that sees another tab's activity warns at the right time.
+ *   - the time of the last call the API counted as activity (countsAsActivity()) is kept here and shared with the other tabs
+ *     through localStorage, for the idle warning (IdleWarning, ux.md §3.8): the API counts activity per session, so a tab
+ *     that sees another tab's activity warns at the right time.
  */
 
 export const ADMIN_API_BASE = "/backend/api";
@@ -45,11 +45,16 @@ export const ADMIN_ACTIVITY_KEY = "tarteeba.admin.lastActivity";
 let lastActivity: number | null = null;
 const activityListeners = new Set<(at: number) => void>();
 
+/**
+ * A stamp later than now was written before the computer's clock was set back. It says nothing about when the person last
+ * acted, and kept as "the latest" it would hold the warning shut until the clock passes it again, so it is dropped.
+ */
+const past = (at: number | null): number | null => (at !== null && Number.isFinite(at) && at <= Date.now() ? at : null);
+
 function storedActivity(): number | null {
   try {
     const raw = window.localStorage.getItem(ADMIN_ACTIVITY_KEY);
-    const at = raw === null ? NaN : Number(raw);
-    return Number.isFinite(at) ? at : null;
+    return past(raw === null ? null : Number(raw));
   } catch {
     // Storage blocked (private mode, a policy): this tab counts on its own.
     return null;
@@ -59,12 +64,16 @@ function storedActivity(): number | null {
 /** When the session last counted an action of this person (any tab), or null when nothing has been recorded yet. */
 export function lastAdminActivity(): number | null {
   const stored = typeof window === "undefined" ? null : storedActivity();
-  return stored !== null && (lastActivity === null || stored > lastActivity) ? stored : lastActivity;
+  const own = past(lastActivity);
+  return stored !== null && (own === null || stored > own) ? stored : own;
 }
+
+/** The newest of what this tab knew and `at`; neither may lie in the future. */
+const newestActivity = (at: number): number => Math.max(past(lastActivity) ?? 0, Math.min(at, Date.now()));
 
 /** Notes an action at `at` (now): in memory, in localStorage for the other tabs, and for this tab's listeners. */
 export function recordAdminActivity(at: number = Date.now()): void {
-  lastActivity = Math.max(lastActivity ?? 0, at);
+  lastActivity = newestActivity(at);
   try {
     window.localStorage.setItem(ADMIN_ACTIVITY_KEY, String(lastActivity));
   } catch {
@@ -90,7 +99,7 @@ export function onAdminActivity(listener: (at: number) => void): () => void {
     if (event.key !== ADMIN_ACTIVITY_KEY) return;
     const at = event.newValue === null ? NaN : Number(event.newValue);
     if (!Number.isFinite(at)) return;
-    lastActivity = Math.max(lastActivity ?? 0, at);
+    lastActivity = newestActivity(at);
     listener(lastActivity);
   };
   try {
@@ -219,6 +228,22 @@ function isAuthEndpoint(url: string): boolean {
   return /\/v1\/admin\/auth\//.test(url);
 }
 
+/**
+ * Whether this answer proves that the API counted the call as the person's activity, so that its idle clock started over
+ * (StaffIdleTimeout). Only a successful answer does (ux.md §3.8): a 502 or 503 can be the web proxy's own, when the API
+ * never saw the call; a 401, 419 or 429 can be given before the clock is touched. A refusal (403, 409, 422) does count on the
+ * server, but is left out too: the warning then comes early, which costs a click, and never late, which costs the session.
+ * Three kinds of successful call do not count there either: a background poll, GET /admin/alerts (a poll to the API whatever
+ * the client sends, D-11) and the public endpoints, which have no staff session.
+ */
+function countsAsActivity(request: Request, response: Response): boolean {
+  if (!response.ok) return false;
+  const path = request.url.replace(/[?#].*$/, "");
+  if (!/\/v1\/admin\//.test(path)) return false;
+  if (!POLL_METHODS.has(request.method.toUpperCase())) return true;
+  return !request.headers.has(BACKGROUND_POLL_HEADER) && !/\/v1\/admin\/alerts$/.test(path);
+}
+
 async function readErrorCode(response: Response): Promise<string | null> {
   try {
     const body: unknown = await response.clone().json();
@@ -266,8 +291,6 @@ export function createAdminFetch(options: AdminFetchOptions = {}): FetchLike {
 
   return async function adminFetch(request: Request): Promise<Response> {
     const mutating = !SAFE_METHODS.has(request.method.toUpperCase());
-    // A background poll does not keep the session alive on the server, so it does not here either (a write always counts).
-    const counts = !(POLL_METHODS.has(request.method.toUpperCase()) && request.headers.has(BACKGROUND_POLL_HEADER));
     // Keep an unread copy of the body for one retry after a stale XSRF token.
     const retryCopy = mutating ? request.clone() : null;
 
@@ -278,8 +301,7 @@ export function createAdminFetch(options: AdminFetchOptions = {}): FetchLike {
       response = await doFetch(await prepare(retryCopy));
     }
 
-    // A 401 ended the session: that answer is not an action the session counted.
-    if (counts && response.status !== 401) recordAdminActivity();
+    if (countsAsActivity(request, response)) recordAdminActivity();
 
     if (options.onAuthEvent && !isAuthEndpoint(request.url)) {
       if (response.status === 401) {

@@ -6,14 +6,16 @@ import type { MessageUse } from "@/test/keyUsage";
  * feed them wrong examples. A "context" holds the two message trees and the registry of run-time keys.
  */
 
-export interface DynamicKey {
-  reason: string;
-  keys?: readonly string[];
-  byNamespace?: Readonly<Record<string, readonly string[]>>;
-  group?: string;
-  values?: readonly string[];
-  schema?: string;
-}
+/** The keys a call can ask for, every one of them: `values`, or `schema` (an enum of the generated API types), under `group`. */
+export type KeyList = {
+  /** "" for the call's namespace itself. */
+  group: string;
+  /** Values a branch before the call words itself, with the figures they need: another call of the file must do so. */
+  handledBefore?: readonly string[];
+} & ({ values: readonly string[] } | { schema: string });
+
+/** A registry entry: its keys, or the keys of each namespace when one line of text stands for calls under two. */
+export type DynamicKey = { reason: string } & (KeyList | { byNamespace: Readonly<Record<string, KeyList>> });
 
 export interface Context {
   locales: Record<string, unknown>;
@@ -31,17 +33,14 @@ export interface Outcome {
 
 const join2 = (ns: string, key: string) => (ns && key ? `${ns}.${key}` : ns || key);
 const isMessage = (v: unknown) => typeof v === "string";
-const isGroup = (v: unknown) => v !== null && typeof v === "object" && !Array.isArray(v);
 
 export const entryKey = (u: MessageUse) => `${u.file}::${u.callee}(${u.keyText})`;
 export const translatorKey = (u: MessageUse) => `${u.file}::${u.callee.replace(/\.(rich|markup|raw|has)$/, "")}`;
-
 
 export function checkKeyUsage(uses: readonly MessageUse[], ctx: Context): Outcome {
   const LOCALES = ctx.locales;
   const DYNAMIC_KEYS = ctx.dynamic;
   const TRANSLATOR_NAMESPACES = ctx.translators;
-  const scan = { uses, schemaEnum: ctx.schemaEnum };
   const usedTranslators = new Set<string>();
   const usedEntries = new Set<string>();
   const usedKeys = new Set<string>();
@@ -58,38 +57,50 @@ export function checkKeyUsage(uses: readonly MessageUse[], ctx: Context): Outcom
     return null;
   }
 
-  function expandDynamic(entry: DynamicKey, namespaces: readonly string[]): { paths: string[]; broken: string[] } {
-    const paths: string[] = [];
-    const broken: string[] = [];
-    const check = (relative: string, raw = false) => {
-      // Found under at least one of the call's namespaces (a helper may be handed several).
-      const errors = namespaces.map((ns) => existsInBoth(join2(ns, relative), raw));
-      const ok = namespaces.findIndex((_, i) => errors[i] === null);
-      if (ok === -1) broken.push(`${relative}: ${errors[0]}`);
-      else paths.push(join2(namespaces[ok], relative));
-    };
-    for (const key of entry.keys ?? []) check(key);
-    for (const ns of namespaces) for (const key of entry.byNamespace?.[ns] ?? []) {
-      const error = existsInBoth(join2(ns, key), false);
-      if (error) broken.push(`${key}: ${error}`);
-      else paths.push(join2(ns, key));
-    }
-    if (entry.group !== undefined) {
-      const values = entry.values ?? (entry.schema ? scan.schemaEnum(entry.schema) : null);
-      if (entry.schema && !values) broken.push(`schema ${entry.schema} is not an enum of strings`);
-      if (values) for (const v of values) check(entry.group ? `${entry.group}.${v}` : v);
-      else {
-        const found = namespaces.filter((ns) => Object.values(LOCALES).every((m) => isGroup(messageAt(m, join2(ns, entry.group!))) && Object.keys(messageAt(m, join2(ns, entry.group!)) as object).length > 0));
-        if (found.length === 0) broken.push(`group ${entry.group || "(namespace)"} is missing or empty in a language`);
-        else for (const ns of found) paths.push(join2(ns, entry.group!) + ".*");
-      }
-    }
-    return { paths, broken };
+  /** The figures and tags the words at `path` need, in either language. */
+  const argumentsOf = (path: string) =>
+    [...new Set(Object.values(LOCALES).flatMap((m) => (typeof messageAt(m, path) === "string" ? argumentNames(icuArguments(messageAt(m, path) as string)) : [])))];
+
+  /** What `use` lacks of the arguments the words at `path` need (a variable or a spread as values is not checked). */
+  function missingArguments(use: MessageUse, path: string): string | null {
+    const needed = use.method === "raw" ? [] : argumentsOf(path);
+    if (needed.length === 0) return null;
+    if (use.noValues) return `${path} needs ${needed.join(", ")} and the call passes nothing`;
+    const missing = use.passed ? needed.filter((n) => !use.passed!.includes(n)) : [];
+    return missing.length > 0 ? `${path} needs ${missing.join(", ")}` : null;
   }
 
-  for (const use of scan.uses) {
+  /** The keys an entry lists for a call: each in both languages, with what the call passes. */
+  function checkListed(use: MessageUse, where: string, list: KeyList, namespaces: readonly string[]): void {
+    const values = "schema" in list ? ctx.schemaEnum(list.schema) : list.values;
+    if (!values?.length) problems.push(`${where}: ${"schema" in list ? `schema ${list.schema} is not an enum of strings` : `group ${list.group || "(namespace)"} lists no values`}`);
+    const before = new Set(list.handledBefore);
+    for (const value of values ?? []) {
+      // Found under at least one of the call's namespaces (a helper may be handed several).
+      const at = namespaces.map((ns) => join2(ns, join2(list.group, value)));
+      const errors = at.map((path) => existsInBoth(path, false));
+      const path = at[errors.indexOf(null)];
+      if (path === undefined) {
+        problems.push(`${where}: dynamic key ${errors[0]}`);
+        before.delete(value);
+        continue;
+      }
+      usedKeys.add(path);
+      const missing = missingArguments(use, path);
+      if (!before.delete(value)) {
+        if (missing) problems.push(`${where}: ${missing}`);
+        continue;
+      }
+      // The exception holds while another call of the file gives these words what they need, and this one could not.
+      const worded = uses.some((other) => other.file === use.file && other.passed && other.keys?.some((key) => namespacesOf(other)?.some((ns) => join2(ns, key) === path)));
+      if (!worded) problems.push(`${where}: handledBefore lists ${value}, and no other call of the file words it`);
+      if (!missing) problems.push(`${where}: handledBefore lists ${value}, whose words need nothing this call does not pass`);
+    }
+    for (const value of before) problems.push(`${where}: handledBefore lists ${value}, which is not one of the values`);
+  }
+
+  for (const use of uses) {
     const where = `${use.file}:${use.line} ${use.callee}(${use.keyText})`;
-    if (use.optional) continue;
     const namespaces = namespacesOf(use);
     if (use.namespaces === null && namespaces) usedTranslators.add(translatorKey(use));
     if (!namespaces) {
@@ -102,49 +113,34 @@ export function checkKeyUsage(uses: readonly MessageUse[], ctx: Context): Outcom
       for (const ns of namespaces) if (ns && Object.values(LOCALES).some((m) => messageAt(m, ns) === undefined)) problems.push(`${where}: namespace ${ns} is missing`);
       continue;
     }
-    let paths: string[] = [];
-    let args: string[][] | null = null;
     const entry = DYNAMIC_KEYS[entryKey(use)];
-    // What the type says: the key, or every member of a union of literals, under every namespace.
-    const typed: string[] = [];
-    const typeProblems: string[] = [];
-    for (const key of use.keys ?? []) {
-      for (const ns of namespaces) {
-        const path = join2(ns, key);
+    if (entry) usedEntries.add(entryKey(use));
+    if (use.keys) {
+      // The type says which: the key, or every member of a union of literals, under every namespace. An entry on top would
+      // hide a real gap: where the union is wider than what the screen can show, the type is what to correct.
+      if (entry) problems.push(`${where}: its keys are known to the type checker; remove the entry from dynamic-keys.ts and narrow the type if it is too wide`);
+      for (const path of use.keys.flatMap((key) => namespaces.map((ns) => join2(ns, key)))) {
         const error = existsInBoth(path, use.method === "raw");
-        if (error) typeProblems.push(`${where}: ${error}`);
-        else typed.push(path);
-      }
-    }
-    if (use.keys && !entry) {
-      // A lookup guarded by t.has(key) shows its fallback for a key without words: the union may be wider than the words.
-      if (!use.guarded) problems.push(...typeProblems);
-      paths = typed;
-      args = paths.map((p) => [...new Set(Object.values(LOCALES).flatMap((m) => (typeof messageAt(m, p) === "string" ? argumentNames(icuArguments(messageAt(m, p) as string)) : [])))]);
-    } else if (!entry) {
-      if (!use.guarded) problems.push(`${where}: a key built at run time; list ${JSON.stringify(entryKey(use))} in dynamic-keys.ts`);
-    } else {
-      usedEntries.add(entryKey(use));
-      // An entry for a call the type already settles is stale: it would hide a real gap later.
-      if (use.keys && typeProblems.length === 0) problems.push(`${where}: its keys are all known to the type checker; remove the entry from dynamic-keys.ts`);
-      const expanded = expandDynamic(entry, namespaces);
-      for (const b of expanded.broken) problems.push(`${where}: dynamic key ${b}`);
-      paths = expanded.paths;
-    }
-    paths.forEach((p) => usedKeys.add(p));
-    // The arguments the messages use must be passed (a call with a variable or spread as values is not checked).
-    if (args && use.method !== "raw") {
-      args.forEach((needed, i) => {
-        if (needed.length === 0) return;
-        if (use.noValues) problems.push(`${where}: ${paths[i]} needs ${needed.join(", ")} and the call passes nothing`);
-        else if (use.passed) {
-          const missing = needed.filter((n) => !use.passed!.includes(n));
-          if (missing.length) problems.push(`${where}: ${paths[i]} needs ${missing.join(", ")}`);
+        if (error) {
+          // A lookup guarded by t.has(key) shows its fallback for a key without words: the union may be wider than the words.
+          if (!use.guarded) problems.push(`${where}: ${error}`);
+          continue;
         }
-      });
+        usedKeys.add(path);
+        const missing = missingArguments(use, path);
+        if (missing) problems.push(`${where}: ${missing}`);
+      }
+    } else if (entry && "byNamespace" in entry) {
+      for (const ns of namespaces) {
+        if (entry.byNamespace[ns]) checkListed(use, where, entry.byNamespace[ns], [ns]);
+        else problems.push(`${where}: the entry lists no values for ${ns}`);
+      }
+    } else if (entry) {
+      checkListed(use, where, entry, namespaces);
+    } else if (!use.guarded) {
+      problems.push(`${where}: a key built at run time; list ${JSON.stringify(entryKey(use))} in dynamic-keys.ts`);
     }
   }
-
 
   return { problems, usedEntries, usedTranslators, usedKeys };
 }

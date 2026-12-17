@@ -10,7 +10,7 @@ import { keepsIdempotencyKey, useIdempotencyKeys } from "@/lib/admin/idempotency
 import { adminKeys } from "@/lib/admin/keys";
 import { createCase, uploadCaseFile } from "@/lib/admin/quality/endpoints";
 import { useQualityError } from "@/lib/admin/quality/errors";
-import { CASE_SOURCES_STAFF, DESCRIPTION_MAX, FILE_MAX_BYTES, MAX_FILES, NOTE_MAX, buildNewCase, type FormError, type NewCaseField, type NewCaseValues } from "@/lib/admin/quality/forms";
+import { CASE_SOURCES_STAFF, DESCRIPTION_MAX, FILE_MAX_BYTES, MAX_FILES, NOTE_MAX, buildNewCase, type NewCaseError, type NewCaseField, type NewCaseValues } from "@/lib/admin/quality/forms";
 import { useQualityText } from "@/lib/admin/quality/labels";
 import { qualityKeys } from "@/lib/admin/quality/keys";
 import { CASE_CATEGORIES, CASE_PRIORITIES, type Attachment } from "@/lib/admin/quality/types";
@@ -37,7 +37,7 @@ export function OpenComplaintDialog({ booking, onClose }: { booking: BookingDeta
   const [values, setValues] = useState<NewCaseValues>({ category: "", description: "", priority: "", source: "phone", overrideReason: "" });
   const [files, setFiles] = useState<File[]>([]);
   const [uploaded, setUploaded] = useState<{ file: File; attachment: Attachment }[]>([]);
-  const [problem, setProblem] = useState<{ field: NewCaseField; error: FormError } | null>(null);
+  const [problem, setProblem] = useState<{ field: NewCaseField; error: NewCaseError } | null>(null);
   const set = (patch: Partial<NewCaseValues>) => setValues((v) => ({ ...v, ...patch }));
 
   const send = useMutation({
@@ -150,7 +150,7 @@ export function OpenComplaintDialog({ booking, onClose }: { booking: BookingDeta
 class Problem extends Error {
   constructor(
     readonly field: NewCaseField,
-    readonly error: FormError,
+    readonly error: NewCaseError,
   ) {
     super(error);
   }

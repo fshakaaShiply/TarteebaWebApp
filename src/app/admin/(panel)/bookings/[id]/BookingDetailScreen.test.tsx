@@ -30,3 +30,17 @@ describe("A13 activity link on a booking (P6-A43)", () => {
     expect(screen.queryByRole("link", { name: /Change history/ })).toBeNull();
   });
 });
+
+describe("the booking page's data region", () => {
+  beforeEach(() => {
+    api.fetchBooking.mockReset();
+    api.fetchBooking.mockResolvedValue(bookingDetail());
+  });
+
+  it("marks the data region ready once the first answer is shown, not before (PF7, performance §3.11)", async () => {
+    const { container } = renderWithProviders(<BookingDetailScreen id="12" />, { permissions: ["bookings.view"] });
+    expect(container.querySelector("[data-ready=true]")).toBeNull();
+    const shown = await screen.findByRole("heading", { level: 1 });
+    expect(container.querySelector("[data-ready=true]")).toContainElement(shown);
+  });
+});

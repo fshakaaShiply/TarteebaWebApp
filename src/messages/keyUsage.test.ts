@@ -24,6 +24,7 @@ describe("message keys used by the code", () => {
     // A server component's translator and a translator made by createTranslator are followed too.
     expect(scan.uses.some((u) => u.file.endsWith("PaymentResult.tsx") && u.namespaces?.includes("paymentResult"))).toBe(true);
     expect(scan.dynamicNamespaces).toEqual([]);
+    expect(scan.unresolved).toEqual([]);
   });
 
   it("asks only for keys that exist in both languages, with their arguments, and every run-time key is registered", () => {
@@ -37,10 +38,9 @@ describe("message keys used by the code", () => {
   });
 
   it("writes the keys no code asks for to test-results/unused-keys.txt (P6-U28: listed, never failing)", () => {
-    const wildcard = [...outcome.usedKeys].filter((k) => k.endsWith(".*")).map((k) => k.slice(0, -1));
     const unused = flattenMessages(en)
       .map(([key]) => key)
-      .filter((key) => !outcome.usedKeys.has(key) && !wildcard.some((w) => key.startsWith(w)))
+      .filter((key) => !outcome.usedKeys.has(key))
       .sort();
     mkdirSync(join(process.cwd(), "test-results"), { recursive: true });
     writeFileSync(join(process.cwd(), "test-results", "unused-keys.txt"), `${unused.length} message keys that no code asks for by name\n${unused.join("\n")}\n`);

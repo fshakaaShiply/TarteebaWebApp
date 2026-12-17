@@ -6,12 +6,11 @@
 
 interface Store {
   problems: string[];
-  checks: number;
 }
 
 const store = (): Store => {
   const g = globalThis as { __intlProblems?: Store };
-  return (g.__intlProblems ??= { problems: [], checks: 0 });
+  return (g.__intlProblems ??= { problems: [] });
 };
 
 /** Pass as `onError` of a NextIntlClientProvider (or createTranslator). */
@@ -21,10 +20,9 @@ export function recordIntlProblem(error: { message: string }): void {
   if (!problems.includes(text)) problems.push(text);
 }
 
-/** The problems since the last call, cleared; counts the call, so a test can prove the setup file runs it. */
+/** The problems since the last call, cleared. */
 export function takeIntlProblems(): string[] {
   const s = store();
-  s.checks += 1;
   const taken = s.problems;
   s.problems = [];
   return taken;
@@ -35,6 +33,3 @@ export function assertNoIntlProblems(): void {
   const problems = takeIntlProblems();
   if (problems.length > 0) throw new Error(`Message problems while rendering:\n  ${problems.join("\n  ")}`);
 }
-
-/** How many times takeIntlProblems ran (once per test when vitest.setup.ts is wired). */
-export const intlChecksRun = (): number => store().checks;

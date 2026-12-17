@@ -1,10 +1,12 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Setting } from "@/lib/admin/types";
-import { renderWithProviders } from "@/test/render";
+import { adminKeys } from "@/lib/admin/keys";
+import type { Setting, StaffMe } from "@/lib/admin/types";
+import { renderWithProviders, testSession } from "@/test/render";
 import { SettingsScreen } from "./SettingsScreen";
 
-const api = vi.hoisted(() => ({ fetchSettings: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchSettings: vi.fn(), updateSetting: vi.fn() }));
 vi.mock("@/lib/admin/endpoints", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/admin/endpoints")>()), ...api }));
 
 const idle: Setting = {
@@ -28,6 +30,36 @@ describe("A13 activity link on a setting (P6-A43)", () => {
     renderWithProviders(<SettingsScreen />, { permissions: ["settings.manage"] });
     const plain = (await screen.findByText("auth.staff_idle_timeout_minutes")).closest("li")!;
     expect(within(plain).queryByRole("link")).toBeNull();
+  });
+});
+
+describe("the idle sign-out time (P6-U17)", () => {
+  const save = async (setting: Setting, value: string) => {
+    api.fetchSettings.mockResolvedValue([setting]);
+    api.updateSetting.mockResolvedValue({ ...setting, value: Number(value), version: 2 });
+    const user = userEvent.setup();
+    const { queryClient } = renderWithProviders(<SettingsScreen />, { permissions: ["settings.manage"] });
+    queryClient.setQueryData<StaffMe>(adminKeys.me(), testSession([]).me);
+    const row = (await screen.findByText(setting.key)).closest("li")!;
+    await user.click(within(row).getByRole("button"));
+    const dialog = await screen.findByRole("dialog");
+    const field = within(dialog).getByRole("textbox", { name: /Value/ });
+    await user.clear(field);
+    await user.type(field, value);
+    await user.type(within(dialog).getByRole("textbox", { name: /Reason/ }), "Shared computers");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.updateSetting).toHaveBeenCalledWith(setting.key, Number(value), "Shared computers", 1));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    return queryClient.getQueryData<StaffMe>(adminKeys.me())!;
+  };
+
+  it("reaches this tab's idle warning as soon as it is saved: the API applies it to the next request", async () => {
+    expect((await save(idle, "5")).session.idle_timeout_minutes).toBe(5);
+  });
+
+  it("leaves the session alone when another number is saved", async () => {
+    const other: Setting = { ...idle, key: "complaint.window_days", value: 3, group: "quality", description: "Complaint window" };
+    expect((await save(other, "7")).session.idle_timeout_minutes).toBe(30);
   });
 });
 

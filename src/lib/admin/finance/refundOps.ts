@@ -44,7 +44,7 @@ export type OpsFormError =
   | "code_invalid";
 export const OPS_FORM_ERRORS: readonly OpsFormError[] = ["note_required", "note_short", "note_long", "ref_required", "ref_long", "code_required", "code_long", "code_invalid"];
 
-export function checkNote(value: string): OpsFormError | null {
+export function checkNote(value: string): Extract<OpsFormError, `note_${string}`> | null {
   const note = value.trim();
   if (note === "") return "note_required";
   if (note.length < REFUND_NOTE_MIN) return "note_short";
