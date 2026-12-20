@@ -7,10 +7,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { POST } from "@/app/monitoring/route";
 import { onRequestError, register } from "./instrumentation";
 
-// The real SDK; only how the tunnel is set up is written down.
+// The real SDK; only how the tunnel and the server's requests are set up is written down.
 vi.mock("@sentry/nextjs", async (original) => {
   const sdk = await original<typeof import("@sentry/nextjs")>();
-  return { ...sdk, serveTunnelIntegration: vi.fn(sdk.serveTunnelIntegration) };
+  return { ...sdk, serveTunnelIntegration: vi.fn(sdk.serveTunnelIntegration), httpIntegration: vi.fn(sdk.httpIntegration) };
 });
 
 // Sentry's side, on this machine: what arrives here is what would leave the server.
@@ -49,6 +49,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
   vi.mocked(Sentry.serveTunnelIntegration).mockClear();
+  vi.mocked(Sentry.httpIntegration).mockClear();
 });
 
 const envelope = (to: string) => `${JSON.stringify({ event_id: "a".repeat(32), dsn: to })}\n${JSON.stringify({ type: "event" })}\n{"message":"from the browser"}\n`;
@@ -182,5 +183,36 @@ describe("with a DSN of its own for the browser", () => {
   it("keeps the SDK from answering /monitoring itself, which would pass the visitor's address on", async () => {
     await start({ SENTRY_DSN: withKey("serverkey"), NEXT_PUBLIC_SENTRY_DSN: withKey("browserkey") });
     expect(Sentry.serveTunnelIntegration).toHaveBeenCalledExactlyOnceWith({ path: "/monitoring", allowedDsns: [withKey("browserkey")], intercept: false });
+  });
+});
+
+// Every deploy names a release (scripts/deploy-web.sh passes SENTRY_RELEASE to the build), and so does a CI runner
+// (GITHUB_SHA). With a release the SDK's defaults count sessions; the server sends errors only, as the browser does.
+describe("errors only, with a release named", () => {
+  const sessionItem = /^\{"type":"sessions?"/m;
+
+  beforeEach(async () => {
+    await Sentry.close(2000);
+    received = [];
+    vi.stubEnv("SENTRY_RELEASE", "tarteeba-web@test");
+    vi.stubEnv("SENTRY_DSN", dsn);
+    await register();
+  });
+
+  it("sends no session for the server process", async () => {
+    expect(Sentry.getClient()?.getIntegrationByName("ProcessSession")).toBeUndefined();
+    await Sentry.close(2000);
+    expect(received.filter(({ body }) => sessionItem.test(body))).toEqual([]);
+  });
+
+  it("counts no requests served", () => {
+    expect(Sentry.httpIntegration).toHaveBeenCalledExactlyOnceWith({ disableIncomingRequestSpans: true, sessions: false });
+    expect(Sentry.getClient()?.getIntegrationByName("Http")).toBeDefined();
+  });
+
+  it("still sends an error", async () => {
+    Sentry.captureException(new Error("a server error"));
+    await Sentry.close(2000);
+    expect(received.map(({ body }) => body.split("\n")[1])).toEqual([expect.stringContaining('"type":"event"')]);
   });
 });

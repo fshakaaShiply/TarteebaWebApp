@@ -17,9 +17,16 @@ export async function register() {
     ...SENTRY_PRIVACY,
     dsn,
     environment: sentryEnvironment(),
-    // src/app/monitoring/route.ts answers the browser's envelopes, so the SDK must not take them first: it would pass
-    // the visitor's address and the full address of the page on to Sentry.
-    integrations: [Sentry.serveTunnelIntegration({ path: SENTRY_TUNNEL_PATH, allowedDsns: browserDsns, intercept: false })],
+    integrations: (defaults) => [
+      // Errors only, as in the browser: no "release health". Every deploy names a release, and with one the SDK would
+      // send a session for the server process and, every minute, a count of the requests it served.
+      ...defaults.filter((integration) => integration.name !== "ProcessSession" && integration.name !== "Http"),
+      // The SDK for Next.js swaps in the same integration without incoming request spans; this one also counts nothing.
+      Sentry.httpIntegration({ disableIncomingRequestSpans: true, sessions: false }),
+      // src/app/monitoring/route.ts answers the browser's envelopes, so the SDK must not take them first: it would pass
+      // the visitor's address and the full address of the page on to Sentry.
+      Sentry.serveTunnelIntegration({ path: SENTRY_TUNNEL_PATH, allowedDsns: browserDsns, intercept: false }),
+    ],
   });
 }
 
