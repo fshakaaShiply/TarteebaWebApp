@@ -495,7 +495,7 @@ export function ProposeAlternativesDialog({ booking, onClose, onStale, changed, 
               <OptionCheck number={i + 1} result={current?.options.find((o) => o.index === i)} checking={checking} />
               <TextField label={t("optionNote")} maxLength={200} error={formError(rowErrors?.note)} {...form.register(`options.${i}.note`)} />
               {options.fields.length > 1 && (
-                <Button variant="ghost" size="sm" className="self-start" onClick={() => options.remove(i)} icon={<Undo2 aria-hidden className="size-4" />}>
+                <Button variant="ghost" size="sm" className="self-start" onClick={() => options.remove(i)} icon={<Undo2 aria-hidden className="size-4 rtl:-scale-x-100" />}>
                   {t("removeOption", { number: i + 1 })}
                 </Button>
               )}

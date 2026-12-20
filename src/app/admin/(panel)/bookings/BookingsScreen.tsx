@@ -387,29 +387,32 @@ function BookingsTable() {
         />
       </FilterBar>
       {!rangeValid && <Notice tone="warning">{t("filters.rangeInvalid")}</Notice>}
-      <DataTable
-        caption={t("caption")}
-        columns={columns}
-        rows={list.data?.data}
-        getRowId={(b) => b.id}
-        loading={list.isPending && rangeValid}
-        fetching={list.isFetching && !list.isPending}
-        error={list.error}
-        onRetry={() => void list.refetch()}
-        empty={<EmptyState title={filtered ? t("emptyFiltered") : t("empty")} body={filtered ? t("emptyFilteredBody") : undefined} />}
-        pagination={
-          list.data
-            ? {
-                meta: list.data.meta,
-                onPageChange: (next) => {
-                  setPageZone(effectiveZone);
-                  writeParams(filtersToParams({ ...filters, page: next }));
-                },
-              }
-            : undefined
-        }
-        minWidth={1080}
-      />
+      {/* The data region: PF7 times the screen until its first answer has rendered here (performance §3.11). */}
+      <div data-ready={list.data ? "true" : undefined}>
+        <DataTable
+          caption={t("caption")}
+          columns={columns}
+          rows={list.data?.data}
+          getRowId={(b) => b.id}
+          loading={list.isPending && rangeValid}
+          fetching={list.isFetching && !list.isPending}
+          error={list.error}
+          onRetry={() => void list.refetch()}
+          empty={<EmptyState title={filtered ? t("emptyFiltered") : t("empty")} body={filtered ? t("emptyFilteredBody") : undefined} />}
+          pagination={
+            list.data
+              ? {
+                  meta: list.data.meta,
+                  onPageChange: (next) => {
+                    setPageZone(effectiveZone);
+                    writeParams(filtersToParams({ ...filters, page: next }));
+                  },
+                }
+              : undefined
+          }
+          minWidth={1080}
+        />
+      </div>
     </Card>
   );
 }

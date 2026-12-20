@@ -446,7 +446,9 @@ function DeletePreview({
   if (preview.isError) return <Notice tone="warning">{t("deletePreviewFailed")}</Notice>;
 
   const after = locale === "ar" ? preview.data.payload.ar : preview.data.payload.en;
-  const losesPrice = after.price_from_fils === null || after.price_unit === null;
+  // Held in constants so the else branch knows the unit is there (the key is `unit.<unit>`).
+  const unit = after.price_unit;
+  const losesPrice = after.price_from_fils === null || unit === null;
   return (
     <div className="flex flex-col gap-3">
       {losesPrice ? (
@@ -456,7 +458,7 @@ function DeletePreview({
       ) : (
         <p className="text-sm text-ink-900">
           {t("deleteKeepsPrice", {
-            price: customer("priceFrom", { price: formatAed(after.price_from_fils ?? 0, locale), unit: customer(`unit.${after.price_unit}`) }),
+            price: customer("priceFrom", { price: formatAed(after.price_from_fils ?? 0, locale), unit: customer(`unit.${unit}`) }),
           })}
         </p>
       )}

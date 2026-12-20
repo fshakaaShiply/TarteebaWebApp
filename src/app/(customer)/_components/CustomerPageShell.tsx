@@ -13,6 +13,7 @@ export function CustomerPageShell({
   lang,
   switchHref,
   switchLabel,
+  homeLabel,
   children,
 }: {
   lang: "ar" | "en";
@@ -20,6 +21,8 @@ export function CustomerPageShell({
   switchHref: string;
   /** The other language's name, written in that language. */
   switchLabel: string;
+  /** The name of the wordmark link, in the page's language (the visible brand is an image-like logotype). */
+  homeLabel: string;
   children: ReactNode;
 }) {
   const other = lang === "ar" ? "en" : "ar";
@@ -27,7 +30,7 @@ export function CustomerPageShell({
     <div lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} className={`min-h-dvh bg-ivory-50 ${lang === "ar" ? "font-arabic" : "font-latin"}`}>
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex h-16 w-full max-w-2xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href="/" aria-label="Tarteeba" className="shrink-0">
+          <Link href="/" aria-label={homeLabel} className="shrink-0">
             <Wordmark />
           </Link>
           <a href={switchHref} lang={other} hrefLang={other} className="touch-target inline-flex items-center text-sm font-medium">

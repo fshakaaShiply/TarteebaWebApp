@@ -90,7 +90,7 @@ export function useSubscriptionDialogs(subscription: SubscriptionDetail, onStale
       element = <DeclineReviewDialog {...props} />;
       break;
     case "assign":
-      element = <AssignWorkerDialog {...props} role={r.role} />;
+      element = <AssignWorkerDialog {...props} staffRole={r.role} />;
       break;
     case "move":
       element = <MoveVisitDialog {...props} visit={r.visit} initial={r.initial} />;

@@ -63,6 +63,13 @@ describe("A03 bookings list", () => {
     url.set("/admin/bookings");
   });
 
+  it("marks the data region ready once the first answer is shown, not before (PF7, performance §3.11)", async () => {
+    const { container } = renderWithProviders(<BookingsScreen />, { permissions: ["bookings.view"] });
+    expect(container.querySelector("[data-ready=true]")).toBeNull();
+    const shown = await screen.findByText(bookingRow().reference);
+    expect(container.querySelector("[data-ready=true]")).toContainElement(shown);
+  });
+
   it("links the customer's name to her A07 profile for staff who read customers, and shows plain text to the others", async () => {
     api.fetchBookings.mockResolvedValue(page([bookingRow({ customer: { id: "01m5dtszzdhx5gtmwvj7bmbvm9", name: "Sara Ahmed", phone: "+971500000001" } })]));
     const { unmount } = renderWithProviders(<BookingsScreen />, { permissions: ["bookings.view", "customers.view"] });

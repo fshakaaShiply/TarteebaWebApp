@@ -146,7 +146,7 @@ export function LiveOutDayDialog({
       {change === "absence" && (
         <WorkerPicker
           subscriptionId={subscription.id}
-          role="backup"
+          staffRole="backup"
           from={date}
           label={t("substitute")}
           value={substitute}

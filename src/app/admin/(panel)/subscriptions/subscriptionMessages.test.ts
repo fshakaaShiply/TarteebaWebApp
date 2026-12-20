@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CANCEL_REASONS } from "@/lib/admin/bookings/actions";
 import { CUSTOMER_CANCEL_REASONS, DATE_REASONS, PAYMENT_HEALTHS, SUBSCRIPTION_STATUSES, SYSTEM_CANCEL_REASONS, type ConflictCode } from "@/lib/admin/subscriptions/types";
@@ -9,7 +7,8 @@ import en from "@/messages/en.json";
 /*
  * The A08 screens look some message keys up at runtime (status, state and reason labels, error codes). These tests make
  * sure every key they use exists in both languages, so a missing key never shows up as a raw key on screen, and that
- * the two languages stay in parity under admin.subscriptions.
+ * the two languages stay in parity under admin.subscriptions. That the A08 sources only ask for keys that exist is
+ * src/messages/keyUsage.test.ts (the whole source, not this folder).
  */
 
 function get(messages: unknown, path: string): unknown {
@@ -82,33 +81,5 @@ describe("A08 messages", () => {
         expect(get(locale, `admin.subscriptions.errors.dayNotEditable.${reason}`), reason).toBeTypeOf("string");
       }
     }
-  });
-
-  it("finds every message key the A08 sources use, in both languages", () => {
-    const root = join(process.cwd(), "src", "app", "admin", "(panel)", "subscriptions");
-    const files: string[] = [];
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) walk(path);
-        else if (/\.tsx$/.test(entry.name) && !/\.test\./.test(entry.name)) files.push(path);
-      }
-    };
-    walk(root);
-    expect(files.length).toBeGreaterThan(10);
-    const missing: string[] = [];
-    for (const file of files) {
-      const source = readFileSync(file, "utf8");
-      const namespaces = [...source.matchAll(/useTranslations\("([^"]+)"\)/g)].map((m) => m[1]);
-      // A reason dialog picks its group by prop (`admin.subscriptions.${ns}`).
-      if (/useTranslations\(`admin\.subscriptions\.\$\{ns\}`\)/.test(source)) namespaces.push("admin.subscriptions.reject", "admin.subscriptions.autoRenew", "admin.subscriptions.declineReview");
-      // Keys asked with `as never` are the optional ones (a group may lack them); the rest must exist.
-      const keys = new Set([...source.matchAll(/\bt(?:\.has)?\(\s*"([^"]+)"(?!\s+as never)/g)].map((m) => m[1]));
-      for (const key of keys) {
-        const found = namespaces.some((ns) => get(en, `${ns}.${key}`) !== undefined && get(ar, `${ns}.${key}`) !== undefined);
-        if (!found) missing.push(`${file.split("subscriptions/")[1]}: ${key}`);
-      }
-    }
-    expect(missing).toEqual([]);
   });
 });

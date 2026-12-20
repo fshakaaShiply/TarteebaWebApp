@@ -1,5 +1,5 @@
 import type { StatusTone } from "@/components/admin";
-import { BUSINESS_TIME_ZONE, zonedDateTimeIso } from "../format";
+import { formatClockTime, zonedDateTimeIso } from "../format";
 import type { AttendanceInput } from "./endpoints";
 import type { AttendanceDay, AttendanceStatus } from "./types";
 
@@ -22,9 +22,9 @@ export function noteRequired(status: string): boolean {
 }
 
 export type AttendanceForm = { status: string; late_minutes: string; check_in: string; check_out: string; note: string };
-export type AttendanceErrorKey = "statusRequired" | "lateMinutes" | "noteRequired" | "noteLength" | "timeInvalid" | "checkOrder" | "dateWindow";
+export type AttendanceErrorKey = "statusRequired" | "lateMinutes" | "noteRequired" | "noteLength" | "timeInvalid" | "checkOrder";
 /** `date` is the day itself being outside the days that can be recorded; the other keys are form fields. */
-export type AttendanceErrors = Partial<Record<keyof AttendanceForm | "date", AttendanceErrorKey>>;
+export type AttendanceErrors = Partial<Record<keyof AttendanceForm, AttendanceErrorKey>> & { date?: "dateWindow" };
 
 /**
  * The days that can be recorded now (`meta.min_date` … `meta.max_date` of the attendance reads: today minus
@@ -39,12 +39,7 @@ export function outsideWindow(date: string, window: AttendanceWindow | null | un
 
 /** "HH:MM" on the Dubai clock of an instant, "" without one. */
 export function dubaiTime(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  const parts = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: BUSINESS_TIME_ZONE }).formatToParts(date);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
-  return `${get("hour")}:${get("minute")}`;
+  return formatClockTime(iso);
 }
 
 export function attendanceFormFrom(day: AttendanceDay): AttendanceForm {

@@ -5,8 +5,7 @@ import { defaultLocale, isLocale, localeCookie } from "@/i18n/config";
 /*
  * Admin API access (A01–A13). The browser only talks to this web origin: the Route Handler
  * src/app/backend/[...path]/route.ts forwards /backend/api/* and /backend/sanctum/csrf-cookie to API_INTERNAL_URL, so
- * the Sanctum session and XSRF cookies are first-party cookies of the admin web. Separate from the public client in
- * src/lib/api/client.ts.
+ * the Sanctum session and XSRF cookies are first-party cookies of the admin web.
  *
  *   - credentials "include" on every call (session cookie);
  *   - mutating calls first make sure an XSRF-TOKEN cookie exists (GET /backend/sanctum/csrf-cookie) and send its
@@ -16,6 +15,9 @@ import { defaultLocale, isLocale, localeCookie } from "@/i18n/config";
  *   - a timer-driven read sends X-Background-Poll: 1 (backgroundPoll()): the API checks the idle timeout as usual (401
  *     SESSION_EXPIRED goes to sign-in like any other 401) but does not count the read as staff activity (spec §13.2).
  *     Only GET and HEAD may carry it (the API ignores it on writes, which always count); it is dropped from any other.
+ *   - the time of the last call the API counted as activity (countsAsActivity()) is kept here and shared with the other tabs
+ *     through localStorage, for the idle warning (IdleWarning, ux.md §3.8): the API counts activity per session, so a tab
+ *     that sees another tab's activity warns at the right time.
  */
 
 export const ADMIN_API_BASE = "/backend/api";
@@ -37,6 +39,82 @@ export type ReadOptions = { background?: boolean };
  */
 export function backgroundPoll(background: boolean | undefined): Record<string, string> {
   return background ? { [BACKGROUND_POLL_HEADER]: "1" } : {};
+}
+
+export const ADMIN_ACTIVITY_KEY = "tarteeba.admin.lastActivity";
+let lastActivity: number | null = null;
+const activityListeners = new Set<(at: number) => void>();
+
+/**
+ * A stamp later than now was written before the computer's clock was set back. It says nothing about when the person last
+ * acted, and kept as "the latest" it would hold the warning shut until the clock passes it again, so it is dropped.
+ */
+const past = (at: number | null): number | null => (at !== null && Number.isFinite(at) && at <= Date.now() ? at : null);
+
+function storedActivity(): number | null {
+  try {
+    const raw = window.localStorage.getItem(ADMIN_ACTIVITY_KEY);
+    return past(raw === null ? null : Number(raw));
+  } catch {
+    // Storage blocked (private mode, a policy): this tab counts on its own.
+    return null;
+  }
+}
+
+/** When the session last counted an action of this person (any tab), or null when nothing has been recorded yet. */
+export function lastAdminActivity(): number | null {
+  const stored = typeof window === "undefined" ? null : storedActivity();
+  const own = past(lastActivity);
+  return stored !== null && (own === null || stored > own) ? stored : own;
+}
+
+/** The newest of what this tab knew and `at`; neither may lie in the future. */
+const newestActivity = (at: number): number => Math.max(past(lastActivity) ?? 0, Math.min(at, Date.now()));
+
+/** Notes an action at `at` (now): in memory, in localStorage for the other tabs, and for this tab's listeners. */
+export function recordAdminActivity(at: number = Date.now()): void {
+  lastActivity = newestActivity(at);
+  try {
+    window.localStorage.setItem(ADMIN_ACTIVITY_KEY, String(lastActivity));
+  } catch {
+    // Not shared with the other tabs; this one still has it.
+  }
+  for (const listener of activityListeners) listener(lastActivity);
+}
+
+/** Forgets the last activity (the person signed out); other tabs hear it through the storage event. */
+export function clearAdminActivity(): void {
+  lastActivity = null;
+  try {
+    window.localStorage.removeItem(ADMIN_ACTIVITY_KEY);
+  } catch {
+    // Nothing shared to clear.
+  }
+}
+
+/** Calls `listener` with the time of every action in this tab or another one; returns the unsubscribe function. */
+export function onAdminActivity(listener: (at: number) => void): () => void {
+  activityListeners.add(listener);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== ADMIN_ACTIVITY_KEY) return;
+    const at = event.newValue === null ? NaN : Number(event.newValue);
+    if (!Number.isFinite(at)) return;
+    lastActivity = newestActivity(at);
+    listener(lastActivity);
+  };
+  try {
+    window.addEventListener("storage", onStorage);
+  } catch {
+    // No window events here.
+  }
+  return () => {
+    activityListeners.delete(listener);
+    try {
+      window.removeEventListener("storage", onStorage);
+    } catch {
+      // Nothing was added.
+    }
+  };
 }
 
 /** The API error envelope: {"error": {"code", "message", "details"}} (spec §4.5). */
@@ -150,6 +228,22 @@ function isAuthEndpoint(url: string): boolean {
   return /\/v1\/admin\/auth\//.test(url);
 }
 
+/**
+ * Whether this answer proves that the API counted the call as the person's activity, so that its idle clock started over
+ * (StaffIdleTimeout). Only a successful answer does (ux.md §3.8): a 502 or 503 can be the web proxy's own, when the API
+ * never saw the call; a 401, 419 or 429 can be given before the clock is touched. A refusal (403, 409, 422) does count on the
+ * server, but is left out too: the warning then comes early, which costs a click, and never late, which costs the session.
+ * Three kinds of successful call do not count there either: a background poll, GET /admin/alerts (a poll to the API whatever
+ * the client sends, D-11) and the public endpoints, which have no staff session.
+ */
+function countsAsActivity(request: Request, response: Response): boolean {
+  if (!response.ok) return false;
+  const path = request.url.replace(/[?#].*$/, "");
+  if (!/\/v1\/admin\//.test(path)) return false;
+  if (!POLL_METHODS.has(request.method.toUpperCase())) return true;
+  return !request.headers.has(BACKGROUND_POLL_HEADER) && !/\/v1\/admin\/alerts$/.test(path);
+}
+
 async function readErrorCode(response: Response): Promise<string | null> {
   try {
     const body: unknown = await response.clone().json();
@@ -206,6 +300,8 @@ export function createAdminFetch(options: AdminFetchOptions = {}): FetchLike {
       await refreshCsrfCookie();
       response = await doFetch(await prepare(retryCopy));
     }
+
+    if (countsAsActivity(request, response)) recordAdminActivity();
 
     if (options.onAuthEvent && !isAuthEndpoint(request.url)) {
       if (response.status === 401) {

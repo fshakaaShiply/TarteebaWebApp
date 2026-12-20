@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import { IntlReporter } from "@/i18n/IntlReporter";
 
 /** 4xx answers (unauthenticated, forbidden, validation, not found) will not change on retry. */
 function shouldRetry(failureCount: number, error: unknown): boolean {
@@ -21,5 +22,9 @@ export function Providers({ children }: { children: ReactNode }) {
       }),
   );
 
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <IntlReporter>{children}</IntlReporter>
+    </QueryClientProvider>
+  );
 }

@@ -42,13 +42,14 @@ import {
   type SettingDraftError,
   type SlaTargetsDraft,
 } from "@/lib/admin/settings";
-import type { Setting } from "@/lib/admin/types";
+import type { Setting, StaffMe } from "@/lib/admin/types";
 import { ShortfallTable } from "../_ops/Shortfall";
 import { ChoicesEditor, PrioritiesEditor, QuietHoursEditor, SlaTargetsEditor } from "./StructuredEditors";
 import { HolidaysEditor, WeeklyHoursEditor } from "./WeeklyHoursEditor";
 import { useSettingText } from "./settingText";
 
 const REASON_MAX = 500;
+const IDLE_TIMEOUT_SETTING = "auth.staff_idle_timeout_minutes";
 
 /**
  * Edits one setting: a type-aware editor, a required audit reason, and the loaded version sent as If-Match
@@ -103,6 +104,11 @@ export function SettingEditDialog({
         list?.map((s) => (s.key === updated.key ? { ...s, value: updated.value, version: updated.version } : s)),
       );
       void queryClient.invalidateQueries({ queryKey: adminKeys.settings() });
+      // The idle warning of this tab counts down to the timeout in /admin/me; the API applies the new one at once.
+      const minutes = updated.value;
+      if (updated.key === IDLE_TIMEOUT_SETTING && typeof minutes === "number") {
+        queryClient.setQueryData<StaffMe>(adminKeys.me(), (me) => me && { ...me, session: { ...me.session, idle_timeout_minutes: minutes } });
+      }
       toast.success(t("saved", { name: text.label(setting) }));
       onClose();
     },

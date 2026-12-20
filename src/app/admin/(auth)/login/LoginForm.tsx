@@ -12,7 +12,7 @@ import { Button, Notice, TextField } from "@/components/admin";
 import { login } from "@/lib/admin/endpoints";
 import { applyFieldErrors, useServerFieldMessage } from "@/lib/admin/errors";
 import { adminKeys } from "@/lib/admin/keys";
-import { initialLoginState, loginReducer, type LoginError } from "@/lib/admin/login-machine";
+import { initialLoginState, loginReducer, type LoginError, type LoginReason } from "@/lib/admin/login-machine";
 import { TWO_FACTOR_PATH, safeAdminNext } from "@/lib/admin/nav";
 
 const schema = z.object({
@@ -29,7 +29,7 @@ const CODE = /^\d{6}$/;
  * A01 sign-in: email + password; when the API answers TWO_FACTOR_REQUIRED the 6-digit authenticator code is asked
  * for and the same credentials are sent again with it (spec §13.2, P1-10).
  */
-export function LoginForm({ next, reason }: { next: string | null; reason: "expired" | "signed_out" | null }) {
+export function LoginForm({ next, reason }: { next: string | null; reason: LoginReason | null }) {
   const t = useTranslations("admin.login");
   const serverMessage = useServerFieldMessage();
   const router = useRouter();
@@ -87,8 +87,18 @@ export function LoginForm({ next, reason }: { next: string | null; reason: "expi
 
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
-      {reason === "expired" && <Notice tone="warning">{t("sessionEnded")}</Notice>}
+      {/* The sign-in page opens on this message (a 401 sent the person here): announce it at once (4.1.3). */}
+      {reason === "expired" && (
+        <Notice tone="warning" role="alert">
+          {t("sessionEnded")}
+        </Notice>
+      )}
       {reason === "signed_out" && <Notice tone="success">{t("signedOut")}</Notice>}
+      {reason === "revoked" && (
+        <Notice tone="warning" role="alert">
+          {t("sessionRevoked")}
+        </Notice>
+      )}
 
       {!codeStep ? (
         <>

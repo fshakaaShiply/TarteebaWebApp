@@ -8,7 +8,8 @@ import { isIP } from "node:net";
  *   - only api/* and sanctum/csrf-cookie are forwarded (never /up, Horizon, webhooks or anything else);
  *   - request: method, streamed body, cookies and the headers the admin client sends; X-Forwarded-For carries the
  *     admin's own address (not this server's), X-Forwarded-Host/Proto/Port describe the web origin;
- *   - response: status, body (streamed) and headers, every Set-Cookie unchanged.
+ *   - response: status, body (streamed) and headers, every Set-Cookie unchanged, and X-Robots-Tag on every answer:
+ *     API data, downloads and their redirects must never show up in a search engine (Phase 6, security P6-S43).
  *
  * The API resolves the client address from X-Forwarded-For through its trusted proxies (bootstrap/app.php), so the
  * hop between this server and the API must be one the API trusts (see CLAUDE.md, "API proxy").
@@ -19,14 +20,15 @@ export const DEV_API_ORIGIN = "http://localhost:8000";
 const UPSTREAM_TIMEOUT_MS = 60_000;
 
 /**
- * The API origin from API_INTERNAL_URL (scheme + host + port, no path). Production refuses to guess: a missing or
- * malformed value throws, so the server fails at start (src/instrumentation.ts) instead of proxying to localhost.
+ * The API origin from API_INTERNAL_URL (scheme + host + port, no path); on our servers the API's loopback listener.
+ * Production refuses to guess: a missing or malformed value throws, so the server fails at start
+ * (src/instrumentation.ts) instead of proxying to localhost.
  */
 export function apiOrigin(env: Record<string, string | undefined> = process.env): string {
   const raw = env.API_INTERNAL_URL?.trim();
   if (!raw) {
     if (env.NODE_ENV === "production") {
-      throw new Error("API_INTERNAL_URL is not set: the admin /backend proxy needs the API origin (e.g. https://tarteeba-api.shiplytechnologies.com).");
+      throw new Error("API_INTERNAL_URL is not set: the admin /backend proxy needs the API origin (e.g. http://127.0.0.1:8081, the API's loopback listener on the same server).");
     }
     return DEV_API_ORIGIN;
   }
@@ -156,6 +158,9 @@ export function upstreamRequestHeaders(incoming: Headers, requestUrl: URL): Head
   return out;
 }
 
+/** On every /backend answer; src/proxy.ts does not run for this path. */
+const NOT_INDEXED = ["x-robots-tag", "noindex, nofollow"] as const;
+
 /**
  * Hop-by-hop headers, plus content-encoding/-length: fetch() has already decoded the body, so the original values no
  * longer describe it. Set-Cookie is copied separately so several cookies stay separate headers.
@@ -180,11 +185,13 @@ export function downstreamResponseHeaders(upstream: Headers): Headers {
     if (!DROPPED_RESPONSE_HEADERS.has(name.toLowerCase())) out.append(name, value);
   });
   for (const cookie of upstream.getSetCookie()) out.append("set-cookie", cookie);
+  // set, not append: the API may name it too.
+  out.set(...NOT_INDEXED);
   return out;
 }
 
 function errorResponse(status: number, code: string): Response {
-  return Response.json({ error: { code, message: "", details: {} } }, { status, headers: { "cache-control": "no-store" } });
+  return Response.json({ error: { code, message: "", details: {} } }, { status, headers: { "cache-control": "no-store", [NOT_INDEXED[0]]: NOT_INDEXED[1] } });
 }
 
 type FetchLike = (input: string, init: RequestInit & { duplex?: "half" }) => Promise<Response>;

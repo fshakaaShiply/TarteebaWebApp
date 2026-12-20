@@ -262,6 +262,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The list, newest first (`created_at DESC, id DESC`, P6-X07): the last audit.list.default_days (7) days unless a
+         *     period, a record (subject_type + subject_id), a request id or a reference search is given. `meta.from` / `meta.to`
+         *     are the Dubai dates covered (null when unbounded); `meta.resolved` says what `q` was read as
+         */
+        get: operations["admin.audit.audit-logs.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/audit-logs/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the filters offer (DECISION P6-A17): every action code with its label and group (`virtual: true` for the
+         *     P6-X36 codes), the twelve groups, the subject types and the staff (id, name, status) for the people picker, so
+         *     the audit page needs no other permission than audit.view
+         */
+        get: operations["admin.audit.audit-logs.filters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/audit-logs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One row with its field-level diff (DiffBuilder: dotted paths to depth 4, lists of scalars as sets, unchanged
+         *     fields sent for the "show all" switch), the masked stored JSON and the technical details
+         */
+        get: operations["admin.audit.audit-logs.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customer/auth/logout": {
         parameters: {
             query?: never;
@@ -4256,6 +4318,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/reports/definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The KPI definitions (P6-R42): domains, filters, export groups and every figure's bilingual texts, unit and
+         *     permission, with `readable` and `visible` for the caller
+         */
+        get: operations["admin.reporting.reports.definitions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/reports/{domain}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One domain for a period (P6-R43): KPIs with the comparison, the series, the breakdown tables and the notes */
+        get: operations["admin.reporting.reports.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/reschedule-requests": {
         parameters: {
             query?: never;
@@ -4316,11 +4415,30 @@ export interface paths {
         };
         get: operations["admin.identity.roles.index"];
         put?: never;
-        post?: never;
+        /** POST /admin/roles → 201 */
+        post: operations["admin.identity.roles.store"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/roles/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** DELETE /admin/roles/{name} (If-Match) → 204 */
+        delete: operations["admin.identity.roles.destroy"];
+        options?: never;
+        head?: never;
+        /** PATCH /admin/roles/{name} (If-Match) */
+        patch: operations["admin.identity.roles.update"];
         trace?: never;
     };
     "/v1/admin/roles/{name}/permissions": {
@@ -4331,6 +4449,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** PUT /admin/roles/{name}/permissions (If-Match) */
         put: operations["admin.identity.roles.permissions"];
         post?: never;
         delete?: never;
@@ -4813,6 +4932,7 @@ export interface paths {
         };
         get: operations["admin.identity.staff-users.index"];
         put?: never;
+        /** POST /admin/staff-users → 201 */
         post: operations["admin.identity.staff-users.store"];
         delete?: never;
         options?: never;
@@ -4833,6 +4953,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** PATCH /admin/staff-users/{staffUser} (If-Match) */
         patch: operations["admin.identity.staff-users.update"];
         trace?: never;
     };
@@ -4845,6 +4966,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** POST /admin/staff-users/{staffUser}/suspend */
         post: operations["admin.identity.staff-users.suspend"];
         delete?: never;
         options?: never;
@@ -4876,8 +4998,94 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** PUT /admin/staff-users/{staffUser}/roles (If-Match) */
         put: operations["admin.identity.staff-users.roles"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/staff-users/{staffUser}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** PUT /admin/staff-users/{staffUser}/permissions (If-Match): the permissions the person holds on top of their roles */
+        put: operations["admin.identity.staff-users.permissions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/staff-users/{staffUser}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /admin/staff-users/{staffUser}/invitation → 202: the mail is queued */
+        post: operations["admin.identity.staff-users.invitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/staff-users/{staffUser}/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /admin/staff-users/{staffUser}/password-reset: the password stops working at once; a link to a new one is mailed */
+        post: operations["admin.identity.staff-users.password-reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/staff-users/{staffUser}/two-factor/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /admin/staff-users/{staffUser}/two-factor/reset */
+        post: operations["admin.identity.staff-users.two-factor-reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/staff-users/{staffUser}/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /admin/staff-users/{staffUser}/sign-out: every admin web session and every driver-app token ends */
+        post: operations["admin.identity.staff-users.sign-out"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12466,9 +12674,27 @@ export interface components {
         RoleResource: {
             name: string;
             label: string;
+            labels: {
+                ar: string;
+                en: string;
+            };
+            description: {
+                ar: string | null;
+                en: string | null;
+            } | null;
             is_system: boolean;
-            permissions: unknown[];
-            users_count?: number;
+            /** @description Seeded: never renamed or deleted. Immutable: its permissions cannot change either. */
+            is_seeded: boolean;
+            is_immutable: boolean;
+            /** @description Staff notifications go to the seeded roles only (DECISION P6-A23). */
+            receives_notifications: boolean;
+            requires_two_factor: boolean;
+            /** @description A to Z */
+            permissions: string[];
+            /** @description Everyone who holds it, suspended people included (they keep it from being deleted), and the active ones. */
+            users_count: number;
+            active_users_count: number;
+            version: number;
         };
         /**
          * SendOtpRequest
@@ -12829,6 +13055,13 @@ export interface components {
                 ];
             }[];
             permissions: unknown[];
+            /**
+             * @description The admin client warns before this idle sign-out (WCAG 2.2.1, P6-U17). Always in [5, 240] (the setting's
+             *     range): it cannot be switched off, so the clamp only guards a value written outside the API.
+             */
+            session: {
+                idle_timeout_minutes: number;
+            };
             two_factor_enabled: boolean;
             /** @description A role in Settings auth.two_factor_required_roles: two-factor cannot be turned off. */
             two_factor_required: boolean;
@@ -12903,6 +13136,15 @@ export interface components {
         StaffRenewRequest: {
             expected_amount_fils: number;
         };
+        /**
+         * StaffSecurityActionRequest
+         * @description POST /admin/staff-users/{id}/password-reset and /two-factor/reset (A13): a reason and the acting admin's re-entry.
+         */
+        StaffSecurityActionRequest: {
+            reason: string;
+            current_password?: string | null;
+            two_factor_code?: string | null;
+        };
         /** StaffUserResource */
         StaffUserResource: {
             id: number;
@@ -12911,23 +13153,48 @@ export interface components {
             phone: string | null;
             locale: string;
             status: string;
-            roles: {
-                relations: [
-                    "roles"
-                ];
-            }[];
+            /** @description the roles' names, A to Z */
+            roles: string[];
+            /** @description the same roles as people read them, in the request's language */
+            role_labels: string[];
+            /** @description permissions this person holds on top of their roles */
+            direct_permissions: string[];
             two_factor_enabled: boolean;
+            /** @description Required and not enabled: the next admin request answers 403 TWO_FACTOR_SETUP_REQUIRED. */
+            two_factor_required: boolean;
             locked_until: string | null;
             last_login_at: string | null;
+            invitation_pending: boolean;
+            invited_at: string | null;
+            password_set_at: string | null;
+            /** @description An administrator reset the password and the person has not chosen a new one yet. */
+            password_reset_pending: boolean;
             created_at: string | null;
             version: number;
+            is_self: boolean;
+            can: {
+                edit: boolean;
+                suspend: boolean;
+                activate: boolean;
+                /**
+                 * @description Roles can always be added; what may not be taken away (one's own system_admin, the last one) is refused
+                 *     when it is tried.
+                 */
+                change_roles: boolean;
+                change_permissions: boolean;
+                resend_invitation: boolean;
+                reset_password: boolean;
+                reset_two_factor: boolean;
+                sign_out: boolean;
+            };
         };
         /**
          * StaffUserStatusRequest
-         * @description POST /admin/staff-users/{id}/suspend (reason required) and /activate (reason optional).
+         * @description POST /admin/staff-users/{id}/suspend (reason required, `version` optional), /activate and /sign-out (reason optional).
          */
         StaffUserStatusRequest: {
             reason?: string | null;
+            version?: number;
         };
         /**
          * StartCheckoutRequest
@@ -13027,6 +13294,24 @@ export interface components {
             reason?: string | null;
         };
         /**
+         * StoreRoleRequest
+         * @description POST /admin/roles (A13): a label in both languages, an optional description, and the permissions, or `copy_from` (a
+         *     role's name) to start from another role's. Whether a label is free is checked by CreateRole under its lock.
+         */
+        StoreRoleRequest: {
+            labels: {
+                ar: string;
+                en: string;
+            };
+            description?: {
+                ar?: string | null;
+                en?: string | null;
+            };
+            /** @description May be empty, but not forgotten: without copy_from a role with no permissions has to be meant. */
+            permissions?: ("bookings.view" | "bookings.create_manual" | "bookings.confirm" | "bookings.reject" | "bookings.propose_alternative" | "bookings.reschedule" | "bookings.cancel" | "assignments.manage" | "capacity.override" | "schedule.view" | "waitlist.manage" | "workers.view" | "workers.manage" | "workers.documents" | "leave.manage" | "attendance.manage" | "incentives.approve" | "incentives.view" | "fleet.manage" | "trips.manage" | "customers.view" | "customers.notes" | "customers.block" | "customers.privacy_requests" | "subscriptions.view" | "subscriptions.manage" | "payments.view" | "refunds.create" | "invoices.manage" | "reconciliation.run" | "complaints.manage" | "compensation.approve" | "catalog.manage" | "settings.manage" | "reports.view.operations" | "reports.view.finance" | "reports.view.staff" | "reports.export" | "users.manage" | "audit.view" | "trips.own")[];
+            copy_from?: string | null;
+        };
+        /**
          * StoreRoundRequest
          * @description POST /admin/rounds (A06, manual round): date, slot, kind, van, optional driver and zone, optional departure (an
          *     ISO-8601 instant with its offset, like every API instant, spec §4.1) and the visits in driving order.
@@ -13058,7 +13343,7 @@ export interface components {
         };
         /**
          * StoreStaffUserRequest
-         * @description POST /admin/staff-users (A13).
+         * @description POST /admin/staff-users (A13); with the acting admin's re-entry for an account that needs it (CreateStaffUser).
          */
         StoreStaffUserRequest: {
             name: string;
@@ -13068,6 +13353,8 @@ export interface components {
             /** @enum {string} */
             locale?: "ar" | "en";
             roles: string[];
+            current_password?: string | null;
+            two_factor_code?: string | null;
         };
         /**
          * StoreSubZoneRequest
@@ -13594,12 +13881,26 @@ export interface components {
             version?: number;
         };
         /**
+         * SyncStaffUserPermissionsRequest
+         * @description PUT /admin/staff-users/{id}/permissions (A13): the person's extra permissions; the same body as a role's.
+         */
+        SyncStaffUserPermissionsRequest: {
+            permissions: ("bookings.view" | "bookings.create_manual" | "bookings.confirm" | "bookings.reject" | "bookings.propose_alternative" | "bookings.reschedule" | "bookings.cancel" | "assignments.manage" | "capacity.override" | "schedule.view" | "waitlist.manage" | "workers.view" | "workers.manage" | "workers.documents" | "leave.manage" | "attendance.manage" | "incentives.approve" | "incentives.view" | "fleet.manage" | "trips.manage" | "customers.view" | "customers.notes" | "customers.block" | "customers.privacy_requests" | "subscriptions.view" | "subscriptions.manage" | "payments.view" | "refunds.create" | "invoices.manage" | "reconciliation.run" | "complaints.manage" | "compensation.approve" | "catalog.manage" | "settings.manage" | "reports.view.operations" | "reports.view.finance" | "reports.view.staff" | "reports.export" | "users.manage" | "audit.view" | "trips.own")[];
+            version?: number;
+            reason?: string | null;
+            current_password?: string | null;
+            two_factor_code?: string | null;
+        };
+        /**
          * SyncStaffUserRolesRequest
-         * @description PUT /admin/staff-users/{id}/roles (A13).
+         * @description PUT /admin/staff-users/{id}/roles (A13); with the acting admin's re-entry when `system_admin` is added.
          */
         SyncStaffUserRolesRequest: {
             roles: string[];
             version?: number;
+            reason?: string | null;
+            current_password?: string | null;
+            two_factor_code?: string | null;
         };
         /**
          * TwoFactorCodeRequest
@@ -13743,10 +14044,30 @@ export interface components {
         };
         /**
          * UpdateRolePermissionsRequest
-         * @description PUT /admin/roles/{name}/permissions (A13).
+         * @description PUT /admin/roles/{name}/permissions (A13); send the loaded version as If-Match or `version`. The acting admin confirms
+         *     it is them when the list adds a permission that makes two-factor required (DECISION A2-19, ReadsStaffReentry).
          */
         UpdateRolePermissionsRequest: {
-            permissions: string[];
+            permissions: ("bookings.view" | "bookings.create_manual" | "bookings.confirm" | "bookings.reject" | "bookings.propose_alternative" | "bookings.reschedule" | "bookings.cancel" | "assignments.manage" | "capacity.override" | "schedule.view" | "waitlist.manage" | "workers.view" | "workers.manage" | "workers.documents" | "leave.manage" | "attendance.manage" | "incentives.approve" | "incentives.view" | "fleet.manage" | "trips.manage" | "customers.view" | "customers.notes" | "customers.block" | "customers.privacy_requests" | "subscriptions.view" | "subscriptions.manage" | "payments.view" | "refunds.create" | "invoices.manage" | "reconciliation.run" | "complaints.manage" | "compensation.approve" | "catalog.manage" | "settings.manage" | "reports.view.operations" | "reports.view.finance" | "reports.view.staff" | "reports.export" | "users.manage" | "audit.view" | "trips.own")[];
+            version?: number;
+            reason?: string | null;
+            current_password?: string | null;
+            two_factor_code?: string | null;
+        };
+        /**
+         * UpdateRoleRequest
+         * @description PATCH /admin/roles/{name} (A13): both labels, the description (null clears it), or both; If-Match or `version`.
+         */
+        UpdateRoleRequest: {
+            labels?: {
+                ar?: string;
+                en?: string;
+            };
+            description?: {
+                ar?: string | null;
+                en?: string | null;
+            };
+            version?: number;
         };
         /**
          * UpdateRoundRequest
@@ -13791,14 +14112,19 @@ export interface components {
         };
         /**
          * UpdateStaffUserRequest
-         * @description PATCH /admin/staff-users/{id} (A13); send the loaded version as If-Match or `version`.
+         * @description PATCH /admin/staff-users/{id} (A13); send the loaded version as If-Match or `version`. A changed `email` also needs the
+         *     acting admin's re-entry (P6-X35).
          */
         UpdateStaffUserRequest: {
             name?: string;
+            /** Format: email */
+            email?: string;
             phone?: string | null;
             /** @enum {string} */
             locale?: "ar" | "en";
             version?: number;
+            current_password?: string | null;
+            two_factor_code?: string | null;
         };
         /**
          * UpdateSubZoneRequest
@@ -14273,6 +14599,48 @@ export interface components {
             };
         };
         /**
+         * @description Server error
+         *
+         *     `SERVER_ERROR`: an unexpected error on our side: quote `details.request_id` (also the X-Request-Id header) when reporting it.
+         */
+        ServerError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    error: {
+                        /** @enum {string} */
+                        code: "SERVER_ERROR";
+                        message: string;
+                        details: {
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+        /**
+         * @description Service unavailable
+         *
+         *     `SERVICE_MISCONFIGURED`: the server's configuration fails a production check (ops:preflight), so every route is refused until it is fixed: try again later.
+         */
+        ServiceMisconfigured: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    error: {
+                        /** @enum {string} */
+                        code: "SERVICE_MISCONFIGURED";
+                        message: string;
+                        details: Record<string, never>;
+                    };
+                };
+            };
+        };
+        /**
          * @description Validation error
          *
          *     `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
@@ -14317,11 +14685,51 @@ export interface components {
             };
         };
         /**
+         * @description Unauthenticated
+         *
+         *     `UNAUTHENTICATED`: no valid session or token, or a token of another kind of account (a staff token on a customer route).
+         *
+         *     `SESSION_EXPIRED`: the admin web session was idle longer than Settings `auth.staff_idle_timeout_minutes`, or began more than `auth.staff_session_max_hours` ago: sign in again.
+         *
+         *     `SESSION_REVOKED`: an administrator signed this account out everywhere: sign in again.
+         */
+        AdminUnauthenticated: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    error: {
+                        /** @enum {string} */
+                        code: "UNAUTHENTICATED";
+                        message: string;
+                        details: Record<string, never>;
+                    };
+                } | {
+                    error: {
+                        /** @enum {string} */
+                        code: "SESSION_EXPIRED";
+                        message: string;
+                        details: Record<string, never>;
+                    };
+                } | {
+                    error: {
+                        /** @enum {string} */
+                        code: "SESSION_REVOKED";
+                        message: string;
+                        details: Record<string, never>;
+                    };
+                };
+            };
+        };
+        /**
          * @description Authorization error
          *
          *     `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+         *
+         *     `TWO_FACTOR_SETUP_REQUIRED`: two-factor sign-in is required for this account and it has not set it up: its role is in Settings `auth.two_factor_required_roles`, or it holds, through any role or directly, a permission that needs two-factor (Rbac::TWO_FACTOR_PERMISSIONS, P6-X34). Only GET /admin/me, the two-factor setup and sign-out answer until it has.
          */
-        AuthorizationException: {
+        AdminForbidden: {
             headers: {
                 [name: string]: unknown;
             };
@@ -14330,6 +14738,13 @@ export interface components {
                     error: {
                         /** @enum {string} */
                         code: "FORBIDDEN";
+                        message: string;
+                        details: Record<string, never>;
+                    };
+                } | {
+                    error: {
+                        /** @enum {string} */
+                        code: "TWO_FACTOR_SETUP_REQUIRED";
                         message: string;
                         details: Record<string, never>;
                     };
@@ -14350,6 +14765,46 @@ export interface components {
                     error: {
                         /** @enum {string} */
                         code: "NOT_FOUND";
+                        message: string;
+                        details: Record<string, never>;
+                    };
+                };
+            };
+        };
+        /**
+         * @description Authorization error
+         *
+         *     `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+         */
+        AuthorizationException: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    error: {
+                        /** @enum {string} */
+                        code: "FORBIDDEN";
+                        message: string;
+                        details: Record<string, never>;
+                    };
+                };
+            };
+        };
+        /**
+         * @description Session expired
+         *
+         *     `SESSION_EXPIRED`: the admin web session was idle longer than Settings `auth.staff_idle_timeout_minutes`, or began more than `auth.staff_session_max_hours` ago: sign in again.
+         */
+        AdminSessionExpired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    error: {
+                        /** @enum {string} */
+                        code: "SESSION_EXPIRED";
                         message: string;
                         details: Record<string, never>;
                     };
@@ -14398,9 +14853,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.addons.store": {
@@ -14427,9 +14885,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.addons.show": {
@@ -14455,9 +14916,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.addons.update": {
@@ -14487,10 +14951,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.addons.options": {
@@ -14525,8 +14992,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.addresses.block": {
@@ -14556,8 +15026,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -14606,6 +15076,9 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.addresses.unblock": {
@@ -14635,8 +15108,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -14685,6 +15158,9 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.addresses.index": {
@@ -14708,6 +15184,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.addresses.store": {
@@ -14737,6 +15216,8 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.addresses.destroy": {
@@ -14758,7 +15239,10 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.addresses.update": {
@@ -14788,8 +15272,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.addresses.default": {
@@ -14815,7 +15302,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.notification.alerts.index": {
@@ -14858,8 +15348,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.notification.alerts.read-all": {
@@ -14886,7 +15380,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.notification.alerts.read": {
@@ -14913,7 +15411,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.quality.attachments.store": {
@@ -14981,6 +15484,8 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.quality.attachments.destroy": {
@@ -15035,6 +15540,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.attendance.index": {
@@ -15081,8 +15588,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /**
              * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
              *
@@ -15117,6 +15624,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.attendance.index": {
@@ -15163,8 +15673,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -15182,6 +15692,9 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.attendance.record": {
@@ -15212,8 +15725,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -15317,6 +15830,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.attendance.revert": {
@@ -15343,8 +15859,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -15422,6 +15938,343 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.audit.audit-logs.index": {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                actor_type?: "staff" | "driver" | "customer" | "system" | null;
+                actor_id?: string | null;
+                "action[]"?: "booking.confirmed" | "booking.rejected" | "booking.alternative_proposed" | "booking.rescheduled" | "booking.cancelled" | "booking.created_manual" | "assignment.changed" | "capacity.override" | "service.created" | "service.updated" | "price.created" | "price.updated" | "price.deleted" | "addon.updated" | "package.updated" | "live_out_plan.updated" | "coupon.updated" | "policy.updated" | "setting.updated" | "zone.updated" | "notification_template.updated" | "refund.created" | "compensation.approved" | "invoice.issued" | "credit_note.issued" | "reconciliation.run_created" | "reconciliation.item_resolved" | "reconciliation.item_reopened" | "payment.review_cleared" | "refund.review_cleared" | "refund.outcome_recorded" | "wallet.adjusted" | "compensation.proposed" | "compensation.rejected" | "complaint.resolved" | "rating.exclusion_changed" | "subscription.series_edited" | "subscription.frozen" | "subscription.visit_skipped" | "subscription.cancelled" | "subscription.confirmed" | "subscription.rejected" | "subscription.unfrozen" | "subscription.updated" | "subscription.renewal_retried" | "subscription.live_out_days_changed" | "customer.blocked" | "customer.unblocked" | "address.blocked" | "address.unblocked" | "privacy_request.created" | "privacy_request.cancelled" | "privacy_request.completed" | "privacy_request.retried" | "customer.consent_withdrawn" | "content_page.published" | "faq.updated" | "slot_template.updated" | "slot_rule.updated" | "blackout_date.updated" | "worker.updated" | "worker_leave.decided" | "vehicle.updated" | "driver.updated" | "worker_document.changed" | "incentive.approved" | "incentive.posted" | "incentive.rejected" | "incentive.reopened" | "incentive_rule.updated" | "attendance.recorded" | "staff_user.created" | "staff_user.suspended" | "role.assigned" | "role.permissions_changed" | "security.login_failed" | "security.login_locked" | "security.two_factor_enabled" | "security.two_factor_disabled" | "staff_user.updated" | "staff_user.activated" | "staff_user.invitation_sent" | "staff_user.permissions_changed" | "role.created" | "role.updated" | "role.deleted" | "security.login_succeeded" | "security.password_changed" | "security.password_reset_forced" | "security.two_factor_reset" | "security.sessions_revoked" | "security.review_code_issued" | "audit_log.exported" | "booking.cancel_review_declined" | "round.planned" | "round.published" | "round.cancelled";
+                group?: "bookings" | "schedule" | "catalog" | "settings" | "finance" | "quality" | "subscriptions" | "customers" | "workforce" | "fleet" | "users" | "security" | null;
+                subject_type?: "addon" | "address" | "alternative_proposal" | "attendance_record" | "blackout_date" | "booking" | "booking_note" | "capacity_hold" | "compensation" | "complaint" | "complaint_event" | "complaint_message" | "complaint_worker" | "consent_log" | "content_page" | "coupon" | "credit_note" | "customer" | "customer_device" | "driver" | "export" | "faq_item" | "incentive_adjustment" | "incentive_posting" | "incentive_proposal" | "incentive_rule" | "invoice" | "invoice_basis" | "live_out_calendar_day" | "live_out_plan" | "notification_template" | "package" | "payment" | "payment_method" | "policy" | "privacy_request" | "rating" | "reconciliation_item" | "reconciliation_run" | "refund" | "reschedule_request" | "resource_time_block" | "role" | "round" | "round_passenger" | "round_stop" | "service" | "service_price" | "setting" | "slot_availability_rule" | "slot_capacity_counter" | "slot_template" | "staff_user" | "sub_zone" | "subscription" | "subscription_event" | "subscription_occurrence" | "subscription_period" | "vehicle" | "visit" | "wallet" | "wallet_transaction" | "worker" | "worker_document" | "worker_leave" | "worker_shift" | "zone" | null;
+                subject_id?: string | null;
+                include_related?: boolean;
+                request_id?: string | null;
+                q?: string | null;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            created_at: string;
+                            created_at_local: string;
+                            actor: {
+                                /** @enum {string} */
+                                type: "staff" | "driver" | "customer" | "system";
+                                id: number | null;
+                                name: string | null;
+                                label: string;
+                                link: {
+                                    list: string;
+                                    path: string;
+                                    params: {
+                                        [key: string]: string | number;
+                                    };
+                                } | null;
+                                erased: boolean;
+                            };
+                            action: string;
+                            stored_action: string;
+                            action_label: string;
+                            group: string | null;
+                            group_label: string | null;
+                            /** @enum {string} */
+                            variant: "created" | "deleted" | "updated" | "event";
+                            subject: {
+                                type: string;
+                                type_label: string;
+                                id: string | null;
+                                label: string;
+                                reference: string | null;
+                                link: {
+                                    list: string;
+                                    path: string;
+                                    params: {
+                                        [key: string]: string | number;
+                                    };
+                                } | null;
+                                missing: boolean;
+                                erased: boolean;
+                            } | null;
+                            summary: {
+                                before: string | null;
+                                after: string | null;
+                            };
+                            reason: string | null;
+                            reason_erased: boolean;
+                            has_diff: boolean;
+                            request_id: string | null;
+                        }[];
+                        meta: {
+                            current_page: number;
+                            per_page: number;
+                            total: number;
+                            last_page: number;
+                            from: string | null;
+                            to: string | null;
+                            resolved: {
+                                /** @enum {string} */
+                                q_kind: "reference" | "text";
+                                subject: {
+                                    type: string;
+                                    id: string | null;
+                                    label: string;
+                                    link: {
+                                        list: string;
+                                        path: string;
+                                        params: {
+                                            [key: string]: string | number;
+                                        };
+                                    } | null;
+                                } | null;
+                            } | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `AUDIT_PERIOD_TOO_LONG`: from … to spans more than 366 days.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "AUDIT_PERIOD_TOO_LONG";
+                            message: string;
+                            details: {
+                                max_days: number;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.audit.audit-logs.filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            actions: {
+                                code: string;
+                                label: string;
+                                group: string | null;
+                                virtual: boolean;
+                            }[];
+                            groups: {
+                                key: string;
+                                label: string;
+                            }[];
+                            subject_types: {
+                                key: string;
+                                label: string;
+                            }[];
+                            staff: {
+                                id: number;
+                                name: string;
+                                status: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.audit.audit-logs.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: number;
+                            created_at: string;
+                            created_at_local: string;
+                            actor: {
+                                /** @enum {string} */
+                                type: "staff" | "driver" | "customer" | "system";
+                                id: number | null;
+                                name: string | null;
+                                label: string;
+                                link: {
+                                    list: string;
+                                    path: string;
+                                    params: {
+                                        [key: string]: string | number;
+                                    };
+                                } | null;
+                                erased: boolean;
+                            };
+                            action: string;
+                            stored_action: string;
+                            action_label: string;
+                            group: string | null;
+                            group_label: string | null;
+                            /** @enum {string} */
+                            variant: "created" | "deleted" | "updated" | "event";
+                            subject: {
+                                type: string;
+                                type_label: string;
+                                id: string | null;
+                                label: string;
+                                reference: string | null;
+                                link: {
+                                    list: string;
+                                    path: string;
+                                    params: {
+                                        [key: string]: string | number;
+                                    };
+                                } | null;
+                                missing: boolean;
+                                erased: boolean;
+                            } | null;
+                            summary: {
+                                before: string | null;
+                                after: string | null;
+                            };
+                            reason: string | null;
+                            reason_erased: boolean;
+                            has_diff: boolean;
+                            request_id: string | null;
+                            changes: {
+                                path: string;
+                                label: string;
+                                /** @enum {string} */
+                                kind: "added" | "removed" | "changed" | "unchanged";
+                                before: {
+                                    raw: unknown;
+                                    text: string | null;
+                                    /** @enum {string} */
+                                    format: "money" | "date" | "datetime" | "bool" | "enum" | "text" | "json" | "list" | "masked" | "erased" | "reference";
+                                    link?: {
+                                        list: string;
+                                        path: string;
+                                        params: {
+                                            [key: string]: string | number;
+                                        };
+                                    } | null;
+                                } | null;
+                                after: {
+                                    raw: unknown;
+                                    text: string | null;
+                                    /** @enum {string} */
+                                    format: "money" | "date" | "datetime" | "bool" | "enum" | "text" | "json" | "list" | "masked" | "erased" | "reference";
+                                    link?: {
+                                        list: string;
+                                        path: string;
+                                        params: {
+                                            [key: string]: string | number;
+                                        };
+                                    } | null;
+                                } | null;
+                                added?: (string | number | boolean | null)[];
+                                removed?: (string | number | boolean | null)[];
+                            }[];
+                            truncated: boolean;
+                            before_raw: {
+                                [key: string]: unknown;
+                            } | null;
+                            after_raw: {
+                                [key: string]: unknown;
+                            } | null;
+                            technical: {
+                                ip: string | null;
+                                user_agent: string | null;
+                                request_id: string | null;
+                                same_request_count: number | null;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.auth.logout": {
@@ -15448,6 +16301,9 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.auth.login": {
@@ -15474,8 +16330,93 @@ export interface operations {
                     };
                 };
             };
-            422: components["responses"]["ValidationException"];
+            /** @description `SESSION_UNAVAILABLE`: the request does not come from the admin web. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "SESSION_UNAVAILABLE";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AdminSessionExpired"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `INVALID_CREDENTIALS`
+             *
+             *     `TWO_FACTOR_REQUIRED`: the password is right and the account has two-factor on: send `code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_CREDENTIALS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.auth.logout": {
@@ -15494,6 +16435,10 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["AdminSessionExpired"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.auth.forgot": {
@@ -15516,14 +16461,16 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /** @constant */
-                            message: "إذا كان هناك حساب مرتبط بهذا البريد الإلكتروني، فقد أرسلنا إليه رابطًا لإعادة تعيين كلمة المرور.";
+                            message: string;
                         };
                     };
                 };
             };
+            401: components["responses"]["AdminSessionExpired"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.auth.reset": {
@@ -15546,14 +16493,46 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            /** @constant */
-                            message: "أُعيد تعيين كلمة المرور. يمكنك تسجيل الدخول الآن.";
+                            message: string;
                         };
                     };
                 };
             };
-            422: components["responses"]["ValidationException"];
+            401: components["responses"]["AdminSessionExpired"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `RESET_TOKEN_INVALID`: the link was used, replaced, has expired, or belongs to another address.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "RESET_TOKEN_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "driver.identity.auth.login": {
@@ -15577,13 +16556,81 @@ export interface operations {
                     "application/json": {
                         data: {
                             token: string;
-                            user: unknown[];
+                            user: components["schemas"]["App.Modules.Identity.Http.Resources.DriverResource"];
                         };
                     };
                 };
             };
-            422: components["responses"]["ValidationException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `INVALID_CREDENTIALS`
+             *
+             *     `TWO_FACTOR_REQUIRED`: the password is right and the account has two-factor on: send `code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_CREDENTIALS";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "driver.identity.me": {
@@ -15607,6 +16654,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "driver.identity.auth.logout": {
@@ -15626,6 +16677,10 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.scheduling.availability.index": {
@@ -15676,6 +16731,8 @@ export interface operations {
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.scheduling.availability.alternatives": {
@@ -15719,6 +16776,8 @@ export interface operations {
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.billing.refusals.index": {
@@ -15751,9 +16810,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.billing.refusals.retry": {
@@ -15784,10 +16846,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.blackout-dates.index": {
@@ -15826,9 +16890,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.blackout-dates.store": {
@@ -15855,9 +16922,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.blackout-dates.show": {
@@ -15883,9 +16953,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.blackout-dates.destroy": {
@@ -15910,10 +16983,13 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.blackout-dates.update": {
@@ -15943,10 +17019,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.history": {
@@ -15983,8 +17062,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.notes.index": {
@@ -16008,8 +17091,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.notes.store": {
@@ -16037,9 +17124,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.index": {
@@ -16089,9 +17180,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.store": {
@@ -16127,9 +17221,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
+            401: components["responses"]["AdminUnauthenticated"];
             /**
              * @description `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+             *
+             *     `TWO_FACTOR_SETUP_REQUIRED`: two-factor sign-in is required for this account and it has not set it up: its role is in Settings `auth.two_factor_required_roles`, or it holds, through any role or directly, a permission that needs two-factor (Rbac::TWO_FACTOR_PERMISSIONS, P6-X34). Only GET /admin/me, the two-factor setup and sign-out answer until it has.
              *
              *     `ACCOUNT_BLOCKED`: the customer, or the phone number of a customer deleted while blocked, is blocked.
              */
@@ -16142,6 +17238,13 @@ export interface operations {
                         error: {
                             /** @enum {string} */
                             code: "FORBIDDEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_SETUP_REQUIRED";
                             message: string;
                             details: Record<string, never>;
                         };
@@ -16211,6 +17314,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.store.preview": {
@@ -16286,9 +17392,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
+            401: components["responses"]["AdminUnauthenticated"];
             /**
              * @description `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+             *
+             *     `TWO_FACTOR_SETUP_REQUIRED`: two-factor sign-in is required for this account and it has not set it up: its role is in Settings `auth.two_factor_required_roles`, or it holds, through any role or directly, a permission that needs two-factor (Rbac::TWO_FACTOR_PERMISSIONS, P6-X34). Only GET /admin/me, the two-factor setup and sign-out answer until it has.
              *
              *     `ACCOUNT_BLOCKED`: the customer, or the phone number of a customer deleted while blocked, is blocked.
              */
@@ -16307,6 +17415,13 @@ export interface operations {
                     } | {
                         error: {
                             /** @enum {string} */
+                            code: "TWO_FACTOR_SETUP_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
                             code: "ACCOUNT_BLOCKED";
                             message: string;
                             details: Record<string, never>;
@@ -16316,6 +17431,8 @@ export interface operations {
             };
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.payment-link": {
@@ -16342,8 +17459,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.confirm": {
@@ -16368,8 +17489,9 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -16413,6 +17535,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.reject": {
@@ -16441,8 +17566,9 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -16499,6 +17625,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.propose-alternative.preview": {
@@ -16564,9 +17693,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.propose-alternative": {
@@ -16597,9 +17730,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.reschedule.preview": {
@@ -16645,9 +17782,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.reschedule": {
@@ -16678,8 +17819,9 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -16736,6 +17878,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.cancel.preview": {
@@ -16778,9 +17923,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.cancel": {
@@ -16814,9 +17963,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
+            401: components["responses"]["AdminUnauthenticated"];
             /**
              * @description `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+             *
+             *     `TWO_FACTOR_SETUP_REQUIRED`: two-factor sign-in is required for this account and it has not set it up: its role is in Settings `auth.two_factor_required_roles`, or it holds, through any role or directly, a permission that needs two-factor (Rbac::TWO_FACTOR_PERMISSIONS, P6-X34). Only GET /admin/me, the two-factor setup and sign-out answer until it has.
              *
              *     `REFUND_PERMISSION_REQUIRED`: a refund_fils other than the policy refund needs refunds.create.
              */
@@ -16835,6 +17986,13 @@ export interface operations {
                     } | {
                         error: {
                             /** @enum {string} */
+                            code: "TWO_FACTOR_SETUP_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
                             code: "REFUND_PERMISSION_REQUIRED";
                             message: string;
                             details: {
@@ -16846,6 +18004,7 @@ export interface operations {
                     };
                 };
             };
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -16902,6 +18061,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.cancel-review.decline": {
@@ -16930,9 +18092,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.cancel-review.resolve": {
@@ -16966,8 +18132,9 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -17024,6 +18191,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.booking.bookings.availability": {
@@ -17073,6 +18243,8 @@ export interface operations {
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.booking.bookings.cancel.preview": {
@@ -17113,7 +18285,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.booking.bookings.cancel": {
@@ -17163,6 +18338,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -17220,6 +18396,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.booking.bookings.reschedule.preview": {
@@ -17268,8 +18446,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.booking.bookings.reschedule": {
@@ -17301,6 +18482,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -17358,6 +18540,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.booking.bookings.alternatives.accept": {
@@ -17388,6 +18572,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -17445,6 +18630,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.booking.bookings.alternatives.decline": {
@@ -17471,6 +18658,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -17515,6 +18703,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.notification.bookings.index": {
@@ -17549,9 +18739,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.booking.bookings.photos.store": {
@@ -17586,8 +18780,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.booking.bookings.photos.destroy": {
@@ -17610,7 +18807,10 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.booking.bookings.index": {
@@ -17658,6 +18858,9 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.booking.bookings.store": {
@@ -17782,6 +18985,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.booking.bookings.show": {
@@ -17807,6 +19012,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.bookings.show": {
@@ -17831,8 +19040,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.capacity.show": {
@@ -17950,10 +19163,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.capacity.override": {
@@ -17983,10 +19199,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.preview": {
@@ -18100,9 +19319,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.compensations.index": {
@@ -18136,9 +19358,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.complaints.free-visit.availability": {
@@ -18184,8 +19409,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -18285,6 +19510,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.compensations.cancel": {
@@ -18312,8 +19540,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -18363,6 +19591,8 @@ export interface operations {
             };
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.compensations.approve": {
@@ -18391,9 +19621,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
+            401: components["responses"]["AdminUnauthenticated"];
             /**
              * @description `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+             *
+             *     `TWO_FACTOR_SETUP_REQUIRED`: two-factor sign-in is required for this account and it has not set it up: its role is in Settings `auth.two_factor_required_roles`, or it holds, through any role or directly, a permission that needs two-factor (Rbac::TWO_FACTOR_PERMISSIONS, P6-X34). Only GET /admin/me, the two-factor setup and sign-out answer until it has.
              *
              *     `REFUND_PERMISSION_REQUIRED`: approving a refund also takes refunds.create.
              */
@@ -18406,6 +19638,13 @@ export interface operations {
                         error: {
                             /** @enum {string} */
                             code: "FORBIDDEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_SETUP_REQUIRED";
                             message: string;
                             details: Record<string, never>;
                         };
@@ -18613,6 +19852,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.compensations.reject": {
@@ -18640,8 +19881,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -18739,6 +19980,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.quality.complaints.meta": {
@@ -18779,6 +20022,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.quality.complaints.index": {
@@ -18813,6 +20059,9 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.quality.complaints.store": {
@@ -18960,6 +20209,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.quality.complaints.show": {
@@ -19001,6 +20252,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.quality.complaints.messages.store": {
@@ -19155,6 +20409,8 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.quality.complaints.close": {
@@ -19221,6 +20477,8 @@ export interface operations {
             };
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.quality.support-requests.index": {
@@ -19255,6 +20513,9 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.quality.support-requests.store": {
@@ -19379,6 +20640,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.quality.support-requests.close": {
@@ -19445,6 +20708,8 @@ export interface operations {
             };
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.complaints.index": {
@@ -19496,9 +20761,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.complaints.store": {
@@ -19524,8 +20792,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /**
              * @description `ACCOUNT_CLOSING`: the account's deletion run has started.
              *
@@ -19660,6 +20928,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.complaints.show": {
@@ -19684,8 +20954,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -19702,6 +20972,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.complaints.update": {
@@ -19730,8 +21003,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -19900,6 +21173,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.assignees.index": {
@@ -19925,8 +21200,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.workers.index": {
@@ -19954,8 +21232,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.complaints.messages.store": {
@@ -19983,8 +21264,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -20104,6 +21385,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.complaints.resolve": {
@@ -20135,14 +21418,25 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            /** @description `FORBIDDEN`: the route's permission is missing, or a free visit without bookings.create_manual. */
+            401: components["responses"]["AdminUnauthenticated"];
+            /**
+             * @description `TWO_FACTOR_SETUP_REQUIRED`: two-factor sign-in is required for this account and it has not set it up: its role is in Settings `auth.two_factor_required_roles`, or it holds, through any role or directly, a permission that needs two-factor (Rbac::TWO_FACTOR_PERMISSIONS, P6-X34). Only GET /admin/me, the two-factor setup and sign-out answer until it has.
+             *
+             *     `FORBIDDEN`: the route's permission is missing, or a free visit without bookings.create_manual.
+             */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_SETUP_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
                         error: {
                             /** @enum {string} */
                             code: "FORBIDDEN";
@@ -20400,6 +21694,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.attachments.store": {
@@ -20434,8 +21730,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /**
              * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
              *
@@ -20503,6 +21799,8 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "public.identity.config": {
@@ -20586,6 +21884,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.consents.show": {
@@ -20641,6 +21942,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.consents.update": {
@@ -20702,6 +22006,8 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.consents.accept": {
@@ -20795,6 +22101,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "public.settings.pages.show": {
@@ -20842,6 +22150,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "public.settings.faq": {
@@ -20867,6 +22178,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.settings.pages.index": {
@@ -20890,9 +22204,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.settings.pages.store": {
@@ -20918,8 +22235,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /**
              * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
              *
@@ -20964,6 +22281,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.settings.pages.show": {
@@ -20988,8 +22308,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -21006,6 +22326,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.settings.pages.destroy": {
@@ -21026,8 +22349,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -21075,6 +22398,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.settings.pages.update": {
@@ -21103,8 +22429,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -21185,6 +22511,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.settings.pages.publish": {
@@ -21213,8 +22542,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -21293,6 +22622,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.coupons.index": {
@@ -21329,9 +22661,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.coupons.store": {
@@ -21358,9 +22693,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.coupons.show": {
@@ -21386,9 +22724,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.coupons.update": {
@@ -21418,10 +22759,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.billing.credit-notes.pdf": {
@@ -21450,7 +22794,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.billing.credit-notes.index": {
@@ -21490,9 +22837,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.billing.credit-notes.show": {
@@ -21517,8 +22867,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.billing.credit-notes.pdf": {
@@ -21546,9 +22900,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.billing.credit-notes.email": {
@@ -21577,8 +22934,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -21612,6 +22969,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.customers.lookup": {
@@ -21638,8 +22997,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /**
              * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
              *
@@ -21701,6 +23060,8 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.customers.notes.index": {
@@ -21734,8 +23095,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -21753,6 +23114,9 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.customers.notes.store": {
@@ -21781,8 +23145,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -21818,6 +23182,9 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.customers.index": {
@@ -21851,8 +23218,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /**
              * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
              *
@@ -21887,6 +23254,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.customers.show": {
@@ -21912,8 +23281,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -21930,6 +23299,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.customers.block": {
@@ -21959,8 +23331,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -22009,6 +23381,9 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.customers.unblock": {
@@ -22038,8 +23413,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -22088,6 +23463,9 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.customers.marketing-opt-out": {
@@ -22117,8 +23495,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -22165,6 +23543,9 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.reporting.dashboard.summary": {
@@ -22527,9 +23908,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.reporting.dashboard.alerts": {
@@ -22612,9 +23996,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.devices.store": {
@@ -22640,6 +24027,9 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.devices.destroy": {
@@ -22661,6 +24051,10 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.drivers.candidates": {
@@ -22687,8 +24081,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.drivers.options": {
@@ -22720,8 +24117,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.driver-reports.index": {
@@ -22756,9 +24156,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.driver-reports.update": {
@@ -22788,10 +24191,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "driver.fleet.reports.store": {
@@ -22878,6 +24284,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "driver.fleet.rounds.index": {
@@ -22938,6 +24346,8 @@ export interface operations {
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "driver.fleet.rounds.show": {
@@ -23055,6 +24465,8 @@ export interface operations {
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "driver.fleet.rounds.depart": {
@@ -23229,6 +24641,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "driver.fleet.rounds.undo": {
@@ -23403,6 +24817,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "driver.fleet.stops.navigation": {
@@ -23436,6 +24852,8 @@ export interface operations {
             403: components["responses"]["AuthorizationException"];
             404: components["responses"]["ModelNotFoundException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "driver.fleet.stops.arrive": {
@@ -23610,6 +25028,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "driver.fleet.stops.dropoff": {
@@ -23784,6 +25204,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "driver.fleet.stops.pickup": {
@@ -23958,6 +25380,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "driver.fleet.stops.undo": {
@@ -24132,6 +25556,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.drivers.index": {
@@ -24167,9 +25593,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.drivers.store": {
@@ -24196,9 +25625,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.drivers.show": {
@@ -24224,9 +25656,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.drivers.update": {
@@ -24256,10 +25691,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "public.identity.email.verify": {
@@ -24281,7 +25719,10 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.me.email-verification": {
@@ -24340,6 +25781,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.reporting.exports.index": {
@@ -24396,9 +25839,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.reporting.exports.store": {
@@ -24455,14 +25901,25 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            /** @description `FORBIDDEN`: the route's permission is missing, or the report's own read permission. */
+            401: components["responses"]["AdminUnauthenticated"];
+            /**
+             * @description `TWO_FACTOR_SETUP_REQUIRED`: two-factor sign-in is required for this account and it has not set it up: its role is in Settings `auth.two_factor_required_roles`, or it holds, through any role or directly, a permission that needs two-factor (Rbac::TWO_FACTOR_PERMISSIONS, P6-X34). Only GET /admin/me, the two-factor setup and sign-out answer until it has.
+             *
+             *     `FORBIDDEN`: the route's permission is missing, or the report's own read permission.
+             */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_SETUP_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
                         error: {
                             /** @enum {string} */
                             code: "FORBIDDEN";
@@ -24482,6 +25939,8 @@ export interface operations {
              *     `EXPORT_TOO_LARGE`: more rows than the format allows (an XLSX hints that the CSV fits).
              *
              *     `EXPORT_PERIOD_TOO_LONG`
+             *
+             *     `AUDIT_PERIOD_TOO_LONG`: audit_logs only: a text q with no record or request chosen covers at most max_days days.
              */
             422: {
                 headers: {
@@ -24540,10 +25999,21 @@ export interface operations {
                                 max_days: number;
                             };
                         };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "AUDIT_PERIOD_TOO_LONG";
+                            message: string;
+                            details: {
+                                max_days: number;
+                            };
+                        };
                     };
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.reporting.exports.show": {
@@ -24593,14 +26063,25 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            /** @description `FORBIDDEN`: the requester may no longer read the report. */
+            401: components["responses"]["AdminUnauthenticated"];
+            /**
+             * @description `TWO_FACTOR_SETUP_REQUIRED`: two-factor sign-in is required for this account and it has not set it up: its role is in Settings `auth.two_factor_required_roles`, or it holds, through any role or directly, a permission that needs two-factor (Rbac::TWO_FACTOR_PERMISSIONS, P6-X34). Only GET /admin/me, the two-factor setup and sign-out answer until it has.
+             *
+             *     `FORBIDDEN`: the requester may no longer read the report.
+             */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_SETUP_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
                         error: {
                             /** @enum {string} */
                             code: "FORBIDDEN";
@@ -24626,6 +26107,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.reporting.exports.url": {
@@ -24653,14 +26137,25 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            /** @description `FORBIDDEN`: the requester may no longer read the report. */
+            401: components["responses"]["AdminUnauthenticated"];
+            /**
+             * @description `TWO_FACTOR_SETUP_REQUIRED`: two-factor sign-in is required for this account and it has not set it up: its role is in Settings `auth.two_factor_required_roles`, or it holds, through any role or directly, a permission that needs two-factor (Rbac::TWO_FACTOR_PERMISSIONS, P6-X34). Only GET /admin/me, the two-factor setup and sign-out answer until it has.
+             *
+             *     `FORBIDDEN`: the requester may no longer read the report.
+             */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_SETUP_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
                         error: {
                             /** @enum {string} */
                             code: "FORBIDDEN";
@@ -24720,6 +26215,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "public.payment.fake-checkout.show": {
@@ -24741,7 +26239,10 @@ export interface operations {
                     "application/json": Record<string, never>;
                 };
             };
+            404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "public.payment.fake-checkout.submit": {
@@ -24774,8 +26275,11 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.settings.faq.index": {
@@ -24797,8 +26301,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.settings.faq.store": {
@@ -24824,8 +26331,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /**
              * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
              *
@@ -24871,6 +26378,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.settings.faq.order": {
@@ -24896,8 +26406,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /**
              * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
              *
@@ -24932,6 +26442,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.settings.faq.destroy": {
@@ -24952,8 +26465,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -24988,6 +26501,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.settings.faq.update": {
@@ -25016,8 +26532,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -25086,6 +26602,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.reporting.finance.summary": {
@@ -25190,9 +26709,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "public.health": {
@@ -25204,12 +26726,52 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Every check passed: the database and Redis answer and requests are served. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": string;
+                    "application/json": {
+                        data: {
+                            /** @enum {string} */
+                            status: "ok" | "degraded";
+                            service: string;
+                            version: string;
+                            environment: string;
+                            time: string;
+                            checks: {
+                                database: boolean;
+                                redis: boolean;
+                                config: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            /** @description A check failed (`status` "degraded"): the database or Redis is unreachable, or `checks.config` is false (a serving preflight check fails in production, or APP_ENV is unknown; every other route is then refused). The body is the same as the 200, not the error envelope. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @enum {string} */
+                            status: "ok" | "degraded";
+                            service: string;
+                            version: string;
+                            environment: string;
+                            time: string;
+                            checks: {
+                                database: boolean;
+                                redis: boolean;
+                                config: boolean;
+                            };
+                        };
+                    };
                 };
             };
         };
@@ -25244,9 +26806,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentives.adjustments.store": {
@@ -25273,8 +26838,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -25343,6 +26908,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentives.adjustments.destroy": {
@@ -25364,8 +26932,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -25401,6 +26969,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentive-postings.index": {
@@ -25432,9 +27003,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentive-postings.show": {
@@ -25460,8 +27034,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -25478,6 +27052,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentive-postings.file": {
@@ -25506,8 +27083,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -25524,13 +27101,26 @@ export interface operations {
                     };
                 };
             };
-            /** @description `POSTING_FILE_UNAVAILABLE`: the file store did not sign a link: try again. */
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            /**
+             * @description `SERVICE_MISCONFIGURED`: the server's configuration fails a production check (ops:preflight), so every route is refused until it is fixed: try again later.
+             *
+             *     `POSTING_FILE_UNAVAILABLE`: the file store did not sign a link: try again.
+             */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "SERVICE_MISCONFIGURED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
                         error: {
                             /** @enum {string} */
                             code: "POSTING_FILE_UNAVAILABLE";
@@ -25604,9 +27194,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentives.proposals.show": {
@@ -25632,8 +27225,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -25650,6 +27243,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentives.compute": {
@@ -25679,8 +27275,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /**
              * @description `NO_ACTIVE_RULE`
              *
@@ -25759,6 +27355,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentives.approve": {
@@ -25787,8 +27386,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /**
              * @description `INVALID_STATE`
              *
@@ -25871,6 +27470,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentives.reject": {
@@ -25898,8 +27500,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `INVALID_STATE` */
             409: {
                 headers: {
@@ -25919,6 +27521,9 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentives.post": {
@@ -25945,8 +27550,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /**
              * @description `STALE_VERSION`
              *
@@ -26077,13 +27682,26 @@ export interface operations {
                     };
                 };
             };
-            /** @description `POSTING_BUSY`: another posting of the month is being written: try again in a moment. */
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            /**
+             * @description `SERVICE_MISCONFIGURED`: the server's configuration fails a production check (ops:preflight), so every route is refused until it is fixed: try again later.
+             *
+             *     `POSTING_BUSY`: another posting of the month is being written: try again in a moment.
+             */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "SERVICE_MISCONFIGURED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
                         error: {
                             /** @enum {string} */
                             code: "POSTING_BUSY";
@@ -26120,8 +27738,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -26170,6 +27788,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentives.proposals.approve": {
@@ -26199,8 +27820,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -26305,6 +27926,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentives.proposals.reject": {
@@ -26334,8 +27958,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -26385,6 +28009,9 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentives.proposals.reopen": {
@@ -26414,8 +28041,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -26465,6 +28092,9 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentives.proposals.post": {
@@ -26494,8 +28124,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -26643,13 +28273,26 @@ export interface operations {
                     };
                 };
             };
-            /** @description `POSTING_BUSY`: another posting of the month is being written: try again in a moment. */
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            /**
+             * @description `SERVICE_MISCONFIGURED`: the server's configuration fails a production check (ops:preflight), so every route is refused until it is fixed: try again later.
+             *
+             *     `POSTING_BUSY`: another posting of the month is being written: try again in a moment.
+             */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "SERVICE_MISCONFIGURED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
                         error: {
                             /** @enum {string} */
                             code: "POSTING_BUSY";
@@ -26682,8 +28325,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentive-rules.store": {
@@ -26710,8 +28356,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /**
              * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
              *
@@ -26747,6 +28393,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentive-rules.show": {
@@ -26772,8 +28421,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -26790,6 +28439,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentive-rules.destroy": {
@@ -26811,8 +28463,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -26860,6 +28512,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentive-rules.update": {
@@ -26889,8 +28544,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -26960,6 +28615,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentive-rules.activate": {
@@ -26985,8 +28643,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -27021,6 +28679,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentive-rules.deactivate": {
@@ -27046,8 +28707,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -27082,6 +28743,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.incentive-rules.preview": {
@@ -27125,8 +28789,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -27176,6 +28840,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.billing.invoices.index": {
@@ -27208,6 +28875,9 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.billing.invoices.show": {
@@ -27233,6 +28903,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.billing.invoices.pdf": {
@@ -27261,7 +28935,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.billing.invoices.email": {
@@ -27291,7 +28968,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.billing.invoices.index": {
@@ -27332,9 +29012,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.billing.invoices.show": {
@@ -27359,8 +29042,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.billing.invoices.pdf": {
@@ -27388,10 +29075,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.billing.invoices.email": {
@@ -27420,9 +29109,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.leaves.index": {
@@ -27461,10 +29153,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.leaves.store": {
@@ -27494,10 +29189,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.leaves.index": {
@@ -27533,9 +29231,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.leaves.show": {
@@ -27561,9 +29262,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.leaves.approve": {
@@ -27593,10 +29297,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.leaves.reject": {
@@ -27626,10 +29333,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.leaves.cancel": {
@@ -27659,10 +29369,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.live-out.plans": {
@@ -27703,6 +29416,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.live-out.preview": {
@@ -27955,6 +29671,8 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.live-out-days.preview": {
@@ -27983,9 +29701,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.live-out-days.update": {
@@ -28037,8 +29759,9 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -28095,6 +29818,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.live-out-plans.index": {
@@ -28131,9 +29857,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.live-out-plans.store": {
@@ -28160,9 +29889,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.live-out-plans.show": {
@@ -28188,9 +29920,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.live-out-plans.update": {
@@ -28220,10 +29955,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.me": {
@@ -28246,7 +29984,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AuthorizationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.notification.preferences.show": {
@@ -28281,6 +30023,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.notification.preferences.update": {
@@ -28321,6 +30066,8 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.notification.templates.index": {
@@ -28356,9 +30103,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.notification.templates.show": {
@@ -28383,9 +30133,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.notification.templates.update": {
@@ -28414,10 +30167,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.notification.templates.preview": {
@@ -28456,10 +30212,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.notification.notifications.index": {
@@ -28494,6 +30253,9 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.notification.notifications.read-all": {
@@ -28522,6 +30284,8 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.notification.notifications.read": {
@@ -28549,7 +30313,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "public.identity.otp.send": {
@@ -28581,6 +30348,9 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "public.identity.otp.verify": {
@@ -28720,6 +30490,8 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.packages.index": {
@@ -28756,9 +30528,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.packages.store": {
@@ -28785,9 +30560,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.packages.show": {
@@ -28813,9 +30591,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.packages.update": {
@@ -28845,10 +30626,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.payment.payment-methods.index": {
@@ -28871,6 +30655,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.payment.payment-methods.session": {
@@ -28902,6 +30689,8 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.payment.payment-methods.session.show": {
@@ -28927,7 +30716,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.payment.payment-methods.destroy": {
@@ -28952,7 +30744,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.payment.payment-methods.default": {
@@ -28979,6 +30774,8 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             404: components["responses"]["ModelNotFoundException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.payment.payments.show": {
@@ -29004,6 +30801,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.payment.payments.session": {
@@ -29032,6 +30833,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -29089,6 +30891,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.payment.payments.retry": {
@@ -29117,6 +30921,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -29174,6 +30979,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.payment.payments.pay-with-method": {
@@ -29263,6 +31070,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.payment.payments.pay-with-wallet": {
@@ -29457,6 +31266,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.payments.index": {
@@ -29498,9 +31309,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.payments.show": {
@@ -29526,8 +31340,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -29544,6 +31358,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.payments.refunds.store": {
@@ -29571,8 +31388,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -29688,6 +31505,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.payments.review.clear": {
@@ -29716,8 +31535,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -29774,6 +31593,8 @@ export interface operations {
             };
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.permissions.index": {
@@ -29795,12 +31616,17 @@ export interface operations {
                             name: string;
                             group: string;
                             label: string;
+                            reserved_for: string[];
+                            sensitive: boolean;
                         }[];
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.phone-change.request": {
@@ -29834,6 +31660,8 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.phone-change.confirm": {
@@ -29863,6 +31691,8 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.policies.index": {
@@ -29899,9 +31729,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.policies.store": {
@@ -29928,9 +31761,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.policies.show": {
@@ -29956,9 +31792,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.policies.update": {
@@ -29988,10 +31827,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.booking.preferred-workers.index": {
@@ -30036,6 +31878,8 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.privacy.requests": {
@@ -30058,6 +31902,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.privacy.export": {
@@ -30159,6 +32006,8 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.privacy.download": {
@@ -30237,6 +32086,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.privacy.delete.preview": {
@@ -30347,6 +32198,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.privacy.delete.otp": {
@@ -30416,6 +32269,8 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.privacy.delete": {
@@ -30987,6 +32842,7 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["ServerError"];
             /**
              * @description `PAYMENT_RESULT_UNKNOWN`: the provider's answer to a capture or void was lost: send the same request again (what was cancelled stays cancelled).
              *
@@ -31056,6 +32912,7 @@ export interface operations {
                     };
                 };
             };
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "public.identity.privacy-exports.show": {
@@ -31076,7 +32933,10 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "public.identity.privacy-exports.otp": {
@@ -31120,6 +32980,7 @@ export interface operations {
                     };
                 };
             };
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `EXPORT_NOT_READY` */
             409: {
                 headers: {
@@ -31196,6 +33057,8 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "public.identity.privacy-exports.download": {
@@ -31242,6 +33105,7 @@ export interface operations {
                     };
                 };
             };
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `EXPORT_NOT_READY` */
             409: {
                 headers: {
@@ -31361,6 +33225,8 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.customers.deletion-impact": {
@@ -31492,8 +33358,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -31510,6 +33376,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.customers.privacy-requests.otp": {
@@ -31545,8 +33414,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -31624,6 +33493,8 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.customers.privacy-requests.store": {
@@ -31652,8 +33523,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -31805,13 +33676,26 @@ export interface operations {
                     };
                 };
             };
-            /** @description `OTP_LOCKED` */
+            /**
+             * @description `RATE_LIMITED`: too many requests: try again after `details.retry_after_seconds` (also the Retry-After header).
+             *
+             *     `OTP_LOCKED`
+             */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "RATE_LIMITED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    } | {
                         error: {
                             /** @enum {string} */
                             code: "OTP_LOCKED";
@@ -31823,6 +33707,8 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.privacy-requests.index": {
@@ -31859,9 +33745,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.privacy-requests.show": {
@@ -31887,8 +33776,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -31905,6 +33794,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.privacy-requests.cancel": {
@@ -31934,8 +33826,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -31995,6 +33887,9 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.privacy-requests.retry": {
@@ -32020,8 +33915,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -32078,6 +33973,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.me.show": {
@@ -32101,6 +33999,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.me.update": {
@@ -32130,6 +34031,8 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.identity.me.locale": {
@@ -32158,6 +34061,9 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.catalog.quotes.store": {
@@ -32227,6 +34133,8 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.quality.ratings.show": {
@@ -32279,6 +34187,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.quality.ratings.store": {
@@ -32423,6 +34334,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.ratings.index": {
@@ -32465,9 +34378,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.ratings.show": {
@@ -32547,8 +34463,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -32565,6 +34481,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.ratings.exclude": {
@@ -32648,8 +34567,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -32686,6 +34605,8 @@ export interface operations {
             };
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.quality.ratings.include": {
@@ -32769,8 +34690,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -32807,6 +34728,8 @@ export interface operations {
             };
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.reconciliation.formats.index": {
@@ -32840,8 +34763,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.reconciliation.formats.template": {
@@ -32864,9 +34790,12 @@ export interface operations {
                     "text/csv; charset=UTF-8": string;
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.reconciliation.items.show": {
@@ -32891,8 +34820,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -32909,6 +34838,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.reconciliation.items.resolve": {
@@ -32937,9 +34869,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
+            401: components["responses"]["AdminUnauthenticated"];
             /**
              * @description `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+             *
+             *     `TWO_FACTOR_SETUP_REQUIRED`: two-factor sign-in is required for this account and it has not set it up: its role is in Settings `auth.two_factor_required_roles`, or it holds, through any role or directly, a permission that needs two-factor (Rbac::TWO_FACTOR_PERMISSIONS, P6-X34). Only GET /admin/me, the two-factor setup and sign-out answer until it has.
              *
              *     `REFUND_PERMISSION_REQUIRED`: a resolution that moves money also takes refunds.create.
              */
@@ -32952,6 +34886,13 @@ export interface operations {
                         error: {
                             /** @enum {string} */
                             code: "FORBIDDEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_SETUP_REQUIRED";
                             message: string;
                             details: Record<string, never>;
                         };
@@ -33180,6 +35121,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.reconciliation.items.reopen": {
@@ -33208,8 +35151,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -33279,6 +35222,8 @@ export interface operations {
             };
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.reconciliation.runs.index": {
@@ -33316,9 +35261,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.reconciliation.runs.store": {
@@ -33353,8 +35301,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             /**
              * @description `RECONCILIATION_RUN_EXISTS`: the date already has a completed run: send `replace` and a `reason` to replace it.
@@ -33466,6 +35414,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.reconciliation.runs.show": {
@@ -33490,8 +35440,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -33508,6 +35458,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.reconciliation.runs.items": {
@@ -33556,8 +35509,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -33575,6 +35528,9 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.reconciliation.runs.recheck": {
@@ -33600,8 +35556,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -33637,6 +35593,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.refund-reasons.index": {
@@ -33666,8 +35624,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.refunds.index": {
@@ -33709,9 +35670,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.refunds.review.clear": {
@@ -33739,8 +35703,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -33797,6 +35761,8 @@ export interface operations {
             };
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.refunds.outcome": {
@@ -33824,8 +35790,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -33956,6 +35922,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.refunds.reinstate": {
@@ -33983,8 +35951,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -34126,6 +36094,287 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.reporting.reports.definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            version: string;
+                            domains: {
+                                /** @enum {string} */
+                                domain: "sales" | "occupancy" | "customers" | "quality" | "punctuality" | "staff" | "transport" | "subscriptions";
+                                label: {
+                                    ar: string;
+                                    en: string;
+                                };
+                                readable: boolean;
+                                read_permissions: string[];
+                                filters: ("zone_id" | "service_id" | "channel" | "worker_id" | "driver_id")[];
+                                groups: string[];
+                                default_group: string;
+                                kpis: {
+                                    key: string;
+                                    label: {
+                                        ar: string;
+                                        en: string;
+                                    };
+                                    short: {
+                                        ar: string;
+                                        en: string;
+                                    };
+                                    full: {
+                                        ar: string;
+                                        en: string;
+                                    };
+                                    /** @enum {string} */
+                                    unit: "count" | "fils" | "percent" | "minutes" | "x100";
+                                    requires: string[] | null;
+                                    visible: boolean;
+                                    source: string | null;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            /**
+             * @description `TWO_FACTOR_SETUP_REQUIRED`: two-factor sign-in is required for this account and it has not set it up: its role is in Settings `auth.two_factor_required_roles`, or it holds, through any role or directly, a permission that needs two-factor (Rbac::TWO_FACTOR_PERMISSIONS, P6-X34). Only GET /admin/me, the two-factor setup and sign-out answer until it has.
+             *
+             *     `FORBIDDEN`: the caller holds no reports.view.* permission.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_SETUP_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "FORBIDDEN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.reporting.reports.show": {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                compare?: "previous_period" | "previous_year" | "none" | null;
+                bucket?: "day" | "week" | "month" | null;
+                zone_id?: number | null;
+                service_id?: number | null;
+                channel?: "app" | "web" | "phone" | "whatsapp" | "admin" | null;
+                worker_id?: number | null;
+                driver_id?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description The report domain. */
+                domain: "sales" | "occupancy" | "customers" | "quality" | "punctuality" | "staff" | "transport" | "subscriptions";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @enum {string} */
+                            domain: "sales" | "occupancy" | "customers" | "quality" | "punctuality" | "staff" | "transport" | "subscriptions";
+                            period: {
+                                from: string;
+                                to: string;
+                                days: number;
+                                timezone: string;
+                            };
+                            compare: {
+                                /** @enum {string} */
+                                mode: "previous_period" | "previous_year";
+                                from: string;
+                                to: string;
+                            } | null;
+                            filters: {
+                                zone_id: number | null;
+                                service_id: number | null;
+                                /** @enum {string|null} */
+                                channel: "app" | "web" | "phone" | "whatsapp" | "admin" | null;
+                                worker_id: number | null;
+                                driver_id: number | null;
+                            };
+                            kpis: {
+                                key: string;
+                                value: number | null;
+                                previous: number | null;
+                                change: number | null;
+                                /** @enum {string|null} */
+                                change_kind: "percent" | "points" | null;
+                                /** @enum {string} */
+                                unit: "count" | "fils" | "percent" | "minutes" | "x100";
+                                parts: {
+                                    numerator: number;
+                                    denominator: number;
+                                } | null;
+                                /** @enum {string|null} */
+                                null_reason: "forbidden" | "no_data" | "not_recorded" | "not_applicable" | null;
+                            }[];
+                            series: {
+                                /** @enum {string} */
+                                bucket: "day" | "week" | "month";
+                                keys: string[];
+                                points: {
+                                    start: string;
+                                    end: string;
+                                    values: {
+                                        [key: string]: number | null;
+                                    };
+                                }[];
+                            } | null;
+                            breakdowns: {
+                                [key: string]: {
+                                    group: string;
+                                    columns: {
+                                        key: string;
+                                        label: {
+                                            ar: string;
+                                            en: string;
+                                        };
+                                        /** @enum {string} */
+                                        unit: "count" | "fils" | "percent" | "minutes" | "x100";
+                                    }[];
+                                    rows: {
+                                        key: string | number;
+                                        label: {
+                                            ar: string;
+                                            en: string;
+                                        };
+                                        values: {
+                                            [key: string]: number | null;
+                                        };
+                                    }[];
+                                    total: {
+                                        values: {
+                                            [key: string]: number | null;
+                                        };
+                                    } | null;
+                                };
+                            };
+                            notes: {
+                                /** @enum {string} */
+                                code: "grace_minutes" | "incentive_periods" | "live_dates" | "approximate_dates" | "document_gap" | "unpriced_visits" | "transport_not_recorded" | "domain_pending";
+                                params: {
+                                    minutes?: number;
+                                    periods?: string[];
+                                    dates?: string[];
+                                    from?: string;
+                                    to?: string;
+                                    fils?: number;
+                                    visits?: number[];
+                                };
+                            }[];
+                        };
+                        meta: {
+                            generated_at: string;
+                            currency: string;
+                            definitions_version: string;
+                            aggregates?: {
+                                [key: string]: {
+                                    built_through: string | null;
+                                    approximate_dates?: string[];
+                                    last_check: {
+                                        date: string;
+                                        status: string;
+                                    } | null;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            /**
+             * @description `TWO_FACTOR_SETUP_REQUIRED`: two-factor sign-in is required for this account and it has not set it up: its role is in Settings `auth.two_factor_required_roles`, or it holds, through any role or directly, a permission that needs two-factor (Rbac::TWO_FACTOR_PERMISSIONS, P6-X34). Only GET /admin/me, the two-factor setup and sign-out answer until it has.
+             *
+             *     `FORBIDDEN`: the caller may not read the domain: `required_any` names its read permissions (no details when the caller holds no reports.view.* at all).
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_SETUP_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "FORBIDDEN";
+                            message: string;
+                            details: {
+                                required_any?: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description `NOT_FOUND`: the domain is not one of the eight. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.reschedule-requests.index": {
@@ -34155,8 +36404,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.reschedule-requests.approve": {
@@ -34184,8 +36436,9 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -34242,6 +36495,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.booking.reschedule-requests.reject": {
@@ -34269,9 +36525,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.roles.index": {
@@ -34294,8 +36554,261 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.identity.roles.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description `RoleResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["RoleResource"];
+                        meta: {
+                            two_factor_now_required: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `PERMISSION_RESERVED`: the request, or the role it copies, names a permission only other roles may hold.
+             *
+             *     `ROLES_LIMIT_REACHED`: there are as many custom roles as config identity.roles.max_custom allows.
+             *
+             *     `ROLE_NOT_FOUND`: `copy_from` names no role.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PERMISSION_RESERVED";
+                            message: string;
+                            details: {
+                                permissions: string[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ROLES_LIMIT_REACHED";
+                            message: string;
+                            details: {
+                                max: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ROLE_NOT_FOUND";
+                            message: string;
+                            details: {
+                                roles: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.identity.roles.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `ROLE_IN_USE`: people hold it, suspended ones included, or a setting names it.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ROLE_IN_USE";
+                            message: string;
+                            details: {
+                                users_count: number;
+                                settings: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description `ROLE_SEEDED`: one of the six built-in roles. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ROLE_SEEDED";
+                            message: string;
+                            details: {
+                                role: string;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.identity.roles.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UpdateRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description `RoleResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["RoleResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `ROLE_SEEDED`: one of the six built-in roles.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ROLE_SEEDED";
+                            message: string;
+                            details: {
+                                role: string;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.roles.permissions": {
@@ -34321,12 +36834,125 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["RoleResource"];
+                        meta: {
+                            two_factor_now_required: boolean;
+                        };
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
-            422: components["responses"]["ValidationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `ROLE_IMMUTABLE`: the system administrator or the driver role.
+             *
+             *     `PERMISSION_RESERVED`: the request names a permission only other roles may hold.
+             *
+             *     `INVALID_PASSWORD`: a permission that requires two-factor is added and `current_password` is missing or wrong.
+             *
+             *     `TWO_FACTOR_REQUIRED`: a permission that requires two-factor is added and the acting admin has two-factor on: send `two_factor_code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ROLE_IMMUTABLE";
+                            message: string;
+                            details: {
+                                role: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PERMISSION_RESERVED";
+                            message: string;
+                            details: {
+                                permissions: string[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_PASSWORD";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes from the acting admin. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.rounds.stops.reorder": {
@@ -34544,10 +37170,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.rounds.stops.store": {
@@ -34765,10 +37394,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.rounds.stops.destroy": {
@@ -34983,9 +37615,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.rounds.index": {
@@ -35208,9 +37843,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.rounds.store": {
@@ -35425,9 +38063,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.rounds.show": {
@@ -35641,9 +38282,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.rounds.update": {
@@ -35861,10 +38505,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.rounds.plan": {
@@ -36103,9 +38750,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.rounds.passengers": {
@@ -36323,10 +38973,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.rounds.publish": {
@@ -36540,9 +39193,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.rounds.cancel": {
@@ -36760,10 +39416,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.schedule.show": {
@@ -36980,9 +39639,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.schedule.validate-move": {
@@ -37020,10 +39682,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.schedule.move": {
@@ -37093,10 +39758,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "public.catalog.services.index": {
@@ -37120,6 +39788,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "public.catalog.services.show": {
@@ -37146,6 +39817,9 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFoundHttpException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.services.index": {
@@ -37182,9 +39856,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.services.store": {
@@ -37211,9 +39888,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.services.show": {
@@ -37239,9 +39919,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.services.update": {
@@ -37271,10 +39954,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.services.options": {
@@ -37305,8 +39991,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.service-prices.index": {
@@ -37343,9 +40032,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.service-prices.store": {
@@ -37372,9 +40064,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.service-prices.show": {
@@ -37400,9 +40095,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.service-prices.destroy": {
@@ -37427,10 +40125,13 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.catalog.service-prices.update": {
@@ -37460,10 +40161,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.settings.index": {
@@ -37501,8 +40205,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.settings.update": {
@@ -37538,8 +40245,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `UNKNOWN_SETTING` */
             404: {
                 headers: {
@@ -37607,7 +40314,7 @@ export interface operations {
             /**
              * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
              *
-             *     `INVALID_SETTING_VALUE`: the value is not of the key's type or range; for incentives.compute_day_of_month and rating.window_days (R-49) `min` / `max` name the days allowed now.
+             *     `INVALID_SETTING_VALUE`: the value is not of the key's type or range; `min` / `max` name the range of an integer key (for incentives.compute_day_of_month and rating.window_days, R-49, the days allowed now); `must_include` names the roles auth.two_factor_required_roles must keep (P6-X24).
              */
             422: {
                 headers: {
@@ -37635,11 +40342,15 @@ export interface operations {
                                 type: string;
                                 min?: number;
                                 max?: number;
+                                must_include?: string[];
                             };
                         };
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.skills.index": {
@@ -37662,8 +40373,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.skills.store": {
@@ -37690,9 +40404,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.skills.update": {
@@ -37722,10 +40439,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.slot-rules.index": {
@@ -37764,9 +40484,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.slot-rules.store": {
@@ -37793,9 +40516,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.slot-rules.show": {
@@ -37821,9 +40547,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.slot-rules.destroy": {
@@ -37848,10 +40577,13 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.slot-rules.update": {
@@ -37881,10 +40613,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.slot-templates.options": {
@@ -37918,8 +40653,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.slot-templates.index": {
@@ -37958,9 +40696,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.slot-templates.store": {
@@ -37987,9 +40728,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.slot-templates.show": {
@@ -38015,9 +40759,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.slot-templates.update": {
@@ -38047,17 +40794,21 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.staff-users.index": {
         parameters: {
             query?: {
                 role?: string | null;
-                status?: "active" | "suspended" | null;
+                status?: "active" | "suspended" | "locked" | "invited" | null;
+                two_factor?: "on" | "off" | "setup_required" | null;
                 search?: string | null;
                 page?: number | null;
                 per_page?: number | null;
@@ -38074,7 +40825,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: unknown[];
+                        data: components["schemas"]["StaffUserResource"][];
                         meta: {
                             current_page: number;
                             per_page: number;
@@ -38084,9 +40835,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.staff-users.store": {
@@ -38110,12 +40864,95 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["StaffUserResource"];
+                        meta: {
+                            two_factor_now_required: boolean;
+                        };
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
-            422: components["responses"]["ValidationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `ROLE_NOT_FOUND`: a role was deleted while the request was under way.
+             *
+             *     `INVALID_PASSWORD`: a role is system_admin or makes two-factor required, and `current_password` is missing or wrong.
+             *
+             *     `TWO_FACTOR_REQUIRED`: as above, and the acting admin has two-factor on: send `two_factor_code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ROLE_NOT_FOUND";
+                            message: string;
+                            details: {
+                                roles: string[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_PASSWORD";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes from the acting admin. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.staff-users.show": {
@@ -38141,9 +40978,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.staff-users.update": {
@@ -38173,10 +41013,97 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `INVALID_PASSWORD`: `email` changes and `current_password` is missing or wrong.
+             *
+             *     `TWO_FACTOR_REQUIRED`: `email` changes and the acting admin has two-factor on: send `two_factor_code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_PASSWORD";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes from the acting admin. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.staff-users.suspend": {
@@ -38206,10 +41133,70 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `CANNOT_SUSPEND_SELF`
+             *
+             *     `LAST_SYSTEM_ADMIN`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CANNOT_SUSPEND_SELF";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "LAST_SYSTEM_ADMIN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.staff-users.activate": {
@@ -38239,10 +41226,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.staff-users.roles": {
@@ -38272,10 +41262,661 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
-            422: components["responses"]["ValidationException"];
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `CANNOT_REMOVE_OWN_ADMIN`
+             *
+             *     `LAST_SYSTEM_ADMIN`
+             *
+             *     `ROLE_NOT_FOUND`: a role was deleted while the request was under way.
+             *
+             *     `INVALID_PASSWORD`: a role that requires two-factor (`system_admin` among them) is added and `current_password` is missing or wrong.
+             *
+             *     `TWO_FACTOR_REQUIRED`: a role that requires two-factor (`system_admin` among them) is added and the acting admin has two-factor on: send `two_factor_code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CANNOT_REMOVE_OWN_ADMIN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "LAST_SYSTEM_ADMIN";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "ROLE_NOT_FOUND";
+                            message: string;
+                            details: {
+                                roles: string[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_PASSWORD";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes from the acting admin. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.identity.staff-users.permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The staff user ID */
+                staffUser: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncStaffUserPermissionsRequest"];
+            };
+        };
+        responses: {
+            /** @description `StaffUserResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["StaffUserResource"];
+                        meta: {
+                            two_factor_now_required: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description `STALE_VERSION` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `PERMISSION_RESERVED`: the request names a permission only some roles may hold.
+             *
+             *     `CANNOT_TARGET_SELF`
+             *
+             *     `INVALID_PASSWORD`: a permission that requires two-factor is added and `current_password` is missing or wrong.
+             *
+             *     `TWO_FACTOR_REQUIRED`: a permission that requires two-factor is added and the acting admin has two-factor on: send `two_factor_code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "PERMISSION_RESERVED";
+                            message: string;
+                            details: {
+                                permissions: string[];
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CANNOT_TARGET_SELF";
+                            message: string;
+                            details: {
+                                action: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_PASSWORD";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes from the acting admin. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.identity.staff-users.invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The staff user ID */
+                staffUser: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `StaffUserResource` */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["StaffUserResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["ModelNotFoundException"];
+            /**
+             * @description `INVITATION_NOT_PENDING`: the person has chosen a password already.
+             *
+             *     `STAFF_USER_SUSPENDED`
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVITATION_NOT_PENDING";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "STAFF_USER_SUSPENDED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.identity.staff-users.password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The staff user ID */
+                staffUser: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffSecurityActionRequest"];
+            };
+        };
+        responses: {
+            /** @description `StaffUserResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["StaffUserResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["ModelNotFoundException"];
+            /**
+             * @description `INVITATION_PENDING`: there is no password to reset yet: send the invitation again.
+             *
+             *     `STAFF_USER_SUSPENDED`
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVITATION_PENDING";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "STAFF_USER_SUSPENDED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `CANNOT_TARGET_SELF`
+             *
+             *     `INVALID_PASSWORD`: `current_password` is missing or wrong.
+             *
+             *     `TWO_FACTOR_REQUIRED`: the acting admin has two-factor on: send `two_factor_code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CANNOT_TARGET_SELF";
+                            message: string;
+                            details: {
+                                action: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_PASSWORD";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes from the acting admin. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.identity.staff-users.two-factor-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The staff user ID */
+                staffUser: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffSecurityActionRequest"];
+            };
+        };
+        responses: {
+            /** @description `StaffUserResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["StaffUserResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["ModelNotFoundException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `TWO_FACTOR_NOT_ENABLED`
+             *
+             *     `CANNOT_TARGET_SELF`
+             *
+             *     `INVALID_PASSWORD`: `current_password` is missing or wrong.
+             *
+             *     `TWO_FACTOR_REQUIRED`: the acting admin has two-factor on: send `two_factor_code`.
+             *
+             *     `TWO_FACTOR_INVALID`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_NOT_ENABLED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CANNOT_TARGET_SELF";
+                            message: string;
+                            details: {
+                                action: string;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "INVALID_PASSWORD";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "TWO_FACTOR_INVALID";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description `ACCOUNT_LOCKED`: too many wrong passwords or codes from the acting admin. */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "ACCOUNT_LOCKED";
+                            message: string;
+                            details: {
+                                retry_after_seconds: number;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.identity.staff-users.sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The staff user ID */
+                staffUser: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StaffUserStatusRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            tokens_revoked: number;
+                            sessions_revoked: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["ModelNotFoundException"];
+            /**
+             * @description `VALIDATION_FAILED`: a field failed validation: `details.fields` maps each field to its messages.
+             *
+             *     `CANNOT_TARGET_SELF`
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "VALIDATION_FAILED";
+                            message: string;
+                            details: {
+                                fields: {
+                                    [key: string]: string[];
+                                };
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "CANNOT_TARGET_SELF";
+                            message: string;
+                            details: {
+                                action: string;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.sub-zones.store": {
@@ -38305,10 +41946,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.sub-zones.update": {
@@ -38338,10 +41982,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.visits.availability": {
@@ -38390,8 +42037,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.visits.skip.preview": {
@@ -38417,7 +42067,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.visits.reschedule.preview": {
@@ -38447,8 +42100,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.freeze.preview": {
@@ -38477,8 +42133,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.visits.skip": {
@@ -38508,6 +42167,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -38565,6 +42225,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.visits.reschedule": {
@@ -38600,6 +42262,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -38657,6 +42320,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.freeze": {
@@ -38685,6 +42350,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -38742,6 +42408,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.unfreeze": {
@@ -38773,6 +42441,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -38817,6 +42486,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.calendar": {
@@ -38873,9 +42544,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.worker-candidates": {
@@ -38920,9 +42595,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.visits.preview": {
@@ -38953,9 +42632,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.skip.preview": {
@@ -38983,9 +42666,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.freeze.preview": {
@@ -39013,9 +42700,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.visits.update": {
@@ -39053,8 +42744,9 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -39111,6 +42803,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.visits.reschedule-request": {
@@ -39139,8 +42834,9 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -39197,6 +42893,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.skip": {
@@ -39224,8 +42923,9 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -39282,6 +42982,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.skip.undo": {
@@ -39309,8 +43012,9 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -39367,6 +43071,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.freeze": {
@@ -39394,8 +43101,9 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -39452,6 +43160,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.unfreeze": {
@@ -39482,8 +43193,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.assign-primary": {
@@ -39517,9 +43232,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.assign-backup": {
@@ -39553,9 +43272,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.index": {
@@ -39591,6 +43314,9 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.store": {
@@ -39681,6 +43407,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.show": {
@@ -39706,6 +43434,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.visits": {
@@ -39743,7 +43475,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.preview": {
@@ -39996,6 +43732,8 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.cancel.preview": {
@@ -40024,8 +43762,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.auto-renew": {
@@ -40059,6 +43800,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -40116,6 +43858,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.payment-method": {
@@ -40144,6 +43888,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -40201,6 +43946,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.renewal.retry": {
@@ -40233,6 +43980,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -40290,6 +44038,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.subscription.subscriptions.cancel": {
@@ -40324,6 +44074,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -40381,6 +44132,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.index": {
@@ -40426,9 +44179,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.show": {
@@ -40453,8 +44209,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.visits": {
@@ -40491,9 +44251,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.events": {
@@ -40526,9 +44290,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.confirm.preview": {
@@ -40582,9 +44350,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.renew.preview": {
@@ -40616,8 +44388,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.cancel.preview": {
@@ -40645,9 +44421,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.confirm": {
@@ -40676,8 +44456,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
@@ -40735,6 +44515,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.reject": {
@@ -40763,8 +44546,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
@@ -40822,6 +44605,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.auto-renew": {
@@ -40850,9 +44636,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.renew": {
@@ -40884,9 +44674,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
+            401: components["responses"]["AdminUnauthenticated"];
             /**
              * @description `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+             *
+             *     `TWO_FACTOR_SETUP_REQUIRED`: two-factor sign-in is required for this account and it has not set it up: its role is in Settings `auth.two_factor_required_roles`, or it holds, through any role or directly, a permission that needs two-factor (Rbac::TWO_FACTOR_PERMISSIONS, P6-X34). Only GET /admin/me, the two-factor setup and sign-out answer until it has.
              *
              *     `ACCOUNT_BLOCKED`: the customer is blocked.
              */
@@ -40905,6 +44697,13 @@ export interface operations {
                     } | {
                         error: {
                             /** @enum {string} */
+                            code: "TWO_FACTOR_SETUP_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
                             code: "ACCOUNT_BLOCKED";
                             message: string;
                             details: Record<string, never>;
@@ -40912,6 +44711,7 @@ export interface operations {
                     };
                 };
             };
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -40968,6 +44768,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.cancel": {
@@ -41001,9 +44804,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
+            401: components["responses"]["AdminUnauthenticated"];
             /**
              * @description `FORBIDDEN`: the account lacks the permission the route needs; checked before any record is looked up (P1-15).
+             *
+             *     `TWO_FACTOR_SETUP_REQUIRED`: two-factor sign-in is required for this account and it has not set it up: its role is in Settings `auth.two_factor_required_roles`, or it holds, through any role or directly, a permission that needs two-factor (Rbac::TWO_FACTOR_PERMISSIONS, P6-X34). Only GET /admin/me, the two-factor setup and sign-out answer until it has.
              *
              *     `REFUND_PERMISSION_REQUIRED`: a custom refund_fils needs refunds.create.
              */
@@ -41022,6 +44827,13 @@ export interface operations {
                     } | {
                         error: {
                             /** @enum {string} */
+                            code: "TWO_FACTOR_SETUP_REQUIRED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
                             code: "REFUND_PERMISSION_REQUIRED";
                             message: string;
                             details: Record<string, never>;
@@ -41029,6 +44841,7 @@ export interface operations {
                     };
                 };
             };
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -41085,6 +44898,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.cancel-review.decline": {
@@ -41113,9 +44929,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.subscription.subscriptions.cancel-review.resolve": {
@@ -41148,8 +44968,9 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            404: components["responses"]["NotFoundHttpException"];
             /** @description `IDEMPOTENCY_IN_PROGRESS`: the first request with this key is still running: retry it with the same key in a moment. */
             409: {
                 headers: {
@@ -41206,6 +45027,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.two-factor.start": {
@@ -41234,9 +45058,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.two-factor.disable": {
@@ -41262,9 +45089,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.identity.two-factor.confirm": {
@@ -41291,9 +45121,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.vehicles.options": {
@@ -41335,8 +45168,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.vehicles.index": {
@@ -41372,9 +45208,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.vehicles.store": {
@@ -41401,9 +45240,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.vehicles.show": {
@@ -41429,9 +45271,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.fleet.vehicles.update": {
@@ -41461,10 +45306,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.visits.candidates": {
@@ -41588,9 +45436,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.visits.assign": {
@@ -41663,10 +45514,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.visits.unassign": {
@@ -41739,10 +45593,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.visits.replace": {
@@ -41815,10 +45672,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.visits.status": {
@@ -41891,10 +45751,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.scheduling.waitlist.index": {
@@ -41918,6 +45781,8 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.scheduling.waitlist.store": {
@@ -42087,6 +45952,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.scheduling.waitlist.show": {
@@ -42129,6 +45996,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.scheduling.waitlist.destroy": {
@@ -42189,6 +46058,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.waitlist.index": {
@@ -42235,9 +46106,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.scheduling.waitlist.notify": {
@@ -42265,8 +46139,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -42426,6 +46300,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "customer.payment.wallet.show": {
@@ -42482,6 +46358,9 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.customers.wallet.show": {
@@ -42557,8 +46436,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -42576,6 +46455,9 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.payment.customers.wallet.transactions.store": {
@@ -42640,8 +46522,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -42758,6 +46640,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "webhooks.payments": {
@@ -42786,6 +46670,8 @@ export interface operations {
             };
             404: components["responses"]["NotFoundHttpException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.documents.index": {
@@ -42812,8 +46698,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -42831,6 +46717,9 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.documents.store": {
@@ -42860,8 +46749,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -42912,6 +46801,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.documents.show": {
@@ -42937,8 +46828,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -42955,6 +46846,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.documents.destroy": {
@@ -42976,8 +46870,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -43012,6 +46906,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.documents.update": {
@@ -43041,162 +46938,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
-            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "NOT_FOUND";
-                            message: string;
-                            details: Record<string, never>;
-                        };
-                    };
-                };
-            };
-            /**
-             * @description `STALE_VERSION`
-             *
-             *     `DOCUMENT_ARCHIVED`
-             */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "STALE_VERSION";
-                            message: string;
-                            details: {
-                                current_version: number;
-                            };
-                        };
-                    } | {
-                        error: {
-                            /** @enum {string} */
-                            code: "DOCUMENT_ARCHIVED";
-                            message: string;
-                            details: {
-                                document_id: number;
-                            };
-                        };
-                    };
-                };
-            };
-            422: components["responses"]["ValidationException"];
-        };
-    };
-    "admin.workforce.documents.file": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The document ID */
-                document: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: {
-                            url: string;
-                            expires_at: string;
-                            file_name: string;
-                        };
-                    };
-                };
-            };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
-            /**
-             * @description `NOT_FOUND`: no such record, or not one this account may see.
-             *
-             *     `DOCUMENT_FILE_MISSING`
-             */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "NOT_FOUND";
-                            message: string;
-                            details: Record<string, never>;
-                        };
-                    } | {
-                        error: {
-                            /** @enum {string} */
-                            code: "DOCUMENT_FILE_MISSING";
-                            message: string;
-                            details: {
-                                document_id: number;
-                            };
-                        };
-                    };
-                };
-            };
-            /** @description `DOCUMENT_URL_UNAVAILABLE`: the file store did not sign a link: try again. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        error: {
-                            /** @enum {string} */
-                            code: "DOCUMENT_URL_UNAVAILABLE";
-                            message: string;
-                            details: Record<string, never>;
-                        };
-                    };
-                };
-            };
-        };
-    };
-    "admin.workforce.documents.file.replace": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The document ID */
-                document: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["ReplaceWorkerDocumentFileRequest"];
-            };
-        };
-        responses: {
-            /** @description `WorkerDocumentResource` */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["WorkerDocumentResource"];
-                    };
-                };
-            };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -43246,6 +46989,178 @@ export interface operations {
             };
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
+        };
+    };
+    "admin.workforce.documents.file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The document ID */
+                document: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            url: string;
+                            expires_at: string;
+                            file_name: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            /**
+             * @description `NOT_FOUND`: no such record, or not one this account may see.
+             *
+             *     `DOCUMENT_FILE_MISSING`
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "DOCUMENT_FILE_MISSING";
+                            message: string;
+                            details: {
+                                document_id: number;
+                            };
+                        };
+                    };
+                };
+            };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            /**
+             * @description `SERVICE_MISCONFIGURED`: the server's configuration fails a production check (ops:preflight), so every route is refused until it is fixed: try again later.
+             *
+             *     `DOCUMENT_URL_UNAVAILABLE`: the file store did not sign a link: try again.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "SERVICE_MISCONFIGURED";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "DOCUMENT_URL_UNAVAILABLE";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    "admin.workforce.documents.file.replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The document ID */
+                document: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ReplaceWorkerDocumentFileRequest"];
+            };
+        };
+        responses: {
+            /** @description `WorkerDocumentResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["WorkerDocumentResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            /** @description `NOT_FOUND`: no such record, or not one this account may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "NOT_FOUND";
+                            message: string;
+                            details: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description `STALE_VERSION`
+             *
+             *     `DOCUMENT_ARCHIVED`
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            /** @enum {string} */
+                            code: "STALE_VERSION";
+                            message: string;
+                            details: {
+                                current_version: number;
+                            };
+                        };
+                    } | {
+                        error: {
+                            /** @enum {string} */
+                            code: "DOCUMENT_ARCHIVED";
+                            message: string;
+                            details: {
+                                document_id: number;
+                            };
+                        };
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.photo.store": {
@@ -43275,8 +47190,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -43343,6 +47258,8 @@ export interface operations {
                 };
             };
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.photo.destroy": {
@@ -43368,8 +47285,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -43417,6 +47334,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.stats": {
@@ -43510,8 +47430,8 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             /** @description `NOT_FOUND`: no such record, or not one this account may see. */
             404: {
                 headers: {
@@ -43561,6 +47481,9 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.index": {
@@ -43597,9 +47520,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.store": {
@@ -43626,9 +47552,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.show": {
@@ -43654,9 +47583,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.update": {
@@ -43686,10 +47618,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.shifts": {
@@ -43719,10 +47654,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.services": {
@@ -43752,10 +47690,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.workforce.workers.skills": {
@@ -43785,10 +47726,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "public.zones.check": {
@@ -43822,6 +47766,8 @@ export interface operations {
             };
             422: components["responses"]["ValidationException"];
             429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.zones.options": {
@@ -43851,8 +47797,11 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.zones.index": {
@@ -43904,9 +47853,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.zones.store": {
@@ -43933,9 +47885,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.zones.show": {
@@ -43961,9 +47916,12 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.zones.update": {
@@ -43993,10 +47951,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
     "admin.zones.deactivate": {
@@ -44026,10 +47987,13 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
+            401: components["responses"]["AdminUnauthenticated"];
+            403: components["responses"]["AdminForbidden"];
             404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
+            429: components["responses"]["ThrottleRequestsException"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceMisconfigured"];
         };
     };
 }

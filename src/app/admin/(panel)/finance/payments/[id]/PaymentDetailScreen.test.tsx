@@ -113,6 +113,17 @@ beforeEach(() => {
 const open = (permissions: readonly string[] = ["payments.view", "refunds.create", "reconciliation.run"], locale: "en" | "ar" = "en") =>
   renderWithProviders(<PaymentDetailScreen id="9" />, { permissions, locale });
 
+describe("A13 activity link (P6-A43)", () => {
+  it("opens the payment's change history for audit.view only", async () => {
+    const { unmount } = open(["payments.view", "audit.view"]);
+    expect(await screen.findByRole("link", { name: "Change history" })).toHaveAttribute("href", "/admin/audit?subject_type=payment&subject_id=9");
+    unmount();
+    open(["payments.view"]);
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("link", { name: "Change history" })).toBeNull();
+  });
+});
+
 describe("A09 payment page: review flag", () => {
   it("links the payer to her A07 profile for customers.view", async () => {
     api.fetchPayment.mockResolvedValue(payment({ customer: { id: 2, ulid: "01JC0000000000000000000002", name: "Omar Khalid", phone: "+971500000002" } }));

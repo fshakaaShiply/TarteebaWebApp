@@ -1,5 +1,6 @@
 "use client";
 
+import { AuditTrailLink } from "@/components/admin/AuditTrailLink";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, RefreshCw } from "lucide-react";
 import Link from "next/link";
@@ -103,7 +104,10 @@ function BookingDetailContent({ id }: { id: string }) {
           <ErrorState error={booking.error} onRetry={() => void booking.refetch()} />
         </Card>
       ) : (
-        <BookingView booking={booking.data} onStale={() => setStale(true)} />
+        // The data region: PF7 times the screen until its first answer has rendered here (performance §3.11).
+        <div data-ready="true" className="flex min-w-0 flex-col gap-5">
+          <BookingView booking={booking.data} onStale={() => setStale(true)} />
+        </div>
       )}
       <StaleDialog
         open={stale}
@@ -142,6 +146,7 @@ function BookingView({ booking, onStale }: { booking: BookingDetail; onStale: ()
               paymentLabel={booking.payment_status_label}
               series={booking.subscription}
             />
+            <AuditTrailLink subjectType="booking" subjectId={booking.id} name={booking.reference} />
             <p className="text-sm text-ink-600">
               {text.name(booking.service.name)} · {text.dateShort(booking.service_date)} · <SlotLabel name={booking.slot.name} start={booking.slot.start} end={booking.slot.end} /> ·{" "}
               {text.name(booking.zone.name)}

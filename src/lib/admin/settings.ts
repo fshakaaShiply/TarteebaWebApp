@@ -145,9 +145,13 @@ export type BilingualDraft = { ar: string; en: string };
  * Modes the API code understands for some string settings (from SettingsDefaults descriptions). A value outside the
  * list is still offered so nothing set elsewhere is lost.
  */
+/** Settings the screen shows but never edits (their value is fixed by a ruling), with the message key of the note. */
+export const FIXED_SETTINGS = { "digits.style": "digitsStyle" } as const;
+
 export const SETTING_OPTIONS: Readonly<Record<string, { messageKey: string; values: readonly string[] }>> = {
   "locale.default": { messageKey: "locale", values: ["ar", "en"] },
-  "digits.style": { messageKey: "digits", values: ["latin", "arabic"] },
+  // Latin only (P6-U02, D-13): the API refuses "arabic", so the screen offers nothing else.
+  "digits.style": { messageKey: "digits", values: ["latin"] },
   "live_out.block_scope": { messageKey: "blockScope", values: ["whole_day", "window"] },
   "payments.mode": { messageKey: "paymentsMode", values: ["authorize_capture", "sale_then_refund"] },
   // Phase 4 (design section 8.3)

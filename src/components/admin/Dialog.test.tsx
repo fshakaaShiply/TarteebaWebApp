@@ -1,5 +1,6 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/test/render";
 import { Dialog } from "./Dialog";
@@ -42,5 +43,50 @@ describe("Dialog outside clicks", () => {
     expect(screen.getByRole("dialog", { name: "Refund" })).toBeInTheDocument();
     await userEvent.setup().keyboard("{Escape}");
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+describe("Dialog focus return", () => {
+  function Section({ saves }: { saves: boolean }) {
+    const [open, setOpen] = useState(false);
+    const [saved, setSaved] = useState(false);
+    const heading = useRef<HTMLHeadingElement>(null);
+    return (
+      <>
+        <h2 ref={heading} tabIndex={-1}>
+          Section
+        </h2>
+        <button type="button" disabled={saved} onClick={() => setOpen(true)}>
+          Save
+        </button>
+        <Dialog open={open} onOpenChange={setOpen} title="Confirm" returnFocusTo={() => heading.current}>
+          <button
+            type="button"
+            onClick={() => {
+              setSaved(saves);
+              setOpen(false);
+            }}
+          >
+            Done
+          </button>
+        </Dialog>
+      </>
+    );
+  }
+
+  it("goes back to the control that opened the dialog", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Section saves={false} />);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toHaveFocus());
+  });
+
+  it("goes to returnFocusTo when that control is disabled by the time the dialog closes", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Section saves />);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Section" })).toHaveFocus());
   });
 });

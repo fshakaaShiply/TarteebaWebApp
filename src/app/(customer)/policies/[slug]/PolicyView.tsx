@@ -1,3 +1,4 @@
+import { formatDayMonthYear } from "@/lib/admin/format";
 import { renderLegalText } from "@/lib/legal/renderLegalText";
 import type { LegalLocale, LegalPage, Loaded } from "@/lib/server/legal";
 import { CustomerPageShell, otherLanguageHref } from "../../_components/CustomerPageShell";
@@ -6,8 +7,7 @@ type T = (key: string, values?: Record<string, string>) => string;
 
 /** "1 October 2026" / "1 أكتوبر 2026": the day a version takes effect, Latin digits, no weekday (it is a legal date, not an appointment). */
 export function policyDate(iso: string, lang: LegalLocale): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
-  return new Intl.DateTimeFormat(lang === "ar" ? "ar-AE-u-nu-latn" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Dubai" }).format(new Date(`${iso}T12:00:00Z`));
+  return formatDayMonthYear(iso, lang);
 }
 
 /**
@@ -30,7 +30,7 @@ export function PolicyView({
   common: T;
 }) {
   return (
-    <CustomerPageShell lang={lang} switchHref={otherLanguageHref(`/policies/${slug}`, lang)} switchLabel={common("switchLanguage")}>
+    <CustomerPageShell lang={lang} switchHref={otherLanguageHref(`/policies/${slug}`, lang)} switchLabel={common("switchLanguage")} homeLabel={common("homeLabel")}>
       {state.status === "ok" ? (
         <article aria-labelledby="policy-title">
           <h1 id="policy-title" className="text-[28px]/[38px] font-bold text-ink-900">

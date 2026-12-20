@@ -51,6 +51,7 @@
     },
     "nav": {
       "label": "Main navigation",
+      "home": "Tarteeba, top of the page",
       "services": "Services",
       "how": "How it works",
       "why": "Why Tarteeba",
@@ -217,7 +218,14 @@
       "starRating": {
         "label": "{value} out of {max}",
         "none": "Not rated",
-        "count": "{count, plural, one {# rating} other {# ratings}}"
+        "count": "{count, plural, one {# rating} other {# ratings}}",
+        "level": {
+          "1": "Poor",
+          "2": "Fair",
+          "3": "Good",
+          "4": "Very good",
+          "5": "Excellent"
+        }
       },
       "customerLink": {
         "unnamed": "Customer"
@@ -320,7 +328,8 @@
       "emailMissing": "This customer has no email address on their profile, so the invoice can't be emailed.",
       "invoicePdfUnavailable": "The PDF isn't available right now. Try again in a few minutes.",
       "billingDocumentRefused": "This document still can't be issued: the records don't support it yet. Check the reasons, correct the records, then try again.",
-      "idempotencyKeyRequired": "This request was sent without its safety key. Reload the page and try again."
+      "idempotencyKeyRequired": "This request was sent without its safety key. Reload the page and try again.",
+      "twoFactorRequired": "Enter the six-digit code from your authenticator app."
     },
     "login": {
       "brandSuffix": "Operations",
@@ -348,7 +357,8 @@
         "rateLimited": "Too many attempts from this device. Try again in {seconds, plural, one {# second} other {# seconds}}.",
         "network": "We couldn't reach the server. Check your connection and try again.",
         "generic": "Sign-in failed. Please try again."
-      }
+      },
+      "sessionRevoked": "An administrator signed you out. Sign in again."
     },
     "forgot": {
       "title": "Reset your password",
@@ -389,6 +399,17 @@
         "rules": "The password doesn't meet the requirements below.",
         "match": "The passwords don't match.",
         "tokenInvalid": "This link is invalid or has expired."
+      }
+    },
+    "session": {
+      "idle": {
+        "title": "You are about to be signed out",
+        "body": "You have not done anything for a while. To protect your account, you are signed out when the time runs out.",
+        "remaining": "{minutes, plural, one {# minute left} other {# minutes left}}",
+        "stay": "Stay signed in",
+        "signOut": "Sign out",
+        "checking": "Checking your session…",
+        "failed": "We could not reach the server. Check your connection and try again."
       }
     },
     "shell": {
@@ -628,6 +649,9 @@
       "updatedAt": "Updated {date}",
       "edit": "Edit",
       "editLabel": "Edit {name}",
+      "fixed": {
+        "digitsStyle": "Every screen, document, message and export uses 0–9 in both languages."
+      },
       "notSet": "Not set",
       "on": "On",
       "off": "Off",
@@ -728,8 +752,7 @@
           "en": "English"
         },
         "digits": {
-          "latin": "Latin (0–9)",
-          "arabic": "Arabic-Indic (٠–٩)"
+          "latin": "Latin (0–9)"
         },
         "blockScope": {
           "whole_day": "Whole day",
@@ -783,7 +806,7 @@
         "digits": {
           "style": {
             "label": "Digit style",
-            "description": "Latin digits (0–9) or Arabic-Indic digits, in both languages."
+            "description": "Latin digits (0–9) in both languages."
           }
         },
         "vat": {
@@ -1318,12 +1341,20 @@
         "role": "Role",
         "allRoles": "All roles",
         "status": "Status",
-        "allStatuses": "All statuses"
+        "allStatuses": "All statuses",
+        "twoFactor": "Two-factor",
+        "anyTwoFactor": "Any",
+        "twoFactorOptions": {
+          "on": "On",
+          "off": "Off",
+          "setup_required": "Required, not set up"
+        }
       },
       "status": {
         "active": "Active",
         "suspended": "Suspended",
-        "locked": "Locked"
+        "locked": "Locked",
+        "invited": "Invitation pending"
       },
       "columns": {
         "name": "Name",
@@ -1359,7 +1390,8 @@
         "localeInvalid": "Choose a language.",
         "roles": "Roles",
         "rolesHint": "A user can have more than one role.",
-        "rolesRequired": "Choose at least one role."
+        "rolesRequired": "Choose at least one role.",
+        "emailHint": "Changing the address asks for your password and signs the person out."
       },
       "locales": {
         "ar": "Arabic",
@@ -1368,9 +1400,15 @@
       "createdAt": "Added",
       "lockedUntil": "Locked until",
       "stale": {
-        "title": "This user was changed",
-        "body": "Someone else saved changes to this user. Reload to see the latest details, then try again.",
-        "reload": "Reload"
+        "reload": "Reload",
+        "userTitle": "This user was changed",
+        "userBody": "Someone else saved changes to this user, so nothing was saved. Reloading shows the current details and drops the change you were making.",
+        "userRetry": "Someone else saved changes to this user, so nothing was done. Reload to see the latest details, then try again.",
+        "roleTitle": "This role was changed",
+        "roleBody": "Someone else saved changes to this role, so nothing was saved. Reloading shows the current role and drops the change you were making.",
+        "roleRetry": "Someone else saved changes to this role, so it was not deleted. Reload to see the current role, then try again.",
+        "reloaded": "The latest version is loaded. Your unsaved change was dropped.",
+        "latest": "The latest version is loaded. Check it, then confirm again."
       },
       "detailsTitle": "Details",
       "detailsSaved": "Details saved.",
@@ -1402,7 +1440,6 @@
       "reasonLength": "Keep the reason under 500 characters.",
       "suspended": "User suspended.",
       "activated": "Access restored.",
-      "rolesReadOnly": "Permissions per role are shown for reference. Assign roles to users from the Users tab.",
       "rolesCaption": "Permissions granted to each role",
       "permission": "Permission",
       "usersCount": "{count, plural, one {# user} other {# users}}",
@@ -1414,8 +1451,10 @@
         "assignments": "Assignments",
         "capacity": "Capacity",
         "schedule": "Schedule",
+        "waitlist": "Waitlist",
         "workers": "Cleaners",
         "leave": "Leave",
+        "attendance": "Attendance",
         "incentives": "Incentives",
         "fleet": "Fleet",
         "trips": "Trips",
@@ -1432,6 +1471,164 @@
         "reports": "Reports",
         "users": "Users",
         "audit": "Audit log"
+      },
+      "twoFactorRequired": "Required, not set up",
+      "invitationPending": "Invitation pending",
+      "invitedAt": "Invitation sent",
+      "drawerLoading": "Loading user",
+      "rolesRefreshFailed": "The roles couldn't be refreshed. What you see may be out of date.",
+      "refreshRetry": "Try again",
+      "rolesIntro": "Each column is a role and each row a permission. Open a role to change its name or its permissions, or add a new role.",
+      "errors": {
+        "CANNOT_TARGET_SELF": "This can't be done to your own account.",
+        "PERMISSION_RESERVED": "One of these permissions is reserved for another role and can't be given here.",
+        "ROLE_NOT_FOUND": "One of the roles no longer exists. Reload the page.",
+        "ROLES_LIMIT_REACHED": "The limit of {max, plural, one {# custom role} other {# custom roles}} has been reached. Delete one first.",
+        "ROLE_SEEDED": "This is a built-in role. It can't be renamed or deleted.",
+        "ROLE_IN_USE": "{count, plural, one {# person holds} other {# people hold}} this role. Move them to another role first.",
+        "ROLE_IN_USE_SETTING": "A setting still names this role (roles that must use two-factor). Remove it there first.",
+        "ROLE_IN_USE_BOTH": "{count, plural, one {# person holds} other {# people hold}} this role, and a setting still names it (roles that must use two-factor). Move the people and remove it from the setting first.",
+        "INVITATION_NOT_PENDING": "This person has already chosen a password, so there is no invitation to send.",
+        "INVITATION_PENDING": "This person has not chosen a password yet. Send the invitation again instead.",
+        "STAFF_USER_SUSPENDED": "This account is suspended. Reactivate it first."
+      },
+      "reentry": {
+        "legend": "Confirm it is you",
+        "why": "This change can take an account over, so we ask for your own password again.",
+        "password": "Your current password",
+        "passwordRequired": "Enter your current password.",
+        "code": "Verification code",
+        "codeHint": "The six digits shown in your authenticator app. Each code works once.",
+        "codeRequired": "Enter the six-digit code.",
+        "inviteTitle": "Confirm it is you to invite this person",
+        "inviteBody": "A role with administrator rights, or one that needs two-factor, asks for your password before the invitation is sent.",
+        "emailTitle": "Change the e-mail address of {name}?",
+        "emailBody": "The old address is told, the person is signed out, and a person who has not accepted the invitation needs a new one.",
+        "rolesTitle": "Confirm it is you to change the roles of {name}",
+        "rolesBody": "These roles give rights that need your password."
+      },
+      "twoFactorNow": {
+        "title": "Two-step verification is now required",
+        "role": "People with the role {name} will be asked to turn on two-step verification at their next action.",
+        "person": "This person will be asked to turn on two-step verification at their next action.",
+        "dismiss": "Dismiss"
+      },
+      "security": {
+        "title": "Security",
+        "twoFactor": "Two-factor",
+        "twoFactorRequiredBody": "Their role or permissions require two-factor. They will be asked to set it up at their next sign-in.",
+        "passwordResetPending": "A password reset is pending: the person has not chosen a new password yet.",
+        "resendInvitation": "Send the invitation again",
+        "invitationSent": "A new invitation was sent to {email}.",
+        "resetTwoFactor": "Reset two-factor",
+        "resetTwoFactorTitle": "Reset two-factor for {name}?",
+        "resetTwoFactorBody": "Their authenticator is removed and they are signed out everywhere. They set it up again at their next sign-in. They are told by e-mail.",
+        "twoFactorWasReset": "Two-factor was reset for {name}.",
+        "forcePasswordReset": "Force a password change",
+        "forcePasswordResetTitle": "Force a new password for {name}?",
+        "forcePasswordResetBody": "The current password stops working now, they are signed out everywhere, and they get a link by e-mail to choose a new one.",
+        "passwordWasReset": "{name} must choose a new password. A link was sent.",
+        "signOut": "Sign out everywhere",
+        "signOutTitle": "Sign {name} out everywhere?",
+        "signOutBody": "Every browser session and app session of this person ends now. They can sign in again.",
+        "signedOut": "{name} was signed out: {sessions, plural, one {# browser session} other {# browser sessions}} and {tokens, plural, one {# app session} other {# app sessions}} ended.",
+        "reason": "Reason",
+        "reasonOptional": "Reason (optional)",
+        "reasonHint": "It is recorded in the audit log.",
+        "reasonRequired": "Enter the reason. It's recorded in the audit log.",
+        "reasonLength": "Keep the reason under 500 characters."
+      },
+      "permissions": {
+        "title": "Extra permissions",
+        "intro": "Permissions this person holds on top of their roles. Permissions reserved for other roles are not offered.",
+        "readOnly": "Extra permissions can't be changed for this person. The ones they hold are listed.",
+        "none": "No extra permissions.",
+        "sensitive": "Sensitive",
+        "save": "Save permissions",
+        "saved": "Permissions saved.",
+        "reentryTitle": "Confirm it is you to change the permissions of {name}",
+        "reentryBody": "These permissions need your password.",
+        "confirmTitle": "Change the extra permissions of {name}?",
+        "confirmBody": "The change applies from their next action.",
+        "added": "Add: {permission}",
+        "removed": "Remove: {permission}",
+        "sensitiveWarning": "A sensitive permission is being given. Make sure this person needs it."
+      },
+      "invitationOffer": {
+        "title": "The invitation link was cancelled",
+        "body": "This person has not accepted the invitation, and its link no longer works because the address changed. Send a new invitation to {email}?",
+        "send": "Send the invitation again",
+        "later": "Not now",
+        "sent": "A new invitation was sent to {email}."
+      },
+      "activity": {
+        "title": "Activity",
+        "intro": "What was changed about this person, and what they changed, in the audit log.",
+        "madeBy": "Changes made by this person"
+      },
+      "recent": {
+        "title": "Recent activity",
+        "subtitle": "The latest changes of the last 30 days.",
+        "search": "Search the log",
+        "searchPlaceholder": "User, action or reference",
+        "searchSubmit": "Search",
+        "fullLog": "Full log",
+        "empty": "No activity in the last 30 days"
+      },
+      "newRole": {
+        "open": "New role",
+        "title": "New role",
+        "body": "Name the role in both languages. Choose its permissions next.",
+        "labelAr": "Name in Arabic",
+        "labelEn": "Name in English",
+        "labelInvalid": "Enter a name of 2 to 60 characters.",
+        "descriptionAr": "Description in Arabic (optional)",
+        "descriptionEn": "Description in English (optional)",
+        "descriptionInvalid": "Keep the description under 300 characters.",
+        "copyFrom": "Start from a role (optional)",
+        "copyFromHint": "Copies that role's permissions. Without one the new role starts with none.",
+        "copyFromNone": "No role, start empty",
+        "copyFromInvalid": "Choose a role from the list.",
+        "cancel": "Cancel",
+        "submit": "Create the role",
+        "created": "The role {name} was created."
+      },
+      "deleteRole": {
+        "title": "Delete the role {name}?",
+        "body": "The role is removed for good. Its name stays in the audit log.",
+        "confirm": "Delete the role",
+        "deleted": "The role {name} was deleted.",
+        "inUse": "{count, plural, one {# person holds} other {# people hold}} this role. The role can't be deleted until they have another one."
+      },
+      "roleEditor": {
+        "edit": "Edit",
+        "view": "View",
+        "editLabel": "Edit the role {name}",
+        "people": "{count, plural, =0 {Nobody holds it} one {# person, {active} active} other {# people, {active} active}}",
+        "immutableBadge": "Fixed",
+        "seededBadge": "Built-in",
+        "twoFactorBadge": "Requires two-factor",
+        "delete": "Delete this role",
+        "namesTitle": "Names",
+        "saveNames": "Save names",
+        "namesSaved": "Names saved.",
+        "permissionsTitle": "Permissions",
+        "immutableNote": "This role is fixed. Its permissions can't be changed.",
+        "seededNote": "This is a built-in role: its name stays, and its permissions can be changed.",
+        "noNotifications": "This role does not receive staff alerts.",
+        "sensitive": "Sensitive",
+        "reservedFor": "Only for {roles}",
+        "savePermissions": "Save permissions",
+        "permissionsSaved": "Permissions saved.",
+        "reentryTitle": "Confirm it is you to change the role {name}",
+        "reentryBody": "These permissions need your password.",
+        "confirmTitle": "Change the permissions of {name}?",
+        "confirmBody": "{count, plural, one {This touches # person.} other {This touches # people.}} The change applies from their next action.",
+        "added": "Add: {permission}",
+        "removed": "Remove: {permission}",
+        "sensitiveWarningTitle": "Sensitive permission",
+        "sensitiveWarning": "This role gains {permissions}. Everyone holding it will have it. Make sure that is intended.",
+        "viewLabel": "View the role {name}"
       }
     },
     "catalog": {
@@ -5290,48 +5487,6 @@
         "EXPORT_NOT_READY": "This file isn't ready yet. Try again in a moment.",
         "EXPORT_EXPIRED": "This file has expired. Ask for the export again."
       },
-      "exports": {
-        "button": "Export",
-        "formatsLabel": "File format",
-        "formats": {
-          "xlsx": "Excel (.xlsx)",
-          "csv": "CSV (.csv)",
-          "pdf": "PDF (.pdf)"
-        },
-        "preparing": "Preparing your file…",
-        "ready": "Your file is ready: {file}",
-        "expired": "This file expired before it could be downloaded. Ask for the export again.",
-        "stillRunning": "The file is taking longer than usual. It will appear on the Exports page when it is ready.",
-        "failure": {
-          "too_large": "There are too many rows to export in one file. Narrow the filters and try again.",
-          "internal_error": "The file couldn't be prepared. Try again.",
-          "worker_lost": "The file wasn't finished in time. Try again."
-        },
-        "status": {
-          "queued": "Waiting",
-          "running": "Preparing",
-          "ready": "Ready",
-          "failed": "Failed",
-          "expired": "Expired"
-        },
-        "title": "Exports",
-        "subtitle": "The files you asked for in the last days. A ready file is kept for a day.",
-        "caption": "Exports",
-        "columns": {
-          "report": "Report",
-          "format": "Format",
-          "created": "Requested",
-          "status": "Status",
-          "size": "Size",
-          "expires": "Available until",
-          "download": "Download"
-        },
-        "rows": "{count, plural, one {# row} other {# rows}}",
-        "download": "Download",
-        "downloadLabel": "Download {file}",
-        "empty": "No exports yet.",
-        "emptyBody": "Use the Export button on a list to prepare a file."
-      },
       "reconciliation": {
         "title": "Reconciliation",
         "subtitle": "The payment provider's settlement reports against our payments and refunds, one run per day.",
@@ -5829,6 +5984,48 @@
           "noteField": "Note (staff only)"
         }
       }
+    },
+    "exports": {
+      "button": "Export",
+      "formatsLabel": "File format",
+      "formats": {
+        "xlsx": "Excel (.xlsx)",
+        "csv": "CSV (.csv)",
+        "pdf": "PDF (.pdf)"
+      },
+      "preparing": "Preparing your file…",
+      "ready": "Your file is ready: {file}",
+      "expired": "This file expired before it could be downloaded. Ask for the export again.",
+      "stillRunning": "The file is taking longer than usual. It will appear on the Exports page when it is ready.",
+      "failure": {
+        "too_large": "There are too many rows to export in one file. Narrow the filters and try again.",
+        "internal_error": "The file couldn't be prepared. Try again.",
+        "worker_lost": "The file wasn't finished in time. Try again."
+      },
+      "status": {
+        "queued": "Waiting",
+        "running": "Preparing",
+        "ready": "Ready",
+        "failed": "Failed",
+        "expired": "Expired"
+      },
+      "title": "Exports",
+      "subtitle": "The files you asked for in the last days. A ready file is kept for a day.",
+      "caption": "Exports",
+      "columns": {
+        "report": "Report",
+        "format": "Format",
+        "created": "Requested",
+        "status": "Status",
+        "size": "Size",
+        "expires": "Available until",
+        "download": "Download"
+      },
+      "rows": "{count, plural, one {# row} other {# rows}}",
+      "download": "Download",
+      "downloadLabel": "Download {file}",
+      "empty": "No exports yet.",
+      "emptyBody": "Use the Export button on a list to prepare a file."
     },
     "notificationTemplates": {
       "title": "Notification templates",
@@ -8991,6 +9188,318 @@
         "pending_deletion": "Account being closed",
         "other": "Account not active"
       }
+    },
+    "audit": {
+      "title": "Audit log",
+      "subtitle": "Who changed what, and when. Entries cannot be edited or deleted.",
+      "caption": "Audit log entries",
+      "showing": "Showing {from} to {to}",
+      "showingAll": "Showing the whole history",
+      "filters": {
+        "search": "Search the log",
+        "searchPlaceholder": "Person, action or reference",
+        "searchHint": "A reference such as TRB-… opens that record's history. Any other text searches people and actions.",
+        "searchShort": "Type at least 2 characters to search.",
+        "from": "From date",
+        "to": "To date",
+        "periodTextLimit": "A text search covers at most {days} days. Choose a shorter period, or search by a reference.",
+        "olderPeriod": "The start date goes back {days} days at most. For an older period, choose the end date first.",
+        "person": "Person",
+        "allPeople": "Everyone",
+        "group": "Group",
+        "allGroups": "All groups",
+        "securityLog": "Security log",
+        "action": "Action",
+        "allActions": "All actions",
+        "actionsSelected": "{count} actions selected",
+        "subjectType": "Record type",
+        "allSubjectTypes": "All record types",
+        "subjectId": "Record",
+        "subjectIdHint": "Choose a record type first. A reference such as TRB-… also works in the search box.",
+        "subjectIdPlaceholder": "Number, reference or setting key",
+        "requestId": "Request id",
+        "requestIdPlaceholder": "One request",
+        "codeRefused": "This text is not applied: it has a character that is not used here. Write Latin letters and digits.",
+        "optionsFailed": "The filter choices could not be loaded.",
+        "optionsRetry": "Try again",
+        "rangeInvalid": "The end date is before the start date.",
+        "chips": {
+          "label": "Filters set by a link",
+          "actorId": "Person: <ltr>{value}</ltr>",
+          "actorType": "Actor type: <ltr>{value}</ltr>",
+          "clear": "Remove this filter"
+        }
+      },
+      "columns": {
+        "time": "Time",
+        "person": "Person",
+        "action": "Action",
+        "record": "Record",
+        "before": "Before",
+        "after": "After"
+      },
+      "openEntry": "Details of {action}, {time}",
+      "empty": "No matching entries",
+      "emptyBody": "Change the filters or choose a longer period.",
+      "emptyPlain": "No entries in this period",
+      "referenceNotFound": "No log for this reference",
+      "referenceNotFoundBody": "Check the reference, or search for a person or an action instead.",
+      "resolved": "Showing the history of {label}, with its related records.",
+      "periodError": "This period is too long",
+      "noValue": "(empty)",
+      "missingRecord": "This record no longer exists.",
+      "drawer": {
+        "loadFailed": "This entry could not be loaded.",
+        "when": "When",
+        "person": "Person",
+        "record": "Record",
+        "group": "Group",
+        "reason": "Reason",
+        "reasonErased": "Removed at the customer's request",
+        "changes": "Changes",
+        "noChanges": "No field changes were recorded for this entry.",
+        "showUnchanged": "Show unchanged fields ({count})",
+        "hideUnchanged": "Hide unchanged fields",
+        "onlyUnchanged": "No field changed.",
+        "truncated": "This entry changed more fields than are shown here. The raw data below holds all of them.",
+        "before": "Before",
+        "after": "After",
+        "kind": {
+          "added": "Added",
+          "removed": "Removed",
+          "changed": "Changed",
+          "unchanged": "Unchanged"
+        },
+        "added": "Added: <items></items>",
+        "removed": "Removed: <items></items>",
+        "raw": "Raw data",
+        "showRaw": "Show raw data",
+        "hideRaw": "Hide raw data",
+        "rawNote": "Sensitive values are masked, exactly as the server sends them.",
+        "rawBefore": "Before (stored)",
+        "rawAfter": "After (stored)",
+        "rawNone": "none",
+        "technical": "Technical details",
+        "ip": "IP address",
+        "device": "Device",
+        "requestId": "Request id",
+        "sameRequest": "{count, plural, one {# entry in the same request} other {# entries in the same request}}",
+        "showSameRequest": "Show the entries of this request",
+        "notRecorded": "Not recorded"
+      },
+      "export": {
+        "button": "Export",
+        "title": "Export the audit log",
+        "intro": "The file holds the entries that match the filters on screen, in the period you choose below.",
+        "recorded": "This download is recorded in the audit log: who exported it, when, and with which filters.",
+        "from": "From date",
+        "to": "To date",
+        "periodTextLimit": "A text search covers at most {days} days. Choose a shorter period, or search by a reference.",
+        "periodRequired": "Choose both dates.",
+        "format": "File format",
+        "formats": {
+          "xlsx": "Excel (.xlsx)",
+          "csv": "CSV (.csv)"
+        },
+        "confirm": "Export and record it",
+        "cancel": "Cancel",
+        "rangeInvalid": "The end date is before the start date.",
+        "periodTooLong": "The period cannot be longer than {days} days."
+      },
+      "errors": {
+        "AUDIT_PERIOD_TOO_LONG": "The log period cannot be longer than {days} days.",
+        "AUDIT_PERIOD_TOO_LONG_plain": "The period is too long. Choose a shorter one."
+      },
+      "trail": {
+        "link": "Change history",
+        "label": "Change history of {name}"
+      }
+    },
+    "reports": {
+      "title": "Reports",
+      "subtitle": "Performance figures, each with how it is worked out",
+      "tabsLabel": "Report types",
+      "refresh": "Refresh",
+      "print": "Print",
+      "madeAt": "Made {time}",
+      "updating": "Updating the figures…",
+      "period": "{from} to {to}, {days, plural, one {# day} other {# days}}",
+      "compareWith": "Compared with {from} to {to}",
+      "compareNone": "Not compared with another period",
+      "periodDiffers": "The figures shown are for {from} to {to}. Correct the dates to update them.",
+      "dateRange": "{from} to {to}",
+      "filters": {
+        "from": "From",
+        "to": "To",
+        "zone": "Zone",
+        "allZones": "All zones",
+        "service": "Service",
+        "allServices": "All services",
+        "channel": "Channel",
+        "allChannels": "All channels",
+        "worker": "Cleaner",
+        "allWorkers": "All cleaners",
+        "driver": "Driver",
+        "allDrivers": "All drivers",
+        "compare": "Compare with",
+        "unknownChoice": "#{id}"
+      },
+      "presets": {
+        "label": "Period",
+        "this_week": "This week",
+        "last_7_days": "Last 7 days",
+        "this_month": "This month",
+        "last_month": "Last month",
+        "last_90_days": "Last 90 days",
+        "this_year": "This year",
+        "custom": "Custom"
+      },
+      "compare": {
+        "previous_period": "Previous period",
+        "previous_year": "Same dates last year",
+        "none": "No comparison"
+      },
+      "errors": {
+        "period_order": "The end date is before the start date.",
+        "period_too_long": "The period can be at most {days} days.",
+        "future_date": "The end date can't be in the future.",
+        "occupancy_future": "For occupancy, the end date can be at most {days} days from today.",
+        "refusedTitle": "The report can't be shown for these filters",
+        "refusedBody": "The report service refused the filters. Change them and try again.",
+        "loadTitle": "The report couldn't be loaded",
+        "refreshFailed": "The figures couldn't be refreshed. The ones shown were made {time}.",
+        "fixPeriod": "Correct the period to see the report.",
+        "accessLost": "You no longer have access to this report: {report}."
+      },
+      "units": {
+        "minutes": "{value} min",
+        "points": "{value} pts"
+      },
+      "card": {
+        "definitionOf": "How {label} is worked out",
+        "previous": "Previous: {value}",
+        "previousMissing": "Previous: no figure",
+        "partsOf": "{numerator} of {denominator}",
+        "eligible": "Eligible customers: {count}",
+        "up": "up on the comparison period",
+        "down": "down on the comparison period",
+        "same": "no change on the comparison period",
+        "changeMissing": "No change figure",
+        "cardsLabel": "Key figures"
+      },
+      "nullReasons": {
+        "not_recorded": "Not recorded",
+        "no_data": "Not enough data",
+        "not_applicable": "Not applicable with these filters",
+        "tooEarly": "Too early"
+      },
+      "definitions": {
+        "printTitle": "Definitions"
+      },
+      "chart": {
+        "title": "{title} over time",
+        "alt": "Chart: {title}. {points, plural, one {# point} other {# points}}. The same figures are in the table below.",
+        "loading": "Loading the chart…",
+        "seriesLabel": "Lines shown",
+        "tableCaption": "{title}: the figures behind the chart",
+        "period": "Period",
+        "groups": {
+          "count": "Counts",
+          "fils": "Amounts (AED)",
+          "percent": "Rates (%)",
+          "minutes": "Minutes",
+          "x100": "Ratings and averages"
+        }
+      },
+      "table": {
+        "total": "Total",
+        "sortBy": "Sort by {column}",
+        "empty": "No rows in this period.",
+        "sectionsLabel": "Breakdowns"
+      },
+      "breakdowns": {
+        "series": "Over time",
+        "by_payable_type": "By what was paid for",
+        "by_service": "By service",
+        "by_channel": "By channel",
+        "by_zone": "By zone",
+        "by_worker": "By cleaner",
+        "by_slot": "By time slot",
+        "exclusions": "Why slots were not available",
+        "cohorts": "By month of first visit",
+        "by_first_kind": "By first booking type",
+        "reasons_by_zone": "Complaint reasons by zone",
+        "reasons_by_service": "Complaint reasons by service",
+        "reasons_by_worker": "Complaint reasons by cleaner",
+        "rating_distribution": "Ratings by stars",
+        "cancellations_by_reason": "Cancellations by reason",
+        "by_vehicle": "By vehicle",
+        "by_driver": "By driver",
+        "by_type": "By subscription type",
+        "by_status": "By status"
+      },
+      "rowLabel": {
+        "by_payable_type": "Paid for",
+        "by_service": "Service",
+        "by_channel": "Channel",
+        "by_zone": "Zone",
+        "by_worker": "Cleaner",
+        "by_slot": "Time slot",
+        "exclusions": "Reason",
+        "cohorts": "Month",
+        "by_first_kind": "First booking",
+        "reasons_by_zone": "Zone",
+        "reasons_by_service": "Service",
+        "reasons_by_worker": "Cleaner",
+        "rating_distribution": "Stars",
+        "cancellations_by_reason": "Reason",
+        "by_vehicle": "Vehicle",
+        "by_driver": "Driver",
+        "by_type": "Type",
+        "by_status": "Status"
+      },
+      "notes": {
+        "title": "About these figures",
+        "grace_minutes": "On time means arriving within {minutes, plural, one {# minute} other {# minutes}} of the visit's start.",
+        "incentive_periods": "Incentives are for the months {months}.",
+        "live_dates": "{scope, select, period {Period} comparison {Comparison period} other {Figures}}: the figures for {count, plural, one {{dates}} other {# days ({dates})}} were worked out live because no stored figures exist for them yet.",
+        "approximate_dates": "{scope, select, period {Period} comparison {Comparison period} other {Figures}}: the figures from {from} to {to} are approximate. They were filled in afterwards from today's cleaner data.",
+        "approximate_history": "History before {date} is approximate.",
+        "document_gap": "Some documents are missing: {amount} of payments and refunds has no tax invoice or credit note yet.",
+        "unpriced_visits": "Revenue leaves out visits whose subscription period is not priced yet:",
+        "unpricedVisit": "Visit {id}",
+        "transport_not_recorded": "Kilometres, fuel and cost per booking are not recorded yet.",
+        "domain_pending": "This report is not ready yet."
+      },
+      "aggregates": {
+        "title": "Stored figures",
+        "builtThrough": "Built through {date}.",
+        "notBuilt": "No day has been stored yet.",
+        "approximate": "{count, plural, one {# stored day is approximate: {dates}.} other {# stored days are approximate: {dates}.}}",
+        "lastCheck": "Last check: {date}, {status}.",
+        "status": {
+          "ok": "no differences found",
+          "mismatch": "differences found",
+          "error": "the check did not finish"
+        },
+        "noCheck": "Not checked yet."
+      },
+      "empty": {
+        "title": "No data in this period",
+        "body": "Try another period or fewer filters. Your filters are kept."
+      },
+      "export": {
+        "group": "Export the table",
+        "label": "Export"
+      },
+      "printing": {
+        "title": "{domain} report",
+        "filters": "Filters",
+        "noFilters": "No filters",
+        "generated": "Generated {time}",
+        "version": "Definitions version {version}",
+        "period": "Period"
+      }
     }
   },
   "driver": {
@@ -9010,7 +9519,8 @@
   },
   "customerWeb": {
     "common": {
-      "switchLanguage": "العربية"
+      "switchLanguage": "العربية",
+      "homeLabel": "Tarteeba, home"
     },
     "policies": {
       "version": "Version {version} · {date}",

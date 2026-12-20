@@ -3,3 +3,22 @@ allowBuilds:
   '@swc/core': false
   sharp: false
   unrs-resolver: false
+# pnpm does not install a version younger than a day. Next.js 16.5.2 (2026-12-15) fixes eight advisories and was taken on
+# the day after its release; these exact versions, and no later one, may be that young. Remove at the next upgrade.
+minimumReleaseAgeExclude:
+  - '@next/env@16.5.2'
+  - '@next/swc-darwin-arm64@16.5.2'
+  - '@next/swc-darwin-x64@16.5.2'
+  - '@next/swc-linux-arm64-gnu@16.5.2'
+  - '@next/swc-linux-arm64-musl@16.5.2'
+  - '@next/swc-linux-x64-gnu@16.5.2'
+  - '@next/swc-linux-x64-musl@16.5.2'
+  - '@next/swc-win32-arm64-msvc@16.5.2'
+  - '@next/swc-win32-x64-msvc@16.5.2'
+  - next@16.5.2
+  - '@next/eslint-plugin-next@16.5.2'
+  - eslint-config-next@16.5.2
+# GHSA-p4f5-76q4-ffq7 (critical): vite's development server. It comes in through @sentry/nextjs > @sentry/cloudflare and
+# the test runner, and no part of it is in the built site. Remove once @sentry/nextjs and vitest ask for 8.3.7 or later.
+overrides:
+  vite@>=8.3.0 <8.3.7: 8.3.8

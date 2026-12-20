@@ -23,7 +23,7 @@ const ICONS = { verified: CircleCheck, expired: Clock, invalid: CircleAlert } as
 export function EmailVerifiedView({ lang, status, t, common }: { lang: LegalLocale; status: EmailStatus; t: T; common: T }) {
   const Icon = ICONS[status];
   return (
-    <CustomerPageShell lang={lang} switchHref={otherLanguageHref("/email-verified", lang, { status })} switchLabel={common("switchLanguage")}>
+    <CustomerPageShell lang={lang} switchHref={otherLanguageHref("/email-verified", lang, { status })} switchLabel={common("switchLanguage")} homeLabel={common("homeLabel")}>
       <section role="status" aria-labelledby="email-title" className="flex flex-col items-center gap-3 rounded-lg bg-surface p-8 text-center shadow-card">
         <Icon aria-hidden className={status === "verified" ? "size-10 text-success-700" : status === "expired" ? "size-10 text-warning-700" : "size-10 text-danger-700"} strokeWidth={1.75} />
         <h1 id="email-title" className="text-[24px]/[34px] font-bold text-ink-900">

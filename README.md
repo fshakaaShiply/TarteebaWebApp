@@ -27,4 +27,5 @@ pnpm build
 - `src/lib/api/schema.d.ts`: generated from the API's `openapi.json` (`pnpm gen:api`).
 - `src/theme/tokens.*`: generated from the design system's `tokens.json` (`pnpm sync:design`).
 
-Deploy to staging with `scripts/deploy-web.sh`. See `CLAUDE.md` for conventions.
+Deploy with `TARGET=staging scripts/deploy-web.sh`, go back with `scripts/rollback-web.sh TARGET=staging`; production
+deploys a pushed tag `vX.Y.Z`. See `CLAUDE.md` ("Security and deploys") for both and for conventions.

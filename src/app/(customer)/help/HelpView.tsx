@@ -11,7 +11,7 @@ type T = (key: string, values?: Record<string, string>) => string;
  */
 export function HelpView({ lang, faq, support, t, common }: { lang: LegalLocale; faq: Loaded<FaqEntry[]>; support: PublicConfig["support"] | null; t: T; common: T }) {
   return (
-    <CustomerPageShell lang={lang} switchHref={otherLanguageHref("/help", lang)} switchLabel={common("switchLanguage")}>
+    <CustomerPageShell lang={lang} switchHref={otherLanguageHref("/help", lang)} switchLabel={common("switchLanguage")} homeLabel={common("homeLabel")}>
       <h1 className="text-[28px]/[38px] font-bold text-ink-900">{t("title")}</h1>
       <p className="mt-2 text-base/7 text-ink-600">{t("subtitle")}</p>
 

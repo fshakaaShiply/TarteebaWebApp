@@ -42,3 +42,30 @@ describe("StarRating", () => {
     expect(container.innerHTML).not.toMatch(/\b(left|right)-0\b/);
   });
 });
+
+describe("StarRating words (P6-U19, W12)", () => {
+  it.each([
+    [1, "Poor"],
+    [2, "Fair"],
+    [3, "Good"],
+    [4, "Very good"],
+    [5, "Excellent"],
+  ])("writes the word for %i beside the stars", (value, word) => {
+    renderWithProviders(<StarRating value={value} size="sm" />);
+    expect(screen.getByText(word)).toBeInTheDocument();
+  });
+
+  it("writes the Arabic word, and none for an average, no rating or a scale that is not 5", () => {
+    const { unmount } = renderWithProviders(<StarRating value={5} />, { locale: "ar" });
+    expect(screen.getByText("ممتاز")).toBeInTheDocument();
+    unmount();
+    const average = renderWithProviders(<StarRating value={4.3} showValue />);
+    expect(screen.queryByText(/Poor|Fair|Good|Very good|Excellent/)).not.toBeInTheDocument();
+    average.unmount();
+    const none = renderWithProviders(<StarRating value={null} />);
+    expect(screen.queryByText(/Poor|Fair|Good|Very good|Excellent/)).not.toBeInTheDocument();
+    none.unmount();
+    renderWithProviders(<StarRating value={3} max={10} />);
+    expect(screen.queryByText("Good")).not.toBeInTheDocument();
+  });
+});

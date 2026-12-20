@@ -1,11 +1,13 @@
 // PM2 process file for the staging/production server (spec §23.4).
-// The deploy script uploads Next's standalone build to /var/www/tarteeba/web/releases/<id>
-// and points /var/www/tarteeba/web/current at it.
+// The deploy script uploads Next's standalone build to $WEB_ROOT/releases/<id>, points $WEB_ROOT/current at it and
+// passes WEB_ROOT to PM2 (scripts/lib/web-target.sh). The path must be the link, not a release: PM2 remembers it.
+const WEB_ROOT = process.env.WEB_ROOT || "/var/www/tarteeba/web";
+
 module.exports = {
   apps: [
     {
       name: "tarteeba-web",
-      cwd: "/var/www/tarteeba/web/current",
+      cwd: `${WEB_ROOT}/current`,
       script: "server.js",
       instances: 2,
       exec_mode: "cluster",

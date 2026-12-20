@@ -18,6 +18,8 @@ import { Button, type ButtonVariant } from "./Button";
  * fall to <body>. This remembers what had focus when the dialog opened and focuses it again on close (when it is still
  * on the page; otherwise Radix's own handling runs).
  *
+ * An opener that is disabled by now (a Save button with nothing left to save) cannot take focus, so it counts as gone.
+ *
  * `fallback` is for a dialog that takes over from another one (e.g. a shortfall dialog opened by a confirmation that
  * has just closed): what had focus then is gone or is <body>, so focus goes back to the control that started the flow.
  * It may be a function, asked when the dialog closes: for a control that moves while the dialog is open (a schedule
@@ -35,7 +37,7 @@ export function useReturnFocus(fallback?: FocusTarget) {
     onCloseAutoFocus: (event: Event) => {
       const opener = returnTo.current;
       returnTo.current = null;
-      const target = opener?.isConnected ? opener : typeof fallback === "function" ? fallback() : fallback;
+      const target = opener?.isConnected && !opener.matches(":disabled") ? opener : typeof fallback === "function" ? fallback() : fallback;
       if (!target?.isConnected) return;
       event.preventDefault();
       target.focus();

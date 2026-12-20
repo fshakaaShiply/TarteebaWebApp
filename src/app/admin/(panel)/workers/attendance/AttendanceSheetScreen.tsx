@@ -123,7 +123,7 @@ function Sheet() {
               {d.status ? t("change") : t("record")}
             </Button>
             {actions.canRevert && (
-              <Button variant="ghost" size="sm" icon={<Undo2 aria-hidden className="size-4" />} aria-label={t("revertFor", { name })} onClick={() => setDialog({ kind: "revert", day: d })}>
+              <Button variant="ghost" size="sm" icon={<Undo2 aria-hidden className="size-4 rtl:-scale-x-100" />} aria-label={t("revertFor", { name })} onClick={() => setDialog({ kind: "revert", day: d })}>
                 {t("revert")}
               </Button>
             )}

@@ -43,6 +43,7 @@ export function Tabs({ id, label, items, value, onValueChange, className }: Tabs
   };
 
   return (
+    // eslint-disable-next-line jsx-a11y/interactive-supports-focus -- tabs use roving tabindex: the tabs inside are the focusable elements, the tablist only hears the arrow keys that bubble up from them
     <div
       ref={listRef}
       role="tablist"

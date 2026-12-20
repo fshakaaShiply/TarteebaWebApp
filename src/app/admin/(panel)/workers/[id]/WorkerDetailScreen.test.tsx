@@ -86,6 +86,15 @@ describe("A05 worker tabs share one profile and one version (P1-04)", () => {
     expect(consoleError.mock.calls.flat().join(" ")).not.toMatch(/MISSING_MESSAGE/);
   });
 
+  it("opens the cleaner's change history for audit.view, and hides the link without it (P6-A43)", async () => {
+    const { unmount } = renderWithProviders(<WorkerDetailScreen id="1" />, { permissions: ["workers.view", "audit.view"] });
+    expect(await screen.findByRole("link", { name: "Change history of Maria S." })).toHaveAttribute("href", "/admin/audit?subject_type=worker&subject_id=1");
+    unmount();
+    renderWithProviders(<WorkerDetailScreen id="1" />, { permissions: ["workers.view"] });
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("link", { name: /Change history/ })).toBeNull();
+  });
+
   it("an untouched Info form follows a rest day moved in Schedule, so its save does not move it back", async () => {
     api.updateWorker.mockImplementation(async (_id: number, payload: Partial<Worker>) => ({ ...movedRestDay, ...payload, version: 6 }));
     renderWithProviders(<WorkerDetailScreen id="1" />, { permissions: ["workers.view", "workers.manage"] });

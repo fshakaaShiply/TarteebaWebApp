@@ -37,9 +37,17 @@ export type FormError =
   | "reason_required"
   | "pdf_public";
 
-export type Built<T, F extends string = string> = { ok: true; body: T } | { ok: false; field: F; error: FormError };
+/** Each builder names the errors it can give: its form has words for exactly those. */
+export type ReplyError = "required" | "too_long" | "pdf_public";
+export type ResolveError = Exclude<FormError, "required" | "too_short" | "category_required" | "reason_required" | "pdf_public">;
+export type CloseError = "required" | "too_long";
+export type ReopenError = "reason_required" | "too_long";
+export type ReasonError = "reason_required" | "too_short" | "too_long";
+export type NewCaseError = "category_required" | "required" | "too_short" | "too_long";
 
-const fail = <F extends string>(field: F, error: FormError): { ok: false; field: F; error: FormError } => ({ ok: false, field, error });
+export type Built<T, F extends string, E extends FormError> = { ok: true; body: T } | { ok: false; field: F; error: E };
+
+const fail = <F extends string, E extends FormError>(field: F, error: E): { ok: false; field: F; error: E } => ({ ok: false, field, error });
 
 /** An uploaded PDF may only be attached to an internal note (A2 §8.2, P5-Q94). */
 export const isPdf = (attachment: Pick<Attachment, "mime">) => attachment.mime === "application/pdf";
@@ -53,7 +61,7 @@ export function canAwaitCustomer(c: Pick<AdminCaseDetail, "customer_visible" | "
   return !internal && c.customer_visible && (c.status === "open" || c.status === "in_review" || c.status === "awaiting_customer");
 }
 
-export function buildReply(values: ReplyValues, c: Pick<AdminCaseDetail, "customer_visible" | "status">, files: readonly Attachment[]): Built<MessageBody, "body" | "files"> {
+export function buildReply(values: ReplyValues, c: Pick<AdminCaseDetail, "customer_visible" | "status">, files: readonly Attachment[]): Built<MessageBody, "body" | "files", ReplyError> {
   const body = values.body.trim();
   if (body === "") return fail("body", "required");
   if (body.length > MESSAGE_MAX) return fail("body", "too_long");
@@ -93,7 +101,7 @@ export type ResolveSummary =
  * The resolve request. A refund or a credit is only proposed (the accountant approves it), so the summary says which
  * of the two the second step must confirm. The amount is typed in AED and capped by the case's own options.
  */
-export function buildResolve(values: ResolveValues, c: AdminCaseDetail): Built<ResolveBody, ResolveField> & { summary?: ResolveSummary } {
+export function buildResolve(values: ResolveValues, c: AdminCaseDetail): Built<ResolveBody, ResolveField, ResolveError> & { summary?: ResolveSummary } {
   const outcome = values.outcome as CaseOutcome | "";
   if (needsOutcome(c) && outcome === "") return fail("outcome", "outcome_required");
   const resolution = values.resolution.trim();
@@ -143,7 +151,7 @@ export function closeReasonsFor(status: AdminCaseDetail["status"]): CloseReason[
   return status === "resolved" ? ["resolved"] : ["duplicate", "merged", "not_actionable"];
 }
 
-export function buildClose(reason: string, status: AdminCaseDetail["status"], note: string): Built<CasePatch, "reason" | "note"> {
+export function buildClose(reason: string, status: AdminCaseDetail["status"], note: string): Built<CasePatch, "reason" | "note", CloseError> {
   if (!(closeReasonsFor(status) as string[]).includes(reason)) return fail("reason", "required");
   const text = note.trim();
   if (text.length > NOTE_MAX) return fail("note", "too_long");
@@ -151,7 +159,7 @@ export function buildClose(reason: string, status: AdminCaseDetail["status"], no
 }
 
 /** Reopening a resolved case needs a reason (API: REOPEN_REASON_REQUIRED). */
-export function buildReopen(reason: string): Built<CasePatch, "reason"> {
+export function buildReopen(reason: string): Built<CasePatch, "reason", ReopenError> {
   const text = reason.trim();
   if (text === "") return fail("reason", "reason_required");
   if (text.length > NOTE_MAX) return fail("reason", "too_long");
@@ -159,7 +167,7 @@ export function buildReopen(reason: string): Built<CasePatch, "reason"> {
 }
 
 /** A reason of 3 to 500 characters (rejecting a compensation, excluding a rating). */
-export function buildReason(value: string): Built<{ reason: string }, "reason"> {
+export function buildReason(value: string): Built<{ reason: string }, "reason", ReasonError> {
   const reason = value.trim();
   if (reason.length < REASON_MIN) return fail("reason", reason === "" ? "reason_required" : "too_short");
   if (reason.length > NOTE_MAX) return fail("reason", "too_long");
@@ -174,7 +182,7 @@ export const CASE_SOURCES_STAFF = ["phone", "whatsapp", "admin"] as const;
 
 export type NewCaseField = "category" | "description" | "source" | "overrideReason";
 
-export function buildNewCase(values: NewCaseValues, target: { customerUlid: string; bookingId: number }): Built<CreateCaseBody, NewCaseField> {
+export function buildNewCase(values: NewCaseValues, target: { customerUlid: string; bookingId: number }): Built<CreateCaseBody, NewCaseField, NewCaseError> {
   if (values.category === "") return fail("category", "category_required");
   const description = values.description.trim();
   if (description.length < DESCRIPTION_MIN) return fail("description", description === "" ? "required" : "too_short");

@@ -85,6 +85,10 @@ export const INCENTIVE_PROPOSALS_PATH = "/admin/workers/incentives";
 export const INCENTIVE_RULES_PATH = "/admin/workers/incentives/rules";
 export const INCENTIVE_POSTINGS_PATH = "/admin/finance/incentive-postings";
 export const WAITLIST_PATH = "/admin/waitlist";
+export const AUDIT_PATH = "/admin/audit";
+export const REPORTS_PATH = "/admin/reports";
+/** A12: each domain has its own read permission; the page shows the tabs of those the person holds (GET /admin/reports/definitions). */
+export const REPORTS_READ = ["reports.view.operations", "reports.view.finance", "reports.view.staff"] as const;
 /** The postings are readable by HR (who posts) and by the accountant who downloads the file (Workforce routes/admin.php). */
 export const INCENTIVES_READ = ["incentives.approve", "incentives.view"] as const;
 
@@ -234,9 +238,9 @@ export const ADMIN_NAV: readonly NavModule[] = [
     id: "reports",
     code: "A12",
     labelKey: "reports",
-    href: "/admin/reports",
-    anyOf: ["reports.view.operations", "reports.view.finance", "reports.view.staff"],
-    built: false,
+    href: REPORTS_PATH,
+    anyOf: REPORTS_READ,
+    built: true,
   },
   {
     id: "users",
@@ -247,7 +251,7 @@ export const ADMIN_NAV: readonly NavModule[] = [
     built: true,
     children: [
       { id: "staffUsers", labelKey: "staffUsers", href: "/admin/users", anyOf: ["users.manage"], built: true },
-      { id: "audit", labelKey: "audit", href: "/admin/audit", anyOf: ["audit.view"], built: false },
+      { id: "audit", labelKey: "audit", href: AUDIT_PATH, anyOf: ["audit.view"], built: true },
     ],
   },
 ];
@@ -278,7 +282,7 @@ export function filterNav(nav: readonly NavModule[], permissions: readonly strin
 /**
  * Where /admin sends a user: the A02 overview for everyone who reads bookings or the schedule, then catalog for
  * catalog.manage, settings, users, the workers and vehicles pages, the trip planner, the A09 summary (or the refunds
- * list for refunds.create alone), the A08 subscriptions, the A10 inbox, the A07 customers, the A04 waitlist and the A09 incentive postings, else the overview's welcome note.
+ * list for refunds.create alone), the A08 subscriptions, the A10 inbox, the A07 customers, the A04 waitlist, the A09 incentive postings, the A12 reports and the A13 audit log, else the overview's welcome note.
  */
 export function firstAccessiblePath(permissions: readonly string[]): string {
   if (hasAnyPermission(permissions, OVERVIEW_PERMISSIONS)) return OVERVIEW_PATH;
@@ -298,6 +302,8 @@ export function firstAccessiblePath(permissions: readonly string[]): string {
   if (permissions.includes("customers.privacy_requests")) return PRIVACY_REQUESTS_PATH;
   if (permissions.includes("waitlist.manage")) return WAITLIST_PATH;
   if (hasAnyPermission(permissions, INCENTIVES_READ)) return INCENTIVE_POSTINGS_PATH;
+  if (hasAnyPermission(permissions, REPORTS_READ)) return REPORTS_PATH;
+  if (permissions.includes("audit.view")) return AUDIT_PATH;
   return OVERVIEW_PLACEHOLDER_PATH;
 }
 

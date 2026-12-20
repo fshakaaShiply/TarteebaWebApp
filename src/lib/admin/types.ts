@@ -26,39 +26,22 @@ export type StaffMe = {
   locale: string;
   roles: string[];
   permissions: string[];
+  /** The idle sign-out the panel warns about: whole minutes in [5, 240], never off (WCAG 2.2.1, P6-U17). */
+  session: { idle_timeout_minutes: number };
   two_factor_enabled: boolean;
   two_factor_setup_required: boolean;
 };
 
 export type StaffStatus = "active" | "suspended";
 
-/** A13 staff user (StaffUserResource). */
-export type StaffUser = {
-  id: number;
-  name: string;
-  email: string;
-  phone: string | null;
-  locale: string;
-  status: StaffStatus | string;
-  roles: string[];
-  two_factor_enabled: boolean;
-  locked_until: string | null;
-  last_login_at: string | null;
-  created_at: string | null;
-  version: number;
-};
+/** A13 staff user (StaffUserResource): the `can` flags are the API's own judgement of what the viewer may do to this person. */
+export type StaffUser = components["schemas"]["StaffUserResource"];
 
-/** A13 role (RoleResource). */
-export type Role = {
-  name: string;
-  label: string;
-  is_system: boolean;
-  permissions: string[];
-  users_count?: number;
-};
+/** A13 role (RoleResource): both labels, the flags that say what may change, and how many people hold it. */
+export type Role = components["schemas"]["RoleResource"];
 
-/** GET /admin/permissions. */
-export type Permission = { name: string; group: string; label: string };
+/** GET /admin/permissions: `reserved_for` lists the roles that alone may hold it (empty when it is free), `sensitive` asks for a confirmation. */
+export type Permission = Ok<"admin.identity.permissions.index">["data"][number];
 
 export type SettingType = "int" | "money_fils" | "bool" | "string" | "list" | "time_range" | "json" | "weekly_hours";
 

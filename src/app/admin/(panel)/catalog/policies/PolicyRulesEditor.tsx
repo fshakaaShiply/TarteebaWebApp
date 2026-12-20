@@ -376,6 +376,7 @@ export function PolicyRulesEditor({
               value={value.exceptions ?? []}
               onChange={(exceptions) => onChange({ ...value, exceptions })}
               valueDir="ltr"
+              // eslint-disable-next-line no-restricted-syntax -- L2: an example of a code (an exception key), not a word to translate
               placeholder="weather_alert"
               error={err("exceptions") ?? (value.exceptions ?? []).map((_, i) => err("exceptions", i)).find(Boolean)}
             />

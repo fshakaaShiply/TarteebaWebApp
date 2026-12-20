@@ -48,15 +48,19 @@ const MIME_NAMES: Readonly<Record<string, string>> = {
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "XLSX",
 };
 
-/** "PDF, JPG, PNG" from a mix of MIME types and extensions, without repeats. */
+/** The name an extension is written with: the same as its MIME type's, so ".webp" and "image/webp" are one entry. */
+const EXTENSION_NAMES: Readonly<Record<string, string>> = { pdf: "PDF", jpg: "JPG", jpeg: "JPG", png: "PNG", webp: "WebP", csv: "CSV", txt: "TXT", xls: "XLS", xlsx: "XLSX" };
+
+/** "PDF, JPG, PNG" from a mix of MIME types and extensions, without repeats ("image/webp" and ".webp" are one "WebP"). */
 export function acceptedTypeNames(accept: readonly string[]): string[] {
   const names = accept.map((entry) => {
     const lower = entry.trim().toLowerCase();
-    if (lower.startsWith(".")) return lower.slice(1).toUpperCase();
+    if (lower.startsWith(".")) return EXTENSION_NAMES[lower.slice(1)] ?? lower.slice(1).toUpperCase();
     if (lower === "image/*") return "image";
     return MIME_NAMES[lower] ?? lower.split("/").pop()?.toUpperCase() ?? lower;
   });
-  return [...new Set(names.map((n) => (n === "JPEG" ? "JPG" : n)))];
+  const seen = new Set<string>();
+  return names.map((n) => (n === "JPEG" ? "JPG" : n)).filter((n) => !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
 }
 
 type Props = {

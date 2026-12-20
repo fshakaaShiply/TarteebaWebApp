@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { pickText } from "../catalog/fields";
-import { businessToday, formatDateTime, formatIsoDate } from "../format";
+import { businessToday, formatDateTime, formatIsoDate, formatWeekday } from "../format";
 import type { Translatable } from "../types";
 import { formatAed } from "@/lib/money";
 
@@ -16,8 +16,7 @@ import { formatAed } from "@/lib/money";
 
 /** The local weekday name of `n` (0 = Sunday), `long` or `short`, in the UI language. 1 Nov 2026 is a Sunday. */
 export function weekdayName(n: number, locale: string, style: "long" | "short" = "long"): string {
-  const date = new Date(Date.UTC(2026, 10, 1 + (((n % 7) + 7) % 7), 12));
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar-AE-u-nu-latn" : "en-GB", { weekday: style, timeZone: "UTC" }).format(date);
+  return formatWeekday(n, locale, style);
 }
 
 /** The weekday number (0 = Sunday) of a local date "YYYY-MM-DD". */

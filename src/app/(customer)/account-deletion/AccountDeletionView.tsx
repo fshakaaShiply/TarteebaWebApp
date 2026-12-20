@@ -35,7 +35,7 @@ export function AccountDeletionView({
   common: T;
 }) {
   return (
-    <CustomerPageShell lang={lang} switchHref={otherLanguageHref("/account-deletion", lang)} switchLabel={common("switchLanguage")}>
+    <CustomerPageShell lang={lang} switchHref={otherLanguageHref("/account-deletion", lang)} switchLabel={common("switchLanguage")} homeLabel={common("homeLabel")}>
       <h1 className="text-[28px]/[38px] font-bold text-ink-900">{t("title")}</h1>
       <p className="mt-2 text-base/7 text-ink-900">{t("intro")}</p>
 

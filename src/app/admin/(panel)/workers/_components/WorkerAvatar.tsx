@@ -16,7 +16,7 @@ export function WorkerAvatar({ name, url, expiresAt, size = "md", className }: {
   const ends = expiresAt ? Date.parse(expiresAt) : NaN;
   const usable = Boolean(url) && (!Number.isFinite(ends) || ends - EXPIRY_MARGIN_MS > now);
   if (url && usable) {
-    // eslint-disable-next-line @next/next/no-img-element
+    // eslint-disable-next-line @next/next/no-img-element -- a private photo's signed URL expires and next/image would cache and proxy it
     return <img src={url} alt="" referrerPolicy="no-referrer" className={clsx("shrink-0 rounded-full object-cover", box, className)} />;
   }
   const initial = Array.from(name.trim())[0] ?? "";

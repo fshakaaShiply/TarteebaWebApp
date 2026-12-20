@@ -1,7 +1,7 @@
 // React Query keys for the admin panel. Everything starts with "admin" so the whole area can be invalidated
 // (e.g. after a language switch, since the API localizes labels) or cleared on sign-out in one call.
 
-export type StaffUserFilters = { search: string; role: string; status: string; page: number; perPage: number };
+export type StaffUserFilters = { search: string; role: string; status: string; twoFactor: string; page: number; perPage: number };
 
 /** A11 list filters; empty strings mean "no filter". */
 export type CatalogListFilters = {
@@ -161,4 +161,10 @@ export const adminKeys = {
   /** The same event, audience and channel in both languages. */
   notificationTemplateSiblings: (eventKey: string, audience: string, channel: string) =>
     ["admin", "notification-templates", "siblings", eventKey, audience, channel] as const,
+
+  // A13 audit log: every key sits under ["admin", "audit"]. The list is read for a filter set, an entry by id.
+  audit: () => ["admin", "audit"] as const,
+  auditList: (query: Record<string, unknown>) => ["admin", "audit", "list", query] as const,
+  auditEntry: (id: number) => ["admin", "audit", "entry", id] as const,
+  auditFilterOptions: () => ["admin", "audit", "filter-options"] as const,
 };

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Button, Dialog, Notice, Select, TextArea, useToast } from "@/components/admin";
 import { cancelCompensation, updateCase } from "@/lib/admin/quality/endpoints";
 import { useQualityError } from "@/lib/admin/quality/errors";
-import { NOTE_MAX, buildClose, buildReopen, closeReasonsFor, type FormError } from "@/lib/admin/quality/forms";
+import { NOTE_MAX, buildClose, buildReopen, closeReasonsFor, type CloseError, type ReopenError } from "@/lib/admin/quality/forms";
 import { useQualityText } from "@/lib/admin/quality/labels";
 import type { AdminCaseDetail, Compensation } from "@/lib/admin/quality/types";
 import { isStaleVersion, useCaseRefresh } from "./useCaseRefresh";
@@ -40,7 +40,7 @@ export function CloseCaseDialog({ c, onClose }: { c: AdminCaseDetail; onClose: (
   const reasons = closeReasonsFor(c.status);
   const [reason, setReason] = useState(reasons.length === 1 ? reasons[0] : "");
   const [note, setNote] = useState("");
-  const [error, setError] = useState<{ field: "reason" | "note"; error: FormError } | null>(null);
+  const [error, setError] = useState<{ field: "reason" | "note"; error: CloseError } | null>(null);
   const [stale, setStale] = useState(false);
   const unsettled = c.status === "resolved" ? unsettledCompensation(c) : null;
   const pending = c.compensations.find((x) => x.status === "pending_approval") ?? null;
@@ -115,13 +115,13 @@ export function ReopenCaseDialog({ c, onClose }: { c: AdminCaseDetail; onClose: 
   const toast = useToast();
   const refresh = useCaseRefresh();
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<FormError | null>(null);
+  const [error, setError] = useState<ReopenError | null>(null);
   const [stale, setStale] = useState(false);
 
   const reopen = useMutation({
     mutationFn: () => {
       const built = buildReopen(reason);
-      if (!built.ok) throw new Problem("reason", built.error);
+      if (!built.ok) throw new ReopenProblem(built.error);
       return updateCase(c.id, built.body, c.version);
     },
     onSuccess: (answer) => {
@@ -130,14 +130,14 @@ export function ReopenCaseDialog({ c, onClose }: { c: AdminCaseDetail; onClose: 
       onClose();
     },
     onError: (e) => {
-      if (e instanceof Problem) return setError(e.error);
+      if (e instanceof ReopenProblem) return setError(e.error);
       if (isStaleVersion(e)) {
         setStale(true);
         refresh();
       }
     },
   });
-  const shown = reopen.isError && !(reopen.error instanceof Problem) && !isStaleVersion(reopen.error) ? reopen.error : null;
+  const shown = reopen.isError && !(reopen.error instanceof ReopenProblem) && !isStaleVersion(reopen.error) ? reopen.error : null;
 
   return (
     <Dialog
@@ -223,8 +223,14 @@ export function WithdrawCompensationDialog({ compensation, c, onClose }: { compe
 class Problem extends Error {
   constructor(
     readonly field: "reason" | "note",
-    readonly error: FormError,
+    readonly error: CloseError,
   ) {
+    super(error);
+  }
+}
+
+class ReopenProblem extends Error {
+  constructor(readonly error: ReopenError) {
     super(error);
   }
 }

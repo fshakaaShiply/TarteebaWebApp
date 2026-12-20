@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   ADMIN_NAV,
+  AUDIT_PATH,
   CANCEL_REVIEWS_PATH,
+  REPORTS_PATH,
+  REPORTS_READ,
   activeChildHref,
   activeNavHref,
   filterNav,
@@ -66,6 +69,40 @@ describe("ADMIN_NAV", () => {
     expect(fleet.children!.map((c) => c.href)).toEqual(["/admin/fleet/vehicles", "/admin/fleet/drivers", "/admin/trips", "/admin/trips/reports"]);
     expect(ADMIN_NAV.find((m) => m.code === "A04")!.children!.map((c) => c.href)).toEqual(["/admin/schedule", "/admin/capacity", "/admin/waitlist"]);
     expect(ADMIN_NAV.find((m) => m.code === "A05")!.children!.map((c) => c.href)).toEqual(["/admin/workers", "/admin/workers/attendance", "/admin/workers/incentives"]);
+  });
+});
+
+describe("A13 audit log (A6)", () => {
+  it("is built: the entry opens /admin/audit for audit.view and is not marked as coming later", () => {
+    const users = ADMIN_NAV.find((m) => m.code === "A13")!;
+    expect(users.children!.map((c) => `${c.id}:${c.href}:${c.built ? "built" : "later"}`)).toEqual(["staffUsers:/admin/users:built", "audit:/admin/audit:built"]);
+    expect(AUDIT_PATH).toBe("/admin/audit");
+  });
+
+  it("sends a user whose only permission is audit.view to the log, and keeps every earlier destination first", () => {
+    expect(firstAccessiblePath(["audit.view"])).toBe("/admin/audit");
+    expect(firstAccessiblePath(["users.manage", "audit.view"])).toBe("/admin/users");
+    expect(firstAccessiblePath(["incentives.view", "audit.view"])).toBe("/admin/finance/incentive-postings");
+    expect(firstAccessiblePath(["bookings.view", "audit.view"])).toBe("/admin/overview");
+  });
+});
+
+describe("A12 reports (W1)", () => {
+  it("is built: the entry opens /admin/reports for any one reports.view.* permission", () => {
+    const reports = ADMIN_NAV.find((m) => m.code === "A12")!;
+    expect(reports.built).toBe(true);
+    expect(reports.href).toBe(REPORTS_PATH);
+    expect(REPORTS_PATH).toBe("/admin/reports");
+    for (const permission of REPORTS_READ) expect(ids([permission])).toContain("reports");
+  });
+
+  it("sends a user with only reports.view.* to the reports, ahead of the audit log only, and keeps every earlier destination first", () => {
+    for (const permission of REPORTS_READ) expect(firstAccessiblePath([permission])).toBe("/admin/reports");
+    expect(firstAccessiblePath(["reports.view.finance", "audit.view"])).toBe("/admin/reports");
+    expect(firstAccessiblePath(["audit.view"])).toBe("/admin/audit");
+    expect(firstAccessiblePath(["incentives.view", "reports.view.staff"])).toBe("/admin/finance/incentive-postings");
+    expect(firstAccessiblePath(["bookings.view", "reports.view.operations"])).toBe("/admin/overview");
+    expect(firstAccessiblePath(["reports.export"])).not.toBe("/admin/reports");
   });
 });
 

@@ -1,5 +1,7 @@
 import { adminApi, backgroundPoll, unwrap, type ReadOptions } from "./client";
 import type { Ok } from "./schemaTypes";
+import { reentryBody, type Reentry } from "./users/reentry";
+import type { AuditDetail, AuditFilterOptions, AuditList } from "./audit/types";
 import { withForce, type ForceInput, type OverridePayload } from "./ops/capacity";
 import type { DriverPayload, VehiclePayload } from "./ops/fleet";
 import type { BlackoutPayload, SlotRulePayload, SlotTemplatePayload } from "./ops/scheduling";
@@ -199,18 +201,27 @@ export async function updateSetting(
   return body.data;
 }
 
-// A13 staff users and roles
+// A13 staff users and roles. Every call is typed by the generated schema. A save that may need the re-entry of P6-X35
+// takes it as its last argument and puts it in the body only (see users/reentry.ts: it never goes into a query key).
 
-export type StaffUserQuery = { search?: string; role?: string; status?: "active" | "suspended"; page?: number; perPage?: number };
+export type StaffUserQuery = {
+  search?: string;
+  role?: string;
+  status?: "active" | "suspended" | "locked" | "invited";
+  twoFactor?: "on" | "off" | "setup_required";
+  page?: number;
+  perPage?: number;
+};
 
 export async function fetchStaffUsers(q: StaffUserQuery): Promise<Paginated<StaffUser>> {
-  return unwrap<Paginated<StaffUser>>(
+  return unwrap(
     adminApi.GET("/v1/admin/staff-users", {
       params: {
         query: {
           search: q.search || undefined,
           role: q.role || undefined,
           status: q.status || undefined,
+          two_factor: q.twoFactor || undefined,
           page: q.page,
           per_page: q.perPage,
         },
@@ -220,55 +231,75 @@ export async function fetchStaffUsers(q: StaffUserQuery): Promise<Paginated<Staf
 }
 
 export async function fetchStaffUser(id: number): Promise<StaffUser> {
-  const body = await unwrap<DataEnvelope<StaffUser>>(
-    adminApi.GET("/v1/admin/staff-users/{staffUser}", { params: { path: { staffUser: id } } }),
-  );
+  const body = await unwrap(adminApi.GET("/v1/admin/staff-users/{staffUser}", { params: { path: { staffUser: id } } }));
   return body.data;
 }
+
+/** A save that can bring two-factor in for someone: the person and whether the API says it is now required (P6-X34). */
+export type StaffSave = { user: StaffUser; twoFactorNowRequired: boolean };
+export type RoleSave = { role: Role; twoFactorNowRequired: boolean };
 
 export type InviteStaffInput = { name: string; email: string; phone?: string | null; locale: "ar" | "en"; roles: string[] };
 
-export async function inviteStaffUser(input: InviteStaffInput): Promise<StaffUser> {
-  const body = await unwrap<DataEnvelope<StaffUser>>(adminApi.POST("/v1/admin/staff-users", { body: input }));
-  return body.data;
+export async function inviteStaffUser(input: InviteStaffInput, reentry?: Reentry | null): Promise<StaffSave> {
+  const body = await unwrap(adminApi.POST("/v1/admin/staff-users", { body: { ...input, ...reentryBody(reentry) } }));
+  return { user: body.data, twoFactorNowRequired: body.meta.two_factor_now_required };
 }
 
-export type UpdateStaffInput = { name?: string; phone?: string | null; locale?: "ar" | "en" };
+export type UpdateStaffInput = { name?: string; email?: string; phone?: string | null; locale?: "ar" | "en" };
 
-export async function updateStaffUser(id: number, input: UpdateStaffInput, version: number): Promise<StaffUser> {
-  const body = await unwrap<DataEnvelope<StaffUser>>(
+export async function updateStaffUser(id: number, input: UpdateStaffInput, version: number, reentry?: Reentry | null): Promise<StaffUser> {
+  const body = await unwrap(
     adminApi.PATCH("/v1/admin/staff-users/{staffUser}", {
       params: { path: { staffUser: id } },
-      body: { ...input, version },
+      body: { ...input, version, ...reentryBody(reentry) },
       headers: ifMatch(version),
     }),
   );
   return body.data;
 }
 
-export async function setStaffUserRoles(id: number, roles: string[], version: number): Promise<StaffUser> {
-  const body = await unwrap<DataEnvelope<StaffUser>>(
+export async function setStaffUserRoles(id: number, roles: string[], version: number, reentry?: Reentry | null, reason?: string): Promise<StaffUser> {
+  const body = await unwrap(
     adminApi.PUT("/v1/admin/staff-users/{staffUser}/roles", {
       params: { path: { staffUser: id } },
-      body: { roles, version },
+      body: { roles, version, ...(reason ? { reason } : {}), ...reentryBody(reentry) },
       headers: ifMatch(version),
     }),
   );
   return body.data;
 }
 
-export async function suspendStaffUser(id: number, reason: string): Promise<StaffUser> {
-  const body = await unwrap<DataEnvelope<StaffUser>>(
+export async function setStaffUserPermissions(
+  id: number,
+  permissions: string[],
+  version: number,
+  reentry?: Reentry | null,
+  reason?: string,
+): Promise<StaffSave> {
+  const body = await unwrap(
+    adminApi.PUT("/v1/admin/staff-users/{staffUser}/permissions", {
+      params: { path: { staffUser: id } },
+      // The schema lists the permission names as a union; the API checks the names exactly (422 VALIDATION_FAILED).
+      body: { permissions: permissions as never, version, ...(reason ? { reason } : {}), ...reentryBody(reentry) },
+      headers: ifMatch(version),
+    }),
+  );
+  return { user: body.data, twoFactorNowRequired: body.meta.two_factor_now_required };
+}
+
+export async function suspendStaffUser(id: number, reason: string, version?: number): Promise<StaffUser> {
+  const body = await unwrap(
     adminApi.POST("/v1/admin/staff-users/{staffUser}/suspend", {
       params: { path: { staffUser: id } },
-      body: { reason },
+      body: { reason, ...(version === undefined ? {} : { version }) },
     }),
   );
   return body.data;
 }
 
 export async function activateStaffUser(id: number, reason?: string): Promise<StaffUser> {
-  const body = await unwrap<DataEnvelope<StaffUser>>(
+  const body = await unwrap(
     adminApi.POST("/v1/admin/staff-users/{staffUser}/activate", {
       params: { path: { staffUser: id } },
       body: { reason: reason || null },
@@ -277,14 +308,97 @@ export async function activateStaffUser(id: number, reason?: string): Promise<St
   return body.data;
 }
 
+/** POST …/invitation: a new link for a person who has not chosen a password yet (no body). */
+export async function resendStaffInvitation(id: number): Promise<StaffUser> {
+  const body = await unwrap(adminApi.POST("/v1/admin/staff-users/{staffUser}/invitation", { params: { path: { staffUser: id } } }));
+  return body.data;
+}
+
+/** POST …/password-reset: replaces the password at once and mails a link. Reason and re-entry are always required. */
+export async function forceStaffPasswordReset(id: number, reason: string, reentry: Reentry): Promise<StaffUser> {
+  const body = await unwrap(
+    adminApi.POST("/v1/admin/staff-users/{staffUser}/password-reset", {
+      params: { path: { staffUser: id } },
+      body: { reason, ...reentryBody(reentry) },
+    }),
+  );
+  return body.data;
+}
+
+/** POST …/two-factor/reset: clears the person's authenticator and ends their sessions. Reason and re-entry are always required. */
+export async function resetStaffTwoFactor(id: number, reason: string, reentry: Reentry): Promise<StaffUser> {
+  const body = await unwrap(
+    adminApi.POST("/v1/admin/staff-users/{staffUser}/two-factor/reset", {
+      params: { path: { staffUser: id } },
+      body: { reason, ...reentryBody(reentry) },
+    }),
+  );
+  return body.data;
+}
+
+export type SignOutResult = { tokens_revoked: number; sessions_revoked: number };
+
+/** POST …/sign-out: ends every browser session and app token of the person. */
+export async function signOutStaffUser(id: number, reason?: string): Promise<SignOutResult> {
+  const body = await unwrap(
+    adminApi.POST("/v1/admin/staff-users/{staffUser}/sign-out", {
+      params: { path: { staffUser: id } },
+      body: { reason: reason || null },
+    }),
+  );
+  return body.data;
+}
+
 export async function fetchRoles(): Promise<Role[]> {
-  const body = await unwrap<DataEnvelope<Role[]>>(adminApi.GET("/v1/admin/roles"));
+  const body = await unwrap(adminApi.GET("/v1/admin/roles"));
   return body.data;
 }
 
 export async function fetchPermissions(): Promise<Permission[]> {
   const body = await unwrap(adminApi.GET("/v1/admin/permissions"));
   return body.data;
+}
+
+export type CreateRoleInput = {
+  labels: { ar: string; en: string };
+  description?: { ar?: string | null; en?: string | null };
+  permissions?: string[];
+  copy_from?: string | null;
+};
+
+export async function createRole(input: CreateRoleInput): Promise<RoleSave> {
+  const body = await unwrap(adminApi.POST("/v1/admin/roles", { body: input as never }));
+  return { role: body.data, twoFactorNowRequired: body.meta.two_factor_now_required };
+}
+
+export type UpdateRoleInput = { labels?: { ar?: string; en?: string }; description?: { ar?: string | null; en?: string | null } };
+
+export async function updateRole(name: string, input: UpdateRoleInput, version: number): Promise<Role> {
+  const body = await unwrap(
+    adminApi.PATCH("/v1/admin/roles/{name}", { params: { path: { name } }, body: { ...input, version }, headers: ifMatch(version) }),
+  );
+  return body.data;
+}
+
+export async function deleteRole(name: string, version: number): Promise<void> {
+  await unwrap(adminApi.DELETE("/v1/admin/roles/{name}", { params: { path: { name } }, headers: ifMatch(version) }));
+}
+
+export async function setRolePermissions(
+  name: string,
+  permissions: string[],
+  version: number,
+  reentry?: Reentry | null,
+  reason?: string,
+): Promise<RoleSave> {
+  const body = await unwrap(
+    adminApi.PUT("/v1/admin/roles/{name}/permissions", {
+      params: { path: { name } },
+      body: { permissions: permissions as never, version, ...(reason ? { reason } : {}), ...reentryBody(reentry) },
+      headers: ifMatch(version),
+    }),
+  );
+  return { role: body.data, twoFactorNowRequired: body.meta.two_factor_now_required };
 }
 
 // A11 catalog (permission catalog.manage). Every write accepts an audit `reason`; edits send the loaded version as
@@ -2106,5 +2220,24 @@ export async function previewNotificationTemplate(id: number, input: TemplatePre
 /** POST /public/zones/check: which zone covers a point (the API checks it again on save). */
 export async function checkZone(lat: number, lng: number): Promise<ZoneCheck> {
   const body = await unwrap(adminApi.POST("/v1/public/zones/check", { body: { lat, lng } as never }));
+  return body.data;
+}
+
+// A13 audit log (audit.view): the list with its filters, one entry with its differences, and the filter choices.
+
+/** GET /admin/audit-logs: `query` is built by lib/admin/audit/query.ts auditApiQuery (the array parameter is `action[]`). */
+export async function fetchAuditLogs(query: Record<string, unknown>, opts: ReadOptions = {}): Promise<AuditList> {
+  return unwrap(adminApi.GET("/v1/admin/audit-logs", { params: { query: query as never }, headers: backgroundPoll(opts.background) }));
+}
+
+/** GET /admin/audit-logs/{id}: the entry, its field-by-field changes, the stored (masked) JSON and the technical details. */
+export async function fetchAuditLog(id: number): Promise<AuditDetail> {
+  const body = await unwrap(adminApi.GET("/v1/admin/audit-logs/{id}", { params: { path: { id } } }));
+  return body.data;
+}
+
+/** GET /admin/audit-logs/filters: actions (virtual ones marked), groups, record types and every staff member. */
+export async function fetchAuditFilterOptions(): Promise<AuditFilterOptions> {
+  const body = await unwrap(adminApi.GET("/v1/admin/audit-logs/filters"));
   return body.data;
 }

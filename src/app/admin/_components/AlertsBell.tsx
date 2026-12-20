@@ -83,6 +83,7 @@ export function AlertsBell() {
   };
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- the wrapper only hears the Escape and arrow keys that bubble up from the bell and the list's own buttons; it is no control itself
     <div ref={rootRef} className="relative" onKeyDown={onKeyDown}>
       {/* Alerts a poll brings are announced politely (the badge and the button's name change silently). A new node per
           poll that brought some, so the same words are read again. */}

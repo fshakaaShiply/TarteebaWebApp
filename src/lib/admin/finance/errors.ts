@@ -5,6 +5,7 @@ import { useCallback } from "react";
 import { formatAed } from "@/lib/money";
 import { AdminApiError } from "../client";
 import { describeAdminError } from "../errors";
+import { formatCount } from "../format";
 
 /*
  * The error codes of the Phase 5 finance routes (A1a §5, A1b §2.3 and §3.3) in our own words, Arabic and English, with
@@ -97,7 +98,7 @@ export function describeFinanceError(error: unknown, t: Translate, money: Money,
     }
     case "EXPORT_TOO_LARGE": {
       const max = num(d.max_rows);
-      const base = max !== null ? t("EXPORT_TOO_LARGE", { max: new Intl.NumberFormat("en-US").format(max) }) : t("EXPORT_TOO_LARGE_plain");
+      const base = max !== null ? t("EXPORT_TOO_LARGE", { max: formatCount(max) }) : t("EXPORT_TOO_LARGE_plain");
       return d.hint === "csv" ? `${base} ${t("EXPORT_TOO_LARGE_csv")}` : base;
     }
     case "EXPORT_PERIOD_TOO_LONG": {

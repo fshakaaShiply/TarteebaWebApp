@@ -12,21 +12,23 @@ import { CANCEL_PARTIES, CANCEL_REASONS, REJECT_REASONS, reasonTextRequired } fr
  * keys under admin.bookings.formErrors. The API validates everything again.
  */
 
-export type BookingFormError =
-  | "required"
-  | "reasonRequired"
-  | "textRequired"
-  | "tooLong"
-  | "reasonMin"
-  | "overrideReasonMin"
-  | "dateRequired"
-  | "slotRequired"
-  | "duplicateOption"
-  | "refundRequired"
-  | "refundInvalid"
-  | "refundTooHigh"
-  | "statusRequired"
-  | "timeInvalid";
+export const BOOKING_FORM_ERRORS = [
+  "required",
+  "reasonRequired",
+  "textRequired",
+  "tooLong",
+  "reasonMin",
+  "overrideReasonMin",
+  "dateRequired",
+  "slotRequired",
+  "duplicateOption",
+  "refundRequired",
+  "refundInvalid",
+  "refundTooHigh",
+  "statusRequired",
+  "timeInvalid",
+] as const;
+export type BookingFormError = (typeof BOOKING_FORM_ERRORS)[number];
 
 const issue = (ctx: z.RefinementCtx, path: (string | number)[], message: BookingFormError) => ctx.addIssue({ code: "custom", path, message });
 

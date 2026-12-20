@@ -16,6 +16,7 @@ import {
   outsideWindow,
   readEvidence,
   validateAttendanceForm,
+  type AttendanceErrorKey,
   type AttendanceErrors,
   type AttendanceForm,
   type AttendanceWindow,
@@ -116,7 +117,7 @@ export function AttendanceDialog({ day, live, recordable = null, onClose }: { da
     },
   });
   const apiField = useApiFieldMessage(save.error);
-  const fieldError = (field: keyof AttendanceForm, fallbackKey: string) => (errors[field] ? e(errors[field]!) : apiField(field === "check_in" ? "check_in_at" : field === "check_out" ? "check_out_at" : field, e(fallbackKey)));
+  const fieldError = (field: keyof AttendanceForm, fallbackKey: AttendanceErrorKey) => (errors[field] ? e(errors[field]!) : apiField(field === "check_in" ? "check_in_at" : field === "check_out" ? "check_out_at" : field, e(fallbackKey)));
   const name = isolate(record.worker.display_name);
   const stale = seen.waiting || seen.renewed;
   const absentLiveOut = record.live_out !== null && (form.status === "absent" || form.status === "late");

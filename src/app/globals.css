@@ -35,6 +35,12 @@
     outline: 2px solid var(--color-petrol-700);
     outline-offset: 2px;
   }
+
+  /* Dark surfaces (side bar, its drawer, the sign-in panel): the petrol-700 ring would vanish on petrol-700 (P6-U11). */
+  [data-surface="dark"]:focus-visible,
+  [data-surface="dark"] :focus-visible {
+    outline-color: var(--color-petrol-50);
+  }
 }
 
 /*

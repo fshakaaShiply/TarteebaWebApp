@@ -56,6 +56,13 @@ describe("A02 daily operations overview", () => {
     expect(consoleError.mock.calls.flat().join(" ")).not.toMatch(/MISSING_MESSAGE/);
   });
 
+  it("marks the data region ready once the first answer is shown, not before (PF7, performance §3.11)", async () => {
+    const { container } = renderWithProviders(<OverviewScreen />, { permissions: ["bookings.view", "schedule.view"] });
+    expect(container.querySelector("[data-ready=true]")).toBeNull();
+    const shown = await screen.findByRole("link", { name: /Today's bookings/ });
+    expect(container.querySelector("[data-ready=true]")).toContainElement(shown);
+  });
+
   it("shows exactly four KPI cards, each opening its filtered list", async () => {
     renderWithProviders(<OverviewScreen />, { permissions: ["bookings.view", "schedule.view", "bookings.create_manual"] });
 

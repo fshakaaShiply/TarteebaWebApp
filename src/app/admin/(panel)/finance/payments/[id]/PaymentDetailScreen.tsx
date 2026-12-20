@@ -1,5 +1,6 @@
 "use client";
 
+import { AuditTrailLink } from "@/components/admin/AuditTrailLink";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, Undo2 } from "lucide-react";
 import Link from "next/link";
@@ -128,6 +129,7 @@ function PaymentView({ payment, refundKeys }: { payment: AdminPaymentDetail; ref
               </StatusBadge>
               {payment.needs_review && <ReviewBadge />}
             </span>
+            <AuditTrailLink subjectType="payment" subjectId={payment.id} />
             <p className="text-sm text-ink-600">
               {t("summary", { amount: text.money(payment.amount_fils), date: text.dateTime(payment.created_at) })}
             </p>
@@ -137,7 +139,7 @@ function PaymentView({ payment, refundKeys }: { payment: AdminPaymentDetail; ref
           </div>
           {can("refunds.create") && (
             <div className="flex flex-col items-end gap-1">
-              <Button onClick={() => setRefunding(true)} disabled={!refundable} icon={<Undo2 aria-hidden className="size-4" />}>
+              <Button onClick={() => setRefunding(true)} disabled={!refundable} icon={<Undo2 aria-hidden className="size-4 rtl:-scale-x-100" />}>
                 {t("refund")}
               </Button>
               {!refundable && <p className="max-w-xs text-end text-xs text-ink-600">{t("refundUnavailable")}</p>}
@@ -164,7 +166,7 @@ function PaymentView({ payment, refundKeys }: { payment: AdminPaymentDetail; ref
               {t("reviewReason")} {payment.review_reason ? text.paymentReview(payment.review_reason, payment.review_reason_label) : t("reviewReasonUnknown")}
             </p>
             {payment.review_reason && (
-              <Code wrap className="text-xs font-normal opacity-80">
+              <Code wrap className="text-xs font-normal">
                 {payment.review_reason}
               </Code>
             )}

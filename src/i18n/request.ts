@@ -1,6 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
 import { defaultLocale, isLocale, localeCookie, type Locale } from "./config";
+import { reportIntlError } from "./report";
 
 // No locale prefix in URLs (paths stay /admin, /driver): the locale comes from the cookie,
 // then the browser's Accept-Language, then Arabic.
@@ -19,6 +20,8 @@ export default getRequestConfig(async ({ locale: requested }) => {
   return {
     locale,
     timeZone: "Asia/Dubai",
+    // A missing message shows its fallback and is reported once as a Sentry warning (P6-U06).
+    onError: reportIntlError,
     messages: (await import(`../messages/${locale}.json`)).default,
   };
 });

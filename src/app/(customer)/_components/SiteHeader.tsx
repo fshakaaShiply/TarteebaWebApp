@@ -17,7 +17,7 @@ export async function SiteHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-ivory-50/90 backdrop-blur">
       <Container className="flex h-16 items-center justify-between gap-4">
-        <a href="#top" className="shrink-0" aria-label="Tarteeba">
+        <a href="#top" className="shrink-0" aria-label={t("home")}>
           <Wordmark />
         </a>
 

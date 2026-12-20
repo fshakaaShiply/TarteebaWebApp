@@ -42,6 +42,47 @@ export function formatIsoDate(value: string | null | undefined, locale: string, 
   }).format(date);
 }
 
+/** A local date "YYYY-MM-DD" as "1 October 2026" / "1 أكتوبر 2026": no weekday, Latin digits. Anything else comes back unchanged. */
+export function formatDayMonthYear(value: string, locale: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  return new Intl.DateTimeFormat(intlLocale(locale), { day: "numeric", month: "long", year: "numeric", timeZone: BUSINESS_TIME_ZONE }).format(new Date(`${value}T12:00:00Z`));
+}
+
+/** The weekday name of a day number (0 = Sunday), `long` or `short`, in the UI language. */
+export function formatWeekday(day: number, locale: string, style: "long" | "short" = "long"): string {
+  // 1 Nov 2026 is a Sunday; noon UTC keeps the day whatever the zone.
+  const date = new Date(Date.UTC(2026, 10, 1 + (((day % 7) + 7) % 7), 12));
+  return new Intl.DateTimeFormat(intlLocale(locale), { weekday: style, timeZone: "UTC" }).format(date);
+}
+
+/** "HH:MM" (24-hour) on the Dubai clock of an instant; "" for no date or an invalid one. */
+export function formatClockTime(value: Input): string {
+  const date = toDate(value);
+  if (!date) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: BUSINESS_TIME_ZONE }).formatToParts(date);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+  return `${get("hour")}:${get("minute")}`;
+}
+
+/** A whole number with thousands separators and Latin digits, for a count inside a sentence: "10,000". */
+export function formatCount(value: number): string {
+  return new Intl.NumberFormat("en-US").format(value);
+}
+
+/**
+ * A number with thousands separators and Latin digits, at most `maxFraction` decimals (never more than the figure has) and
+ * at least `minFraction`: (1234.5, 1) → "1,234.5", (4.5, 2, 2) → "4.50". For the report figures (A12).
+ */
+export function formatDecimal(value: number, maxFraction: number, minFraction = 0): string {
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: maxFraction, minimumFractionDigits: Math.min(minFraction, maxFraction) }).format(value);
+}
+
+/** A local date "YYYY-MM-DD" as day and short month, no year: "13 Oct" / "13 أكتوبر". Anything else comes back unchanged. */
+export function formatDayMonth(value: string, locale: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  return new Intl.DateTimeFormat(intlLocale(locale), { day: "numeric", month: "short", timeZone: BUSINESS_TIME_ZONE }).format(new Date(`${value}T12:00:00Z`));
+}
+
 /** The month of a local date: "أكتوبر 2026" / "October 2026". */
 export function formatMonth(value: string | null | undefined, locale: string): string {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return value ?? "";
@@ -138,11 +179,12 @@ export function formatDateTime(value: Input, locale: string): string {
 
 /**
  * Text set into a translated sentence as its own bidi run: a first-strong isolate (U+2068 … U+2069) for names, a
- * left-to-right isolate (U+2066) for codes and times. A Latin name ending in "." then keeps its period at its end in
+ * left-to-right isolate (U+2066) for codes, times and signed figures, a right-to-left one (U+2067) for Arabic words inside
+ * something that is laid out left to right (a chart). A Latin name ending in "." then keeps its period at its end in
  * an Arabic sentence ("Maria S.", never ".Maria S"), and an Arabic name stays whole in English. Elements use <bdi>.
  */
-export function isolate(text: string, dir: "auto" | "ltr" = "auto"): string {
-  return `${dir === "ltr" ? "\u2066" : "\u2068"}${text}\u2069`;
+export function isolate(text: string, dir: "auto" | "ltr" | "rtl" = "auto"): string {
+  return `${dir === "ltr" ? "\u2066" : dir === "rtl" ? "\u2067" : "\u2068"}${text}\u2069`;
 }
 
 /**

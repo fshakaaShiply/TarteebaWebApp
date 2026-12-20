@@ -49,6 +49,9 @@ describe("checkFile", () => {
   it("names the accepted types once each", () => {
     expect(acceptedTypeNames(ACCEPT)).toEqual(["PDF", "JPG", "PNG"]);
     expect(acceptedTypeNames(["image/jpeg", ".jpeg"])).toEqual(["JPG"]);
+    // The photo upload hint named one format twice: "JPG, PNG, WebP, WEBP".
+    expect(acceptedTypeNames(["image/jpeg", ".jpg", ".jpeg", "image/png", ".png", "image/webp", ".webp"])).toEqual(["JPG", "PNG", "WebP"]);
+    expect(acceptedTypeNames([".webp", "image/webp"])).toEqual(["WebP"]);
   });
 });
 

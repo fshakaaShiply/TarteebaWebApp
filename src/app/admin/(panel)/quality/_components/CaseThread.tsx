@@ -83,34 +83,33 @@ const num = (value: unknown): number | null => (typeof value === "number" && Num
 /** One sentence for a timeline row; a type this page does not know reads as its code, never as nothing. */
 export function eventLine(event: CaseEvent, text: QualityText, t: Translate, staffName?: (id: number) => string | null): string {
   const d = event.data;
-  const key = `events.${event.type}`;
   const reason = str(d.reason);
   const withReason = (line: string) => (reason ? `${line} · ${t("events.reason", { reason })}` : line);
   switch (event.type) {
     case "status_changed":
-      return withReason(t(key, { from: text.status(str(d.from)), to: text.status(str(d.to)) }));
+      return withReason(t("events.status_changed", { from: text.status(str(d.from)), to: text.status(str(d.to)) }));
     case "priority_changed":
-      return t(key, { from: text.priority(str(d.from)), to: text.priority(str(d.to)) });
+      return t("events.priority_changed", { from: text.priority(str(d.from)), to: text.priority(str(d.to)) });
     case "category_changed":
-      return t(key, { from: text.category(str(d.from)), to: text.category(str(d.to)) });
+      return t("events.category_changed", { from: text.category(str(d.from)), to: text.category(str(d.to)) });
     case "assigned": {
       const to = num(d.to);
       if (to === null) return t("events.unassigned");
-      return t(key, { name: staffName?.(to) ?? t("events.someone") });
+      return t("events.assigned", { name: staffName?.(to) ?? t("events.someone") });
     }
     case "workers_changed": {
       const added = Array.isArray(d.added) ? d.added.length : 0;
       const removed = Array.isArray(d.removed) ? d.removed.length : 0;
-      return t(key, { added, removed });
+      return t("events.workers_changed", { added, removed });
     }
     case "sla_breached":
-      return t(key, { kind: d.kind === "first_response" ? t("events.firstReply") : t("events.resolutionDeadline") });
+      return t("events.sla_breached", { kind: d.kind === "first_response" ? t("events.firstReply") : t("events.resolutionDeadline") });
     case "reopened":
-      return t(key, { by: str(d.by) === "system" ? t("system") : str(d.by) === "customer" ? t("customer") : t("team") });
+      return t("events.reopened", { by: str(d.by) === "system" ? t("system") : str(d.by) === "customer" ? t("customer") : t("team") });
     case "rating_received":
-      return t(key, { overall: num(d.overall) ?? 0 });
+      return t("events.rating_received", { overall: num(d.overall) ?? 0 });
     case "created":
-      return withReason(str(d.source) ? t(key, { source: text.source(str(d.source)) }) : t("events.createdPlain"));
+      return withReason(str(d.source) ? t("events.created", { source: text.source(str(d.source)) }) : t("events.createdPlain"));
     case "merged":
       return t(typeof d.into_reference === "string" ? "events.mergedInto" : "events.mergedFrom", { reference: str(d.into_reference) || str(d.from_reference) });
     case "compensation_proposed":
@@ -121,9 +120,11 @@ export function eventLine(event: CaseEvent, text: QualityText, t: Translate, sta
       const amount = num(d.amount_fils);
       const type = str(d.type);
       const what = type ? (amount ? `${text.compensationType(type)} ${text.money(amount)}` : text.compensationType(type)) : "";
-      return withReason(t(key, { what }));
+      return withReason(t(`events.${event.type}`, { what }));
     }
-    default:
+    default: {
+      const key = `events.${event.type}`;
       return t.has(key) ? t(key) : event.type;
+    }
   }
 }
